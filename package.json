@@ -130,7 +130,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "undici": "7.30.2",
-    "ws": "8.21.3"
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@foundry-rs/anvil": "1.7.1",
@@ -151,7 +151,7 @@
     "solc": {
       "tmp": "0.2.7"
     },
-    "ws": "8.21.3",
+    "ws": "8.23.0",
     "decode-uri-component": "0.5.1",
     "viem": "2.57.2",
     "zod": "4.6.7",
