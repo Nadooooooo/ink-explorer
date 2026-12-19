@@ -99,6 +99,10 @@ export function defaultPageMetadata(pathname: string, basePath = ""): [string, s
       "Ink network health — Ink Explorer",
       seoDescriptions["/network"],
     ],
+    "/usage": [
+      "Explorer usage and request counts — Ink Explorer",
+      "Requests received by Ink Explorer on Ink Mainnet and Ink Sepolia: pages, data API and public RPC.",
+    ],
   };
   if (/^\/tx\/0x[\da-f]{64}$/i.test(pathname))
     return [
@@ -160,14 +164,14 @@ export function explorerPageMetadata(url: URL, { basePath = "", locale = "en", t
   }
   if (locale === "en") return finish(defaults);
   const network = basePath ? "Ink Sepolia" : "Ink Mainnet";
-  const labels: Record<string, string> = { "/": "homeDescription", "/search": "search", "/blocks": "blocks", "/txs": "transactions", "/tokens": "tokens", "/pools": "pools", "/contracts": "contracts", "/verified-contracts": "contracts", "/analytics": "analytics", "/advanced": "advanced", "/developers": "Developer API", "/network": "network", "/accounts": "Top accounts", "/internal-txs": "Internal transactions", "/token-transfers": "Token transfers", "/deposits": "L1 → L2 deposits", "/withdrawals": "L2 → L1 withdrawals", "/batches": "Transaction batches", "/dispute-games": "Dispute games", "/ops": "User operations", "/name-services": "Name services", "/gas-tracker": "Gas tracker", "/apps": "Ink ecosystem", "/approvals": "approvalsTitle", "/contract-verification": "Verify contract", "/public-tags/submit": "Submit public tag", "/stats": "All statistics" };
-  const descriptions: Record<string, string> = { "/": "homeDescription", "/blocks": "blocksIntro", "/txs": "txIntro", "/pools": "poolIntro", "/contracts": "contractDirectory", "/verified-contracts": "contractDirectory", "/developers": "Read-only explorer routes, live WebSocket events and local node status." };
+  const labels: Record<string, string> = { "/": "homeDescription", "/search": "search", "/blocks": "blocks", "/txs": "transactions", "/tokens": "tokens", "/pools": "pools", "/contracts": "contracts", "/verified-contracts": "contracts", "/analytics": "analytics", "/advanced": "advanced", "/developers": "Developer API", "/network": "network", "/usage": "usageTitle", "/accounts": "Top accounts", "/internal-txs": "Internal transactions", "/token-transfers": "Token transfers", "/deposits": "L1 → L2 deposits", "/withdrawals": "L2 → L1 withdrawals", "/batches": "Transaction batches", "/dispute-games": "Dispute games", "/ops": "User operations", "/name-services": "Name services", "/gas-tracker": "Gas tracker", "/apps": "Ink ecosystem", "/approvals": "approvalsTitle", "/contract-verification": "Verify contract", "/public-tags/submit": "Submit public tag", "/stats": "All statistics" };
+  const descriptions: Record<string, string> = { "/": "homeDescription", "/blocks": "blocksIntro", "/txs": "txIntro", "/pools": "poolIntro", "/contracts": "contractDirectory", "/verified-contracts": "contractDirectory", "/developers": "Read-only explorer routes, live WebSocket events and local node status.", "/usage": "usageIntro" };
   let label = labels[url.pathname];
   let identifier = "";
   if (!label) {
     const detail = url.pathname.match(/^\/(tx|block|address|token|pools|approvals|batches|op|apps|stats)\/(.+)$/);
     if (detail) {
-      const keys: Record<string, string> = { tx: "transactions", block: "blocks", address: "address", token: "tokens", pools: "pool", approvals: "approvalsTitle", batches: "Transaction batches", op: "User operation", apps: "Dapps", stats: "All statistics" };
+      const keys: Record<string, string> = { tx: "Transaction", block: "block", address: "address", token: "Token", pools: "pool", approvals: "approvalsTitle", batches: "Transaction batch", op: "User operation", apps: "Dapps", stats: "Chart" };
       label = keys[detail[1]];
       identifier = detail[2];
       if (detail[1] === "apps") {
@@ -183,7 +187,7 @@ export function explorerPageMetadata(url: URL, { basePath = "", locale = "en", t
         identifier = `#${tokenId} · ${collection.slice(0,10)}…${collection.slice(-6)}`;
       }
       else if (identifier.length > 36) identifier = `${identifier.slice(0, 14)}…${identifier.slice(-10)}`;
-    } else if (url.pathname.startsWith("/name-services/domains/")) label = "Name services";
+    } else if (url.pathname.startsWith("/name-services/domains/")) label = "Domain details";
   }
   if (!label) return finish(defaults);
   const title = url.pathname === "/" ? homePageTitles[locale as keyof typeof homePageTitles].replace("Ink Mainnet",network) : `${translate(label)}${identifier ? ` ${identifier}` : ""} — Ink Explorer`;

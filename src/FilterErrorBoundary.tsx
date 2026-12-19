@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
+import { labelled } from "./label";
 
 /** A missing optional filter module must leave the ledger and navigation usable. */
 export class FilterErrorBoundary extends Component<{ children: ReactNode; t: (key: string) => string }, { failed: boolean }> {
@@ -16,7 +17,7 @@ export class FilterErrorBoundary extends Component<{ children: ReactNode; t: (ke
     const { t } = this.props;
     return <div className="transaction-filter-bar" role="alert">
       <div className="transaction-filter-actions">
-        <span>{t("advancedFilters")}: {t("unavailable")}</span>
+        <span>{labelled(t("advancedFilters"))}{t("unavailable")}</span>
         <button type="button" onClick={() => location.reload()}><RefreshCw size={18} aria-hidden="true"/>{t("retry")}</button>
       </div>
     </div>;

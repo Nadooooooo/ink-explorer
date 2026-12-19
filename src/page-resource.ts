@@ -1,3 +1,5 @@
+import { isPassing, recoveryDelay } from "./recovery.ts";
+
 type LoadReason = "initial" | "resume" | "poll";
 type PageResourceOptions<T> = {
   load: (signal: AbortSignal) => Promise<T>;
@@ -5,7 +7,7 @@ type PageResourceOptions<T> = {
   onValue: (value: T) => void;
   onError: (error: unknown) => void;
   onSuspend?: () => void;
-  interval?: number;
+  interval?: number | (() => number);
   once?: boolean;
   expiresAt?: (value: T) => number;
 };
@@ -13,7 +15,7 @@ type PageResourceOptions<T> = {
 /** Own a page-bound request, including suspension, cancellation and late replies. */
 export function observePageResource<T>(options: PageResourceOptions<T>): () => void {
   let disposed = false, suspended = false, offline = navigator.onLine === false;
-  let generation = 0, hasValue = false, lastStarted = -Infinity;
+  let generation = 0, hasValue = false, lastStarted = -Infinity, refusals = 0;
   let request: AbortController | undefined, timer: ReturnType<typeof setTimeout> | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   const clearExpiry = () => { clearTimeout(expiry); expiry = undefined; };
@@ -27,14 +29,14 @@ export function observePageResource<T>(options: PageResourceOptions<T>): () => v
     clearTimer(); lastStarted = performance.now();
     const current = ++generation, controller = new AbortController(); request = controller;
     const currentRequest = () => !disposed && current === generation && !controller.signal.aborted;
-    options.onStart(reason === "poll" && !hasValue ? "resume" : reason);
+    options.onStart(reason);
     try {
       const value = await options.load(controller.signal);
       if (currentRequest()) {
         const expiresAt = options.expiresAt?.(value);
         if (expiresAt !== undefined && (!Number.isFinite(expiresAt) || expiresAt <= Date.now())) throw new Error("Data source unavailable");
         clearExpiry();
-        hasValue = true; options.onValue(value);
+        hasValue = true; refusals = 0; options.onValue(value);
         if (expiresAt !== undefined) {
           // Expire even while a later poll is waiting for its response.
           expiry = setTimeout(() => {
@@ -46,12 +48,15 @@ export function observePageResource<T>(options: PageResourceOptions<T>): () => v
         }
       }
     } catch (error) {
-      if (currentRequest()) { clearExpiry(); hasValue = false; options.onError(error); }
+      if (currentRequest()) { clearExpiry(); hasValue = false; refusals = isPassing(error) ? refusals + 1 : 0; options.onError(error); }
     } finally {
       if (current === generation) {
         request = undefined;
-        if (active() && options.interval && !(options.once && hasValue)) {
-          timer = setTimeout(() => void load("poll", true), options.interval);
+        if (active() && !(options.once && hasValue)) {
+          const interval = typeof options.interval === "function" ? options.interval() : options.interval;
+          // After a passing refusal the page recovers by itself, sooner than its usual pace.
+          const delay = refusals ? Math.min(recoveryDelay(refusals), interval ?? Infinity) : interval;
+          if (delay) timer = setTimeout(() => void load("poll", true), delay);
         }
       }
     }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Activity, ArrowDownLeft, ArrowDownUp, ArrowUpRight, BarChart3, Blocks, ChevronDown, ChevronLeft, ChevronRight, Code2, Coins, FileCode2, Fuel, Globe, Layers3, Menu, Moon, Network, Search, ShieldCheck, Sun, Monitor, WalletCards, X, type LucideIcon } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowDownUp, ArrowUpRight, BarChart3, Blocks, ChevronDown, ChevronLeft, ChevronRight, Code2, Coins, FileCode2, Fuel, Gauge, Globe, Layers3, Menu, Moon, Network, Search, ShieldCheck, Sun, Monitor, WalletCards, X, type LucideIcon } from "lucide-react";
 import { ExplorerLink } from "./ExplorerLink";
 import { basePath } from "./network";
 import { readStartupSearch } from './startup-search';
@@ -10,14 +10,14 @@ const groups: { id: string; label: string; icon: LucideIcon; links: Link[] }[] =
   { id: "chain", label: "Blockchain", icon: Network, links: [
     { path: "/txs", label: "transactions", icon: ArrowDownUp, views: ["transactions", "transaction"] },
     { path: "/internal-txs", label: "Internal transactions", icon: Layers3 },
-    { path: "/deposits", label: "L1 → L2 deposits", icon: ArrowDownLeft },
+    { path: "/deposits", label: "L1 → L2 deposits", icon: ArrowDownLeft, views: ["deposits", "advanced"] },
     { path: "/withdrawals", label: "L2 → L1 withdrawals", icon: ArrowUpRight },
     { path: "/blocks", label: "blocks", icon: Blocks, views: ["blocks", "block"] },
     { path: "/batches", label: "Transaction batches", icon: Layers3 },
     { path: "/dispute-games", label: "Dispute games", icon: ShieldCheck },
-    { path: "/ops", label: "User operations", icon: Activity },
-    { path: "/accounts", label: "Top accounts", icon: WalletCards },
-    { path: "/contracts", label: "contracts", icon: FileCode2 },
+    { path: "/ops", label: "User operations", icon: Activity, views: ["ops", "op"] },
+    { path: "/accounts", label: "Top accounts", icon: WalletCards, views: ["accounts", "address"] },
+    { path: "/contracts", label: "contracts", icon: FileCode2, views: ["contracts", "contract-verification"] },
     { path: "/name-services", label: "Name services", icon: Search },
   ] },
   { id: "tokens", label: "tokens", icon: Coins, links: [
@@ -29,6 +29,7 @@ const groups: { id: string; label: string; icon: LucideIcon; links: Link[] }[] =
     { path: "/analytics", label: "Chain stats", icon: BarChart3, views: ["stats", "analytics"] },
     { path: "/gas-tracker", label: "Gas tracker", icon: Fuel },
     { path: "/network", label: "network", icon: Activity },
+    { path: "/usage", label: "usageTitle", icon: Gauge },
   ] },
 ];
 const directLinks: Link[] = [

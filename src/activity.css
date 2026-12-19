@@ -58,7 +58,7 @@
 .activity-filter-grid :is(input,select) { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-field); color: var(--ink); padding: 10px 12px; font: inherit; font-size: 14px; }
 .activity-filter-form p { color: var(--muted); font-size: 13px; line-height: 1.6; }
 .activity-actions { display:flex; flex-wrap:wrap; gap:10px; }
-.activity-actions button,.filtered-activity .table-toolbar button,.activity-error button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 14px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface-card); color:var(--purple-deep); font:inherit; font-size:13px; cursor:pointer; }
+.activity-actions button,.filtered-activity .table-toolbar button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 14px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface-card); color:var(--purple-deep); font:inherit; font-size:13px; cursor:pointer; }
 .activity-actions button.primary-action { background:var(--action-fill); border-color:transparent; color:white; }
 .activity-actions button.primary-action:hover { background:var(--action-hover); }
 .activity-filter-grid [aria-invalid="true"] { border-color:var(--red); }
@@ -69,7 +69,6 @@
 .filtered-semantic-icon { display:grid; place-items:center; width:36px; height:36px; flex:0 0 36px; border-radius:10px; background:var(--accent-wash); color:var(--purple); }
 .filtered-semantic-note p { margin:3px 0 0; max-width:70ch; font-size:14px; line-height:1.55; }
 .filtered-activity button svg { width:16px; height:16px; }
-.activity-error { padding:16px; }
 .filtered-activity .table-toolbar { gap:12px; flex-wrap:wrap; height:auto; min-height:52px; }
 .filtered-activity .filtered-count-compact { display:none; }
 @media(max-width:600px) {

@@ -10,6 +10,7 @@ import {RollingCount} from "./RollingCount";
 import CanonicalBlockCounter from "./CanonicalBlockCounter";
 import { normalizeChartCatalogue, type ChartSection } from "./chart-data";
 import { observePageResource } from "./page-resource";
+import { useDocumentName } from "./document-name";
 import { ResultCountStatus } from "./ResultCountStatus";
 import type { ExplorerPageProps } from "./ExplorerPages";
 
@@ -28,15 +29,18 @@ export default function Statistics(props: ExplorerPageProps) {
   const [category,setCategory] = useState(() => new URLSearchParams(location.search).get("category") || "transactions");
   const [search,setSearch] = useState(""), [metric,setMetric] = useState("");
   useEffect(() => {
+    setError("");
     return observePageResource({
       once: true,
-      onStart: () => setError(""),
+      onStart: () => {},
       load: async signal => normalizeChartCatalogue(await props.get("/stats/lines",signal)),
-      onValue: setSections,
+      onValue: (value: ChartSection[]) => { setError(""); setSections(value); },
       onError: error => setError(t(error instanceof Error ? error.message : "Data source unavailable")),
     });
   },[retry]);
   const charts = (sections || []).flatMap(section=>section.charts.map(chart=>({...chart,category:section.id})));
+  const opened = props.id && charts.find(chart=>chart.id===props.id)?.title;
+  useDocumentName(opened && t(opened));
   const selected = charts.filter(chart=>props.id ? chart.id===props.id : (!category || chart.category===category) && (!metric || chart.id===metric) && `${t(chart.title)} ${chart.title}`.toLowerCase().includes(search.toLowerCase()));
   const chooseCategory = (value:string) => {setCategory(value);setMetric("");const url=new URL(location.href);url.searchParams.set("category",value);history.replaceState({},"",url.pathname+url.search);};
   const available=counters.data?.counters;
@@ -51,7 +55,7 @@ export default function Statistics(props: ExplorerPageProps) {
     <strong title={counter.value!==null?String(counter.value):undefined}><span>{counter.value===null ? counters.pending && !counters.error ? <span className="pending-value" role="img" aria-label={t("loadingRecords")}/> : "N/A" : display(counter)}</span>{counter.value!==null && counter.units && <small>{t(counter.units)}</small>}</strong>
   </article>;
   return <div className="statistics-page">
-    <div className="stats-heading"><h1>{t(props.id ? charts.find(chart=>chart.id===props.id)?.title || "Chart" : "Chain stats")}</h1><ExplorerLink className="stats-gas-link" to={props.id ? "/analytics" : "/gas-tracker"} aria-label={t(props.id ? "All statistics" : "Gas tracker")} title={t(props.id ? "All statistics" : "Gas tracker")}>{props.id ? <BarChart3 size={18} aria-hidden="true"/> : <Fuel size={18} aria-hidden="true"/>}<span>{t(props.id ? "All statistics" : "Gas tracker")}</span><ChevronRight size={16} aria-hidden="true"/></ExplorerLink></div>
+    <div className="stats-heading"><h1>{t(props.id ? opened || "Chart" : "Chain stats")}</h1><ExplorerLink className="stats-gas-link" to={props.id ? "/analytics" : "/gas-tracker"} aria-label={t(props.id ? "All statistics" : "Gas tracker")} title={t(props.id ? "All statistics" : "Gas tracker")}>{props.id ? <BarChart3 size={18} aria-hidden="true"/> : <Fuel size={18} aria-hidden="true"/>}<span>{t(props.id ? "All statistics" : "Gas tracker")}</span><ChevronRight size={16} aria-hidden="true"/></ExplorerLink></div>
     {!props.id && <>
       <section className="stats-counters stats-essential" aria-label={t("Chain stats")} aria-busy={counters.pending&&!counters.lastData}>
         {ordered.filter(counter=>featured.includes(counter.id)).map(renderCounter)}

@@ -1,7 +1,7 @@
 /* Phones need every record's key fields in view; wide ledgers remain tables. */
 .block-count-compact { display:none; }
 .transfer-ledger .transfer-count-compact { display:none; }
-@media (max-width:1339px) {
+@media (max-width:1199px) {
   .activity-ledger-page .block-count-compact { display:inline; }
   .activity-ledger-page .block-count-full {
     position:absolute; width:1px; height:1px; padding:0; margin:-1px;
@@ -100,7 +100,7 @@
   }
   .data-ledger.transfer-ledger .ledger-scroll tbody tr {
     display:grid; width:100%; height:auto; min-width:0; padding:12px 14px;
-    grid-template-columns:minmax(0,1fr) minmax(0,.85fr);
+    grid-template-columns:minmax(0,1fr) fit-content(64%);
     grid-template-areas:"transaction transaction" "asset value" "method block" "from from" "to to";
     gap:8px 12px; border-bottom:1px solid var(--line);
   }
@@ -145,7 +145,7 @@
   .failure-label { font-size:12px; }
 }
 
-@media screen and (max-width:1339px) {
+@media screen and (max-width:1199px) {
   /* The list starts with its header. Keep the first four cards eager and let
      taller forked records take their natural height. The fallback is the
      standard card's content box, before its 24px padding and 1px border. */
@@ -154,11 +154,11 @@
     contain-intrinsic-block-size:auto var(--block-card-content-height,157px);
   }
 }
-@media screen and (min-width:761px) and (max-width:1339px) {
+@media screen and (min-width:761px) and (max-width:1199px) {
   .activity-ledger-blocks .block-list { --block-card-content-height:154px; }
 }
 
-@media (min-width:760px) and (max-width:1339px) {
+@media (min-width:760px) and (max-width:1199px) {
   .activity-ledger-page .ledger-viewport :is(.tx-list,.block-list),
   .data-ledger.transfer-ledger .ledger-scroll tbody {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px;

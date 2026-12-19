@@ -11,6 +11,8 @@ export const network = isTestnet
       chainId: 57073,
       rpc: "https://rpc-gel.inkonchain.com",
     };
+/** Public explorer of the Ethereum network each Ink network settles on. */
+export const l1Explorer = isTestnet ? "https://sepolia.etherscan.io" : "https://etherscan.io";
 // Same-origin API routes work on local hosting and Vercel. Legacy private
 // VITE_API_ORIGIN is consumed only by the server-side migration adapter.
 export const apiOrigin = (import.meta.env.VITE_PUBLIC_API_ORIGIN || "").replace(/\/$/, "");

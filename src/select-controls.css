@@ -1,6 +1,6 @@
 /* Preserve native selection and keyboard behavior while making the closed
    control consistent in WebKit, Chromium and Firefox. The arrow is local. */
-html :is(.ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form) select:not([multiple]):not([size]) {
+html :is(.activity-filter-grid, .ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form, .approval-toolbar, .contract-controls, .section-picker) select:not([multiple]):not([size]) {
   appearance: none;
   -webkit-appearance: none;
   background-color: var(--surface-field);
@@ -12,18 +12,18 @@ html :is(.ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select
   min-height: 44px;
   cursor: pointer;
 }
-html[dir="rtl"] :is(.ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form) select:not([multiple]):not([size]) {
+html[dir="rtl"] :is(.activity-filter-grid, .ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form, .approval-toolbar, .contract-controls, .section-picker) select:not([multiple]):not([size]) {
   background-position: left 12px center;
 }
-html :is(.ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form) select:focus-visible {
+html :is(.activity-filter-grid, .ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form, .approval-toolbar, .contract-controls, .section-picker) select:focus-visible {
   outline: 2px solid var(--purple);
   outline-offset: 2px;
 }
-html :is(.ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form) select:disabled {
+html :is(.activity-filter-grid, .ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form, .approval-toolbar, .contract-controls, .section-picker) select:disabled {
   cursor: not-allowed;
 }
 @media (forced-colors: active) {
-  html :is(.ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form) select:not([multiple]):not([size]) {
+  html :is(.activity-filter-grid, .ledger-filters, .stats-filter-bar, .pool-filter-grid, .explorer-select, .explorer-search, .explorer-form, .approval-toolbar, .contract-controls, .section-picker) select:not([multiple]):not([size]) {
     appearance: auto;
     -webkit-appearance: auto;
     background-image: none;
@@ -53,3 +53,5 @@ html .pool-filter-grid label:focus-within { outline: 2px solid var(--purple); ou
 @media (max-width: 760px) {
   .pool-filter-grid > label { flex-basis: 220px; }
 }
+/* The section picker stands in for tabs, so it keeps their surface. */
+html .section-picker select:not([multiple]):not([size]) { background-color: var(--surface-muted); }

@@ -27,15 +27,14 @@ function LegacyAppDetail(props: ExplorerPageProps) {
   const item = items.find(item => item.id === props.id);
   const url = externalDestination(item?.url);
   return (
-    <Page title="Dapps" props={props}>
+    <Page title={item?.title ?? "Dapps"} props={props}>
       <State {...state} t={props.t}>
         <ExplorerLink className="text-link ecosystem-back" to="/apps">{props.t("All applications")}</ExplorerLink>
         {item ? (
-          <article className="explorer-app">
-            <h2>{item.title}</h2>
-            <p>{item.description}</p>
-            <p>{item.categories?.join(" · ")}</p>
+          <article className="explorer-app ecosystem-detail">
+            <p lang="en" dir="auto">{item.description}</p>
             <dl>
+              {!!item.categories?.length && <Field label={props.t("Category")}>{item.categories.map(props.t).join(" · ")}</Field>}
               <Field label={props.t("Author")}>{item.author || "—"}</Field>
               <Field label={props.t("Rating")}>
                 {item.rating == null ? "—" : `${item.rating}/5 (${integer(item.ratingsTotalCount)})`}

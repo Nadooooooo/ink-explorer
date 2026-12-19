@@ -14,6 +14,20 @@
   }
 }
 
+/* "16,25 %" and the scale share one line on the narrowest phones. */
+@media (max-width: 340px) {
+  .home-overview .utilization-metric {
+    grid-template-columns: minmax(0, 1fr) 38px;
+  }
+  .home-overview .utilization-metric .utilization-gauge {
+    width: 38px;
+  }
+  .home-overview .metric > strong,
+  .home-overview .utilization-metric strong {
+    font-size: 18px;
+  }
+}
+
 @media (forced-colors: active) {
   .home-overview .utilization-gauge .gauge-track {
     stroke: CanvasText;

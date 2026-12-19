@@ -65,7 +65,7 @@ export function canonicalExplorerPath(pathname: string, basePath = ""): string {
 const staticRoutes: Record<string, string> = {
   "/": "home", "/search": "search", "/blocks": "blocks", "/txs": "transactions",
   "/tokens": "tokens", "/pools": "pools", "/contracts": "contracts", "/verified-contracts": "contracts",
-  "/analytics": "analytics", "/advanced": "advanced", "/developers": "developers", "/network": "network",
+  "/analytics": "analytics", "/advanced": "advanced", "/developers": "developers", "/network": "network", "/usage": "usage",
   "/accounts": "accounts", "/internal-txs": "internal-txs", "/token-transfers": "token-transfers",
   "/deposits": "deposits", "/withdrawals": "withdrawals", "/batches": "batches", "/dispute-games": "dispute-games",
   "/ops": "ops", "/name-services": "name-services", "/gas-tracker": "gas-tracker", "/apps": "apps",

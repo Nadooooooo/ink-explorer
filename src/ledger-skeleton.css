@@ -33,14 +33,14 @@
   .ledger-skeleton-line.identity { width:104px; }
   .ledger-skeleton-line.method { width:62px; }
 }
-@media (min-width:760px) and (max-width:1339px) {
+@media (min-width:760px) and (max-width:1199px) {
   .ledger-skeleton-row:nth-child(n+9) { display:none; }
   .ledger-skeleton { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; background:transparent; }
   .ledger-skeleton-row { min-width:0; background:var(--surface-panel); border-bottom:1px solid var(--line); }
   .ledger-skeleton-line.address { width:min(36%,136px); }
   .ledger-skeleton-line.address + .address { margin-inline-start:auto; }
 }
-@media (min-width:1340px) {
+@media (min-width:1200px) {
   .ledger-skeleton-row { display:grid; align-items:center; gap:12px; min-height:80px!important; padding:0 16px; }
   .ledger-skeleton-top { min-width:0; }
   .ledger-skeleton-top .count { display:none; }

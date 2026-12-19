@@ -1,20 +1,23 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
 import { API, network } from "./network";
 import {seoDescriptions} from "./seo-descriptions";
 import { readApps, APPS_LIST_ENDPOINT } from "./apps-resource";
+import { followIndex } from "./index-progress";
 import type { Locale } from "./i18n";
+import ErrorState from "./ErrorState";
 
 type Row = Record<string, any>;
 export type ExplorerPageProps = {
-  live?: { connected: boolean; polling?: boolean; network?: Row; blocks?: Row[]; utilization?: Row; block?: Row; transactions?: Row[]; sequence: number };
+  live?: { connected: boolean; initialPending?: boolean; polling?: boolean; network?: Row; blocks?: Row[]; utilization?: Row; block?: Row; transactions?: Row[]; sequence: number };
   page: string;
   locale: Locale;
   id?: string;
   t: (key: string) => string;
   go: (path: string) => void;
   get: (path: string, signal?: AbortSignal) => Promise<any>;
-  identity: (value: string, link?: string, label?: string) => ReactNode;
+  identity: (value: string, link?: string, label?: string, external?: boolean) => ReactNode;
+  tabs: (value: string, items: [string, string][], onChange: (value: string) => void) => ReactNode;
+  parameters: (items: Row[]) => ReactNode;
   transaction: (item: Row) => ReactNode;
   block: (item: Row) => ReactNode;
   chart: (metric: string, title: string, unit?: string, resolutions?: string[]) => ReactNode;
@@ -49,12 +52,9 @@ export function useData(props: ExplorerPageProps, endpoint: string, refresh = 0)
     const controller = new AbortController();
     setData(undefined);
     setError("");
-    (endpoint === "/dapps" || endpoint === APPS_LIST_ENDPOINT
+    followIndex<any>(() => endpoint === "/dapps" || endpoint === APPS_LIST_ENDPOINT
       ? readApps(API, props.get, controller.signal, endpoint)
-      : props.get(endpoint, controller.signal))
-      .then((value) => {
-        if (!controller.signal.aborted) setData(value);
-      })
+      : props.get(endpoint, controller.signal), value => { setError(""); setData(value); }, controller.signal, { onRefused: e => setError(e.message) })
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message);
       });
@@ -78,15 +78,7 @@ export function State({
 }) {
   if (error)
     return (
-      <div className="error-state" role="alert">
-        <div>
-          <strong>{t("unavailable")}</strong>
-          <p>{error}</p>
-          <button onClick={retry}>
-            <RefreshCw size={16} /> {t("retry")}
-          </button>
-        </div>
-      </div>
+      <ErrorState t={t} error={error} onRetry={retry} />
     );
   if (data === undefined)
     return (

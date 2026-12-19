@@ -58,7 +58,7 @@
   /* Keep normal-size totals paired on narrow phones. Intrinsic minimum widths
      still move a card to its own row when the user enlarges the text. */
   .stats-totals .stats-counters article { padding-inline:8px; }
-  .stats-totals .stats-counters article > div { gap:4px; }
+  .stats-totals .stats-counters article > div { gap:6px; }
   .home-overview > .metric-grid { display:flex; flex-wrap:wrap; }
   .home-overview > .metric-grid > .metric { flex:1 1 calc(50% - 8px); min-width:auto; max-width:100%; }
   .home-overview .metric-top > span,

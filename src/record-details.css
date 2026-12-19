@@ -1,0 +1,500 @@
+/* Detailed records: transactions, logs, balance changes, user operations and batches. */
+.method, .status, .code-panel .method, .pagination, .address-pagination > span,
+.pool-filter-status, .pool-filter-grid label > span, .pool-pagination label span { text-transform:none; letter-spacing:0; }
+.status { font-family:var(--font-ui); padding-inline:10px 12px; }
+.table-toolbar .text-link, .ledger-toolbar-export { display:inline-flex; align-items:center; gap:6px; }
+.positive { color:var(--green); }
+.negative { color:var(--red); }
+
+/* A party in a detail page: mark, known name, then the full address. */
+.detail-party { display:inline-flex; align-items:center; gap:10px; max-width:100%; }
+.detail-party > span:last-child:not(.copyable) { display:inline-flex; flex-wrap:wrap; align-items:center; gap:0 10px; min-width:0; }
+.detail-party strong { font-weight:600; }
+.record-party { display:inline-flex; align-items:center; gap:8px; min-width:0; max-width:100%; vertical-align:middle; }
+.record-party .entity-mark { flex:none; }
+.record-party .copyable { min-width:0; }
+
+/* Rows that bring their own layout sit directly in the table. */
+.explorer-row { min-width:0; }
+.explorer-row:last-child > :last-child { border-bottom:0; }
+
+/* Decoded arguments */
+.input-data > h3 { margin:0; padding:14px 18px 10px; font-size:14px; border-top:1px solid var(--line); }
+.input-data > div strong { overflow-wrap:anywhere; }
+.event-decoded dd.long-value { max-height:132px; overflow:auto; padding:8px 10px; border-radius:var(--radius-inset); background:var(--surface-muted); font:12px/1.6 var(--font-mono); }
+.event-decoded dd code { white-space:pre-wrap; font:12px/1.6 var(--font-mono); }
+.event-decoded dd .copyable { max-width:100%; }
+.raw-metadata > .event-decoded { padding-inline:0; }
+
+/* Balance changes */
+.state-row { display:grid; grid-template-columns:minmax(200px,1fr) minmax(0,2.4fr); gap:12px 24px; align-items:center; min-height:0; padding:14px 18px; font-size:14px; }
+.state-subject { display:grid; gap:6px; min-width:0; }
+.state-subject .activity-party-identity { display:flex; align-items:center; gap:8px; min-width:0; }
+.state-asset { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; min-width:0; }
+.state-asset :is(.token-logo, .activity-native-icon) { width:20px; height:20px; flex:none; }
+.state-asset .token-logo :is(img, svg) { width:100%; height:100%; }
+.state-values { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 20px; margin:0; }
+.state-values > div:only-child { grid-column:-2 / -1; }
+.state-values dt { color:var(--muted); font-size:12px; line-height:1.6; }
+.state-values dd { margin:2px 0 0; display:flex; align-items:baseline; font-variant-numeric:tabular-nums; }
+.state-values strong { min-width:0; font-weight:500; overflow-wrap:anywhere; }
+.state-values strong > small { display:inline; white-space:nowrap; margin:0 0 0 5px; margin-inline:5px 0; color:var(--muted); font-size:12px; }
+.state-values .positive dd, .state-values .positive strong { color:var(--green); }
+.state-values .negative dd, .state-values .negative strong { color:var(--red); }
+.state-nfts { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+.state-nfts li { display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius-control); }
+.state-nfts li > span { font-size:12px; }
+.state-nfts .text-link { color:inherit; }
+
+/* Holders, token caps, pools */
+.holder-row > strong { text-align:end; }
+.holder-row .holder-share { display:block; margin:2px 0 0; color:var(--muted); font-size:12px; font-weight:400; }
+.token-caps { display:grid; }
+.token-caps .token-ink-cap { color:var(--muted); font-size:12px; font-weight:400; }
+.pool-fee > small { display:block; color:var(--muted); font-size:12px; }
+.gas-base-fee { display:block; color:var(--muted); font-size:12px; }
+
+@media (max-width:760px) {
+  .state-row { grid-template-columns:minmax(0,1fr); padding:14px 16px; }
+  .state-values { grid-template-columns:minmax(0,1fr); gap:6px; }
+  .state-values > div { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; align-items:baseline; }
+  .state-values dd { justify-content:flex-end; text-align:end; margin:0; }
+}
+
+/* Alignment of summaries, whichever cards carry a help button */
+.address-page > .address-summary .metric-top, .token-summary .metric-top, .pool-hero ~ .address-summary .metric-top { min-height:32px; align-items:center; }
+.transaction-detail-header > div { grid-column:1 / -1; }
+.token-table-head, .pool-table-head { font-family:var(--font-ui); }
+.table-shell > .event-log, .explorer-row > .event-log { margin:0; border:0; border-bottom:1px solid var(--line); border-radius:0; }
+.table-shell > .event-log:last-child, .explorer-row:last-child > .event-log { border-bottom:0; }
+.balance-history > .scaled-chart { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px 12px; margin-block:12px 16px; padding:20px; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--surface-panel); direction:ltr; }
+.balance-history > .scaled-chart .interactive-chart { height:220px; margin:0; }
+@media (min-width:761px) {
+  .definitions .detail-party .copyable { flex:0 1 auto; width:auto; }
+  .definitions .detail-party .copyable > .mono { white-space:nowrap; }
+  .address-page .address-facts .definition { grid-template-columns:180px minmax(0,1fr); }
+  .asset-flow-route { grid-template-columns:auto auto minmax(0,1fr); justify-content:start; }
+}
+@media (min-width:1180px) {
+  .token-summary.address-summary:has(> .metric:nth-child(5)) > .metric { flex-basis:calc(20% - 12px); }
+  .activity-ledger-page .ledger-viewport :is(.block-row,.ledger-columns.block-columns) { column-gap:28px; }
+}
+@media (min-width:900px) {
+  .home-activity-panel .block-row, .home-activity-panel .tx-row { min-height:96px; }
+}
+/* The 44px help button keeps its touch area without pushing the label down. */
+.metric-grid .metric-top > .info-disclosure, .metric-grid .utilization-readout > .info-disclosure { margin-block:-14px; }
+.ledger-deposits .ledger-cell-gas, .ledger-deposits .ledger-cell-gas .cell-value { text-align:end; }
+.bridge-summary .ledger-amount strong { color:var(--ink); font:inherit; }
+.copyable > a.text-link > svg { display:inline-block; vertical-align:-1px; margin-inline-start:4px; }
+.explorer-page > p:not(.page-summary) { margin-block:8px; color:var(--muted); font-size:14px; line-height:1.7; }
+.nft-json pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:520px; overflow-y:auto; }
+@media (min-width:900px) {
+  .gas-chart-grid.stat-chart-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (min-width:1000px) {
+  .pool-hero .copyable { max-width:100%; }
+  .pool-hero > div > .copyable > .mono { max-width:none; overflow:visible; }
+}
+/* Names and their copy button stay together; the columns stay aligned. */
+.generic-row .activity-party .copyable { width:auto; justify-content:flex-start; }
+.search-symbol { display:inline; margin-inline-start:8px; color:var(--muted); font-size:13px; font-weight:400; }
+html .search-results > :is(button, a) strong > .search-symbol { display:inline; margin-top:0; }
+.search-results:has(> .empty) { display:grid; place-items:center; min-height:200px; }
+/* Artwork is shown whole: many collections print data near its edges. */
+.nft-thumb > img, .nft-thumbnail img { object-fit:contain; }
+.contract-interaction :is(input, select, textarea) { border-color:var(--field-border); background-color:var(--surface-field); border-radius:var(--radius-control); }
+.source-file > .text-link { display:inline-flex; align-items:center; min-height:44px; padding:0 20px; font-size:13px; }
+/* An update check that is still starting is not an outage. */
+:is(.indexed-update-slot,.ledger-main-toolbar,.address-activity-actions) > .data-unavailable { display:grid; place-items:center; animation:update-status .2s 4s both; }
+@keyframes update-status { from { opacity:0; visibility:hidden; } to { opacity:1; visibility:visible; } }
+@media (min-width:1180px) {
+  .address-page .tabs :is(button, a:where(.explorer-link)) { padding-inline:13px; }
+}
+.approval-card-heading small { color:var(--muted); font-size:12px; font-weight:500; }
+.approval-partial { color:var(--muted); font-size:14px; }
+html .copyable > .named-value { font-family:var(--font-ui); letter-spacing:0; }
+/* Record pages start at the same height as the main lists. */
+.explorer-page .page-intro { padding-top:0; }
+.approvals-embedded { margin-top:10px; padding-block:24px; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--surface-panel); }
+.approvals-page > p:not([role="alert"]) { margin-block:8px; font-size:14px; }
+.address-pagination > span { font-family:var(--font-ui); font-size:12px; }
+@media (min-width:761px) {
+  .definitions .detail-party .copyable > .text-link { max-width:none; white-space:nowrap; }
+  .ledger-page td:is(.ledger-cell-value, .ledger-cell-balance) .ledger-amount { display:flex; flex-direction:row; align-items:baseline; justify-content:flex-end; gap:5px; }
+  /* The line only separates a column that really stays in place while the others move. */
+  .activity-ledger-page .ledger-viewport:not([tabindex]) :is(.tx-primary,.block-height,.ledger-columns > span:first-child)::after { border-inline-end-color:transparent; }
+  .transfer-ledger .transfer-address.named .copyable > .text-link { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .transfer-ledger .transfer-address .copyable { min-width:0; }
+}
+
+/* A transfer on a tablet: the two parties stand beside it instead of leaving half of the row empty. */
+@media (min-width:761px) and (max-width:1000px), (min-width:761px) and (pointer:coarse) {
+  .generic-row.generic-row { grid-template-columns:minmax(0,1.15fr) minmax(0,1.25fr) minmax(0,1fr); grid-template-areas:"identity parties amount" "reference parties amount"; gap:4px 18px; align-items:center; }
+  .generic-row.generic-row.context-token { grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,.9fr); grid-template-areas:"reference parties amount"; }
+  .generic-row.has-nfts .transfer-nft { padding-inline-start:0; }
+  .generic-row .activity-kind { align-self:end; }
+  .generic-row .activity-reference { align-self:start; justify-content:flex-start; flex-wrap:wrap; gap:0 10px; }
+  .generic-row .activity-reference > small { max-width:none; white-space:nowrap; }
+  .generic-row .activity-party .text-link { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .generic-row.context-token .activity-reference { align-self:center; }
+}
+
+/* Cards on phones and tablets */
+/* Short links reserve a finger-sized line; their text stays on the axis of the copy button. */
+.copyable > :is(.text-link, .mono) { align-content:center; }
+@media (max-width:1100px), (pointer:coarse) {
+  .ledger-page .data-ledger.ledger-catalogue .ledger-scroll td:is(.ledger-cell-from,.ledger-cell-to,.ledger-cell-origin,.ledger-cell-target,.ledger-cell-l1) { display:grid; grid-template-columns:70px minmax(0,1fr); align-items:center; gap:8px; }
+  .ledger-page .data-ledger.ledger-catalogue td:is(.ledger-cell-from,.ledger-cell-to,.ledger-cell-origin,.ledger-cell-target,.ledger-cell-l1) > .cell-label { margin:0; }
+  .ledger-page .data-ledger.ledger-catalogue td:is(.ledger-cell-value,.ledger-cell-gas) > .cell-label { text-align:end; }
+  .ledger-internal-txs .ledger-catalogue .ledger-record { grid-template-areas:"reference reference" "method value" "from from" "to to" "block block"; }
+  .ledger-internal-txs .data-ledger.ledger-catalogue .ledger-scroll td.ledger-cell-block { display:grid; grid-template-columns:70px minmax(0,1fr); align-items:center; gap:8px; }
+  .ledger-internal-txs .ledger-cell-block .text-link { display:flex; align-items:center; min-height:32px; }
+  .ledger-internal-txs .data-ledger.ledger-catalogue .ledger-cell-block > .cell-label { margin:0; }
+  .ledger-internal-txs .data-ledger.ledger-catalogue .ledger-cell-method > .cell-label { display:none; }
+  .ledger-accounts .ledger-catalogue .ledger-record { grid-template-areas:"rank value" "address address" "count count"; }
+  .ledger-accounts .data-ledger.ledger-catalogue :is(.ledger-cell-rank,.ledger-cell-address) > .cell-label { display:none; }
+  .ledger-accounts .data-ledger.ledger-catalogue .ledger-scroll td.ledger-cell-count { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  .ledger-page .data-ledger.ledger-catalogue .ledger-amount { display:flex; flex-direction:row; align-items:baseline; justify-content:flex-end; gap:5px; flex-wrap:wrap; }
+}
+@media (max-width:1199px) {
+  .activity-ledger-page .ledger-viewport .full-tx-row > .method { max-width:min(200px,52vw); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .activity-ledger-page .ledger-viewport .full-tx-row > .tx-block > .mobile-label { display:inline; margin:0; color:var(--muted); font-size:12px; font-weight:400; }
+}
+@media (max-width:760px) {
+  .explorer-record-heading { align-items:center; }
+  .token-caps > :is(span:not(.mobile-label), .token-ink-cap) { display:block; }
+  .detail-party > span:last-child:not(.copyable) { display:grid; min-width:0; }
+  .detail-party { display:flex; align-items:flex-start; }
+  .event-log-head > span { justify-content:flex-start; }
+  .event-log-head > span > small { margin-inline-end:auto; }
+  /* Sender above recipient: two columns would cut most names. */
+  .asset-flow-route { grid-template-columns:minmax(0,1fr); gap:0; }
+  .asset-flow-route > span:nth-child(2) { justify-self:start; padding-inline-start:4px; transform:rotate(90deg); }
+  .asset-flow-route .record-party { display:flex; }
+  .asset-flow-route .record-party .copyable { flex:1; justify-content:space-between; }
+  .gas-live-summary article > div > .gas-base-fee { grid-column:1 / -1; grid-row:auto; min-height:0; }
+  .gas-live-summary article:has(.info-disclosure) > div > span:first-child { padding-inline-end:36px; }
+  .gas-live-summary article .info-disclosure { grid-column:1 / -1; grid-row:1; justify-self:end; align-self:start; margin-block:-10px; margin-inline-end:-8px; }
+  .gas-live-summary article:first-child strong { padding-inline-end:0; }
+  .contract-function > summary { font-size:12px; }
+}
+@media (max-width:560px) {
+  html .search-results > :is(button, a) strong > .search-symbol { display:block; margin:2px 0 0; }
+}
+.detail-header > p:not(:has(.copyable)) { font-family:var(--font-ui); }
+@media (max-width:1199px) {
+  .text-link { align-content:center; }
+  .activity-ledger-page .ledger-viewport .full-tx-row .flow-party .text-link { display:block; align-content:center; line-height:18px; }
+}
+
+/* Labels and values share one axis, whatever control sits beside them. */
+.definitions .definition { align-items:baseline; }
+.definitions .definition:has(> dd > :is(.copyable, .detail-party), > dt .info-disclosure) { align-items:center; }
+.metric-grid .metric-top:has(> .info-disclosure) { display:flex; align-items:center; }
+/* Four tiles, one rhythm: a 24 px label line, 4 px, then the figure. */
+html .home-overview .metric .metric-top { display:flex; align-items:center; min-height:24px; }
+html .home-overview .metric:not(.utilization-metric) > strong, html .home-overview .utilization-readout > strong { margin-top:4px; }
+html .home-overview .utilization-readout > .info-disclosure { margin-block:-10px; }
+/* The 44 px touch area overlaps the line around it. Its padding keeps a label of two lines clear of the card edge and of the figure. */
+html .home-overview .metric .info-button:has(.info-visible-label) { padding-block:13.6px; font-weight:500; }
+html .home-overview .metric .info-button > .info-symbol { width:18px; height:18px; flex-basis:18px; color:var(--purple); }
+@media (min-width:761px) and (max-width:1339px) {
+  html .home-overview .metric.utilization-metric { padding-inline-start:18px; }
+}
+@media (max-width:760px) {
+  html .home-overview .metric.utilization-metric { row-gap:0; align-content:center; }
+}
+@media (min-width:761px) and (max-width:1179px) {
+  .tx-row.full-tx-row > .tx-value { justify-content:end; }
+  .explorer-list-dispute-games .explorer-record-facts { grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) repeat(3,minmax(0,1.2fr)); gap:10px 14px; }
+  .explorer-list-dispute-games .explorer-field dd { font-size:13px; text-wrap:balance; }
+  .pool-hero ~ .address-summary:has(> .metric:nth-child(4):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pool-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .stats-filter-bar .stats-chart-select { flex:1 1 0; }
+  .stats-filter-bar .stats-chart-select select { flex:1; width:100%; max-width:none; }
+  .pool-detail-grid > article:last-child:nth-child(odd) { grid-column:1 / -1; }
+  /* The account above, its three balances below: long amounts stay whole. */
+  .state-row { grid-template-columns:minmax(0,1fr); }
+  .explorer-field .copyable > .mono { letter-spacing:-.02em; }
+  .api-connection .copyable > .mono { white-space:nowrap; letter-spacing:-.02em; }
+}
+.address-summary .metric-top > .info-disclosure { margin-block:-14px; }
+.chart-axis { font-family:var(--font-ui); }
+.chart-axis > span { unicode-bidi:plaintext; }
+
+/* Chart card: title, period and actions share one line; the last row keeps the card's own margin. */
+@media (min-width:1180px) {
+  .statistics-page .stats-layout:not(.single) .stats-chart-card .stat-chart-heading { align-items:center; }
+  .statistics-page .stats-layout:not(.single) .chart-card-actions { top:24px; }
+}
+@media (min-width:761px) and (max-width:1179px) { .statistics-page .stats-layout:not(.single) .chart-card-actions { top:11px; } }
+@media (max-width:760px) { .statistics-page .stats-layout:not(.single) .chart-card-actions { top:5px; } }
+.gas-page .gas-chart-grid .stat-chart .stat-chart-heading { align-items:center; }
+:is(.gas-chart-grid,.stats-chart-card) .stat-chart { padding-bottom:10px; }
+:is(.gas-chart-grid,.stats-chart-card) .chart-data { margin-bottom:0; }
+:is(.gas-chart-grid,.stats-chart-card) .chart-data[open] { margin-bottom:12px; }
+/* Gas tracker: the scale sits on its two lines, and the four cards start on the same line. */
+.gas-recent > .gas-chart-scale { top:auto; bottom:13px; height:138px; line-height:18px; }
+@media (max-width:760px) { .gas-recent > .gas-chart-scale { bottom:7px; left:16px; } }
+@media (min-width:761px) {
+  .gas-live-summary article { position:relative; align-items:flex-start; align-content:flex-start; }
+  .gas-live-summary article > svg { margin-top:12px; }
+  .gas-live-summary article > div > span:first-child { padding-inline-end:28px; }
+  .gas-live-summary article > .info-disclosure { position:absolute; top:13px; inset-inline-end:12px; }
+  .gas-live-summary article > meter { margin-top:-2px; }
+}
+.gas-base-fee > bdi, .gas-estimates article > span > bdi { white-space:nowrap; }
+/* On phones these two always take their own line, so nothing moves when the figure replaces the waiting mark. */
+@media (max-width:480px) {
+  .gas-live-summary article > div > .gas-base-fee.gas-base-fee { min-height:36px; }
+  .gas-recent .section-title > span { flex-basis:100%; }
+}
+/* Home chart: the title is level with its period, the change reads like the other figures. */
+.home-overview .signal-main .section-title > div:first-child { align-self:center; }
+.home-overview .signal-main .section-title h2 { margin-block:0; }
+.home-overview .chart-head > div:last-child { text-align:end; }
+.home-overview .chart-head > div:last-child > bdi { font-family:var(--font-ui); font-variant-numeric:tabular-nums; }
+
+/* The introduction of the asset flows reads like every other page introduction. */
+.asset-flows > p { color:var(--muted); font-size:14px; line-height:1.6; }
+/* Latest blocks: the gas label stays on one line when the panel has room for it. */
+@media (min-width:1180px) { .block-row:is(.compact-block-row,.home-block-placeholder) { grid-template-columns:minmax(130px,1fr) 50px minmax(70px,max-content); } }
+/* Both lists of the home page end at the same height; a fee keeps its unit, and the gas bar its margin. */
+@media (min-width:900px) {
+  .live-columns { grid-template-columns:minmax(300px,.65fr) minmax(0,1.35fr); align-items:stretch; }
+  .home-activity-panel:not([hidden]), .home-block-feed { display:flex; flex-direction:column; }
+  .home-activity-panel :is(.home-block-feed,.home-block-slots,.block-row,.tx-row) { flex:1 0 auto; }
+  .home-activity-panel .block-row:is(.compact-block-row,.home-block-placeholder) { min-height:96px; }
+  .home-activity-panel .tx-row:is(.compact-tx-row,.home-tx-placeholder) { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 140px; column-gap:10px; }
+  :is(.compact-tx-row,.home-tx-placeholder) .tx-labels { flex-wrap:nowrap; }
+  :is(.compact-tx-row,.home-tx-placeholder) .tx-labels > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* The load stands beside the title, or leaves when a long title needs the line. */
+  .home-feed-heading { max-height:24px; overflow:hidden; row-gap:12px; }
+  .home-feed-heading > * { margin:0; line-height:24px; }
+}
+@media (min-width:1024px) {
+  .home-activity-panel .tx-row:is(.compact-tx-row,.home-tx-placeholder) { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 178px; column-gap:14px; }
+}
+@media (min-width:900px) and (max-width:1179px) {
+  .home-activity-panel .block-row:is(.compact-block-row,.home-block-placeholder) { grid-template-columns:minmax(0,1fr) 36px minmax(70px,min-content); gap:10px; padding-inline:16px; }
+}
+
+/* Every page title starts at the same height, whatever stands beside it. */
+.stats-heading h1 { line-height:1.3; }
+@media (min-width:761px) { .stats-heading { min-height:48px; } }
+@media (max-width:760px) { .stats-heading { align-items:flex-start; }.stats-heading h1 { margin-top:6px; } }
+.approvals-page:has(> h1) { padding-top:10px; }
+@media (max-width:760px) {
+  /* The period sits under the title on every chart card, short title or long. */
+  .statistics-page .stats-chart-card .stat-chart-heading h2 { flex:1 0 100%; }
+  .gas-live-summary article strong { font-size:clamp(15px,4.4vw,18px); white-space:nowrap; }
+  .pool-hero ~ .address-summary .metric > strong { font-size:clamp(14px,4vw,18px); }
+  .token-detail-header .token-price { max-width:none; }
+  .token-detail-header .token-price strong { white-space:nowrap; font-size:19px; }
+  /* A count is plain text in every list; only actions carry a frame. */
+  :is(.ledger-main-toolbar .ledger-toolbar-count-compact, .filtered-activity .filtered-count .filtered-count-compact) { min-width:0; padding-inline:0; border:0; background:none; color:var(--muted); font-size:12px; font-weight:400; }
+}
+
+/* The code font is for code, hashes and addresses. States, labels and figures read in the interface font. */
+:is(.status, .loading > span, .search-results .method, .pool-row > strong, .pool-filter-status, .pool-pagination > span, .raw-metadata > summary, .chart-y-axis, .chart-scale-measure, .gas-recent .section-title > span) { font-family:var(--font-ui); letter-spacing:0; }
+.pool-row > strong::before, .pool-icons > i, .rpc-community small, .storage > div:last-child, .contract-source dl dd, .network-facts dd, .pool-filter-grid label > span { font-family:var(--font-ui); letter-spacing:0; }
+:is(.chart-y-axis, .chart-scale-measure, .pool-pagination > span, .gas-recent .section-title > span) { font-variant-numeric:tabular-nums; }
+
+/* From 375 px up the daily fee fits on one line; narrower screens keep room for two, so a late value moves nothing. */
+@media (min-width:375px) and (max-width:760px) { .activity-ledger-page .transaction-summary .metric:not(:first-child) > strong { min-block-size:1lh; } }
+
+/* On a phone the count keeps its word: "58 shown", as on a desktop. An update or an outage takes its place. */
+@media (min-width:360px) and (max-width:600px) {
+  .ledger-main-toolbar:not(.has-update, .has-unavailable) .ledger-toolbar-count-compact, .filtered-activity .filtered-count-compact { display:none; }
+  :is(.ledger-main-toolbar:not(.has-update, .has-unavailable) .ledger-toolbar-count-full, .filtered-activity .filtered-count .filtered-count-full) { position:static; width:auto; height:auto; margin:0; clip-path:none; text-overflow:ellipsis; padding-inline-end:2px; color:var(--muted); font-size:12px; font-weight:400; }
+}
+
+/* A figure being read keeps the height of its line, so the page does not move when it arrives. */
+:where(:has(> .pending-value)) { min-block-size:1lh; }
+
+/* A settled answer takes the room of its text. Nothing is broken when a record does not exist. */
+main > .error-state { min-height:260px; }
+.detail-header + :is(.error-state, .block-resource-error) { margin-block-start:16px; }
+.error-state.record-missing { border-color:var(--line); background:var(--surface-panel); color:var(--ink); }
+.error-state.record-missing > svg { color:var(--purple); }
+.error-state.record-missing p { color:var(--muted); }
+.error-state.record-missing > div { max-width:46ch; }
+@media (max-width:760px) { .error-state { flex-direction:column; text-align:center; } }
+:is(.table-shell, .data-ledger) .error-state { border:0; border-radius:0; }
+
+/* Facts: one line between rows, none against the card's own edge. */
+.definitions { overflow:hidden; }
+.definitions > .definition { margin-block-end:-1px; }
+.definitions .definition:nth-child(odd):not(.wide) { border-inline-end:0; }
+/* An icon never gives up its width to the text beside it, and a method tag sits level with its label. */
+:where(.lucide) { flex-shrink:0; }
+.definition dd > .method { vertical-align:middle; }
+@media (min-width:761px) { .nft-instance-page .nft-facts .definition.definition { align-items:center; } }
+/* Page arrows keep one size above and below a list. */
+:is(.pagination, .pool-pagination) :is(button, a) svg { width:18px; height:18px; }
+
+/* Pool: addresses, figures and section names take the style they have on every other page. */
+:is(.pool-hero, .pool-detail-grid) .copyable > .mono { letter-spacing:0; }
+.pool-hero .pool-pair small { font-family:var(--font-ui); letter-spacing:0; }
+.pool-hero .pool-icons i { font-family:var(--font-ui); letter-spacing:0; }
+.pool-detail-grid dl div { align-items:baseline; }
+.pool-detail-grid dd { font-family:var(--font-ui); font-variant-numeric:tabular-nums; }
+.pool-detail-grid :is(dt, dd) { font-size:13px; }
+.pool-hero ~ .methodology { margin-block:20px 0; padding:20px 28px; }
+
+/* Dark theme: same roles as in light, no block behind the network name. */
+:root[data-theme="dark"] .utility-bar .network-picker select { background-color:transparent; }
+:root[data-theme="dark"] .method.method { color:var(--purple-deep); }
+
+/* Right to left: the value sits beside its mark, the copy button follows it. */
+html[dir="rtl"] :is(.copyable > :is(.mono, .text-link), .search-results small.mono) { text-align:right; }
+html[dir="rtl"] .holder-row > strong { direction:ltr; text-align:left; padding-inline:0; }
+@media (max-width:760px) { html[dir="rtl"] .holder-row > strong { text-align:right; padding-inline:0 34px; } }
+html[dir="rtl"] .search-symbol { margin-inline:0 8px; }
+@media (min-width:761px) {
+  html[dir="rtl"] .asset-flow-route > span:nth-child(2) { transform:scaleX(-1); }
+}
+/* An address or a selector is typed left to right, from the same edge as the other fields. */
+html[dir="rtl"] .activity-filter-grid input[dir="ltr"] { text-align:right; }
+/* A figure and its Latin unit read as one left-to-right group. */
+html[dir="rtl"] :is(.metric, .bridge-summary, .gas-live-summary, .gas-estimates, .explorer-page, .statistics-page) strong:has(> small) { direction:ltr; unicode-bidi:isolate; justify-content:flex-end; text-align:right; }
+html[dir="rtl"] .ledger-page .ledger-scroll td .ledger-amount.ledger-amount { direction:ltr; justify-content:flex-start; }
+html[dir="rtl"] .bridge-summary .ledger-amount { direction:ltr; justify-content:flex-end; }
+html[dir="rtl"] .state-values dd { direction:ltr; justify-content:flex-end; }
+@media (max-width:760px) {
+  html[dir="rtl"] .state-values dd { justify-content:flex-start; text-align:left; }
+}
+/* Arabic letters join: they take no spacing, and the interface face when the code face has no glyph. */
+html:lang(ar) { --font-mono:"DM Mono", Arial, sans-serif; }
+html[dir="rtl"] body *:not(.mono, code, pre, .mono *, code *, pre *) { letter-spacing:0 !important; }
+
+/* The small line above a title has one style on every page and every screen. */
+html :is(.page-intro > div, .detail-header, .section-title, .section-title > div, .methodology, .health-banner > div > div, .peer-core, .rpc-community > div > div, .storage > div:first-child, .pool-hero > div, .pool-detail-grid article, .developer-grid article) > span:first-child:not(.status) { font:500 12px/1.5 var(--font-mono); letter-spacing:.15em; }
+/* These scripts join their letters under one line: spacing would cut it. */
+html:is(:lang(hi), :lang(bn)) body :not(.mono, code, pre, .mono *, code *, pre *) { letter-spacing:normal !important; }
+@media (max-width:1100px), (pointer:coarse) {
+  .ledger-page.ledger-deposits .data-ledger.ledger-catalogue .ledger-scroll td:is(.ledger-cell-origin,.ledger-cell-l1) { grid-template-columns:92px minmax(0,1fr); }
+  .ledger-deposits .ledger-cell-gas .cell-value { display:flex; min-height:32px; align-items:center; justify-content:flex-end; }
+}
+
+/* A list in cards keeps the copy button beside its value, as every other list does. */
+@media (max-width:1100px), (pointer:coarse) {
+  .ledger-page .ledger-catalogue .ledger-identity .copyable, .ledger-page.ledger-deposits .ledger-cell-l1 .copyable, .transfer-ledger .transfer-address .copyable { justify-content:flex-start; }
+}
+.address-facts dd > small { display:inline-block; white-space:nowrap; }
+.pool-hero ~ .methodology { column-gap:24px; }
+.approval-card dd .copyable > .text-link { font-size:12px; overflow-wrap:anywhere; white-space:normal; }
+@media (min-width:761px) and (max-width:899px) {
+  .state-values { column-gap:12px; }
+  .state-values strong { font-size:13px; }
+  .block-definitions.block-definitions .definition { grid-template-columns:120px minmax(0,1fr); }
+  .block-definitions .copyable > .mono { letter-spacing:-.03em; }
+  :is(.stats-layout:not(.single), .gas-chart-grid) .chart-period-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  :is(.stats-layout:not(.single), .gas-chart-grid) .chart-period-summary > :last-child:nth-child(odd) { grid-column:1 / -1; }
+}
+
+/* User operations: the table fits a tablet, and becomes cards below it like every other list. */
+@media (max-width:1179px) {
+  .directory-page .user-operation-ledger > :is(.operation-columns,.protocol-row) { min-width:0; grid-template-columns:minmax(0,1.1fr) 96px minmax(0,1.25fr) minmax(0,1.05fr) minmax(0,.9fr); gap:0 14px; }
+}
+@media (max-width:899px) {
+  .directory-page .user-operation-ledger > .operation-columns { display:none; }
+  .directory-page .user-operation-ledger > .protocol-row { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.7fr); grid-template-areas:"operation account status" "operation inclusion fee"; padding:10px 16px; }
+  .directory-page .user-operation-ledger .protocol-row > :is(div:nth-child(3),div:nth-child(4)) { display:grid; grid-template-columns:92px minmax(0,1fr); align-items:center; gap:8px; text-align:start; }
+  .directory-page .user-operation-ledger .protocol-row > :is(div:nth-child(3),div:nth-child(4)) > small { position:static; width:auto; height:auto; margin:0; overflow:visible; clip-path:none; white-space:normal; }
+  .directory-page .user-operation-ledger .protocol-row > .directory-status { justify-content:flex-end; }
+}
+@media (max-width:760px) {
+  .directory-page .user-operation-ledger > .protocol-row { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"operation status" "account account" "inclusion inclusion" "fee fee"; padding:12px 16px; }
+  .directory-page .user-operation-ledger .protocol-row > div:nth-child(2) { padding-bottom:4px; }
+  .directory-page .user-operation-ledger .protocol-row > strong { display:grid; grid-template-columns:92px minmax(0,1fr); gap:8px; align-items:center; min-height:40px; text-align:start; font-size:14px; }
+  .directory-page .user-operation-ledger .protocol-row > strong > .mobile-label { display:block; margin:0; color:var(--muted); font-size:12px; font-weight:400; }
+}
+html[dir="rtl"] .directory-page .user-operation-ledger .protocol-row > strong { direction:rtl; text-align:start; }
+@media (min-width:761px) { html[dir="rtl"] .directory-page .user-operation-ledger .protocol-row > strong { text-align:end; } }
+html[dir="rtl"] .directory-page .user-operation-ledger .protocol-row > strong > bdi { justify-self:start; }
+
+/* The narrowest phones: a figure keeps its digits together and its unit inside the card. */
+@media (max-width:359px) {
+  .transaction-definitions .definition { grid-template-columns:84px minmax(0,1fr); gap:8px; }
+  .transaction-definitions .definition dd { font-size:13px; }
+  .token-amount > strong, .ledger-amount > strong { font-size:13px; }
+  .explorer-record-heading .copyable > .mono { white-space:nowrap; letter-spacing:-.04em; }
+  .explorer-record-facts .explorer-field dd > :is(.positive, .negative) { white-space:nowrap; }
+  .explorer-record-facts:not(:has(> .explorer-field:nth-child(4))) > .explorer-field:nth-child(3) { grid-column:1 / -1; }
+  .state-values strong { font-size:12px; letter-spacing:-.01em; }
+  .state-values strong > small { font-size:11.5px; margin-inline-start:3px; }
+  .generic-row .activity-amount > strong { font-size:14px; }
+  .gas-live-summary article strong { font-size:14px; }
+  .gas-live-summary article strong > small { font-size:12px; }
+  .directory-page .user-operation-ledger .protocol-row > :is(div:nth-child(3),div:nth-child(4)), .directory-page .user-operation-ledger .protocol-row > strong { grid-template-columns:70px minmax(0,1fr); gap:6px; }
+}
+/* A file path stays on the line of its arrow, and a parameter name stays whole. */
+.source-file summary { word-break:break-all; }
+@media (min-width:761px) { .api-definitions { grid-template-columns:minmax(232px,.65fr) minmax(0,1fr); } }
+
+/* From 1200 px the ledgers are tables; until 1339 px their columns take less room, so nothing scrolls sideways. */
+@media (min-width:1200px) and (max-width:1339px) {
+  .activity-ledger-page .ledger-viewport :is(.tx-row.full-tx-row,.ledger-columns.tx-columns),
+  .ledger-skeleton-transactions .ledger-skeleton-row {
+    grid-template-columns:minmax(168px,1.15fr) minmax(112px,.8fr) minmax(98px,.75fr) minmax(88px,.6fr) minmax(164px,1.15fr) minmax(164px,1.15fr) minmax(106px,.75fr) minmax(128px,.9fr);
+    column-gap:10px; min-width:0;
+  }
+  .data-ledger.transfer-ledger table { min-width:0; }
+  .data-ledger.transfer-ledger .ledger-scroll :is(th,td) { padding-inline:10px; }
+  .transfer-ledger .transfer-col-transaction { width:188px; }
+  .transfer-ledger .transfer-col-method { width:128px; }
+  .transfer-ledger .transfer-col-block { width:108px; }
+  .transfer-ledger :is(.transfer-col-from,.transfer-col-to) { width:184px; }
+  .transfer-ledger .transfer-col-asset { width:156px; }
+  .transfer-ledger .transfer-col-value { width:186px; }
+}
+/* A name that does not fit ends with an ellipsis, never with a cut letter. */
+@media (min-width:1200px) {
+  .activity-ledger-page .ledger-viewport .full-tx-row .flow-party .copyable > .text-link,
+  .data-ledger.transfer-ledger .transfer-address .copyable > .text-link {
+    display:block; align-content:center; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .data-ledger.transfer-ledger .transfer-value .transfer-nft { justify-content:flex-end; }
+  .data-ledger.transfer-ledger .transfer-value .transfer-nft-quantity { margin-inline-start:0; }
+}
+@media (min-width:1200px) and (max-width:1339px) and (pointer:fine) {
+  .activity-ledger-page .ledger-viewport .full-tx-row .copyable > .copy-button,
+  .data-ledger.transfer-ledger .copy-button { width:28px; min-width:28px; flex-basis:28px; }
+}
+/* A full hash stays on one line in a two-column card. */
+@media (min-width:1180px) and (max-width:1338px) {
+  .explorer-field :is(.copyable > .mono, dd > .mono) { font-size:13px; letter-spacing:-.03em; }
+}
+/* A mouse needs no 44 px zone: the button stays clear of the figure below it. */
+@media (min-width:761px) and (hover:hover) and (pointer:fine) {
+  html .home-overview .metric .info-button:has(.info-visible-label) { min-height:32px; padding-block:4px; }
+  html .home-overview .metric .metric-top > .info-disclosure, html .home-overview .utilization-readout > .info-disclosure { margin-block:-4px; }
+}
+/* A method name is code on every screen. */
+html .generic-row .activity-meta > .method { font-family:var(--font-mono); }
+/* An empty message has no surface of its own inside a panel. */
+:is(.search-results, .table-shell, .data-ledger) > .empty { background:transparent; }
+/* The help zone stays above the figure it extends over. */
+html .home-overview .metric .info-button { position:relative; z-index:1; }
+
+/* On a phone the age has its own line: it shortens each minute, and must not pull the rows below. */
+@media (max-width:480px) { .definitions .detail-age { display:block; } }
+
+/* Wording, numbers and cards that read as one piece (2026-12-16) */
+.stats-filter-bar select { padding-block:8px; }
+.tx-fee .fee-caption { margin-inline-end:2px; }
+.explorer-page > .page-intro + p:not(.page-summary) { margin:-8px 0 16px; max-width:80ch; font-size:13px; line-height:1.6; }
+.explorer-record > .raw-metadata { margin:10px 0 0; }
+.explorer-page > .empty { border:1px solid var(--line); border-radius:var(--radius-panel); }
+.nft-instance-page .nft-attributes > div { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr)); align-items:stretch; }
+.nft-instance-page .nft-attributes article { width:auto; min-width:0; max-width:none; }
+.nft-instance-page .nft-attributes article.wide-attribute { grid-column:1 / -1; }
+.api-connection .copyable > .mono, .api-connection .text-link { word-break:normal; overflow-wrap:anywhere; }
+@media (max-width:760px) {
+  .nft-instance-page .nft-attributes > div { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .api-connection .copyable > .mono, .api-connection .text-link { font-size:12px; letter-spacing:0; }
+  /* The card just above already gives the peer count; here it would cover the rings. */
+  .peer-visual .peer-count { display:none; }
+}

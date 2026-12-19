@@ -57,5 +57,8 @@ export function useAddressBalance(id:string,chainId:number,api:string,frame:Bala
   },[id,chainId,api,enabled]);
   useEffect(()=>control.current(),[frame]);
   const value=enabled&&!paused&&state.id===id?currentAddressBalance(state.data,frame,chainId):undefined;
-  return {data:value,error:state.id===id?state.error:undefined};
+  const error=state.id===id?state.error:undefined;
+  // Awaiting the first node frame, or the first read at the head it announced.
+  const pending=enabled&&!paused&&!value&&!error&&!(state.id===id&&state.data)&&(!!frame.initialPending||!!addressBalanceHead(frame,chainId));
+  return {data:value,error,pending};
 }

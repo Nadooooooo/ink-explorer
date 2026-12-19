@@ -64,6 +64,7 @@
   "utila": "Infrastructure d’entreprise pour gérer les opérations sur les stablecoins et les actifs numériques.",
   "velodrome": "Bourse décentralisée pour échanger des actifs et fournir de la liquidité sur les réseaux Ethereum.",
   "wormhole": "Infrastructure de messagerie entre chaînes utilisée par les ponts et les applications multichaînes.",
+  "xstocks": "Actions et ETF sous forme de jetons, chacun adossé à parité à son actif sous-jacent.",
   "zerion": "Portefeuille à garde autonome avec suivi des jetons, des NFT et des positions DeFi.",
   "zerodev": "Infrastructure pour créer des portefeuilles intelligents, prendre en charge les frais de transaction et abstraire les chaînes."
 }

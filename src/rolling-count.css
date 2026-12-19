@@ -6,4 +6,4 @@
 .home-overview [data-counter="newTxns24h"] .info-visible-label { min-width:0; white-space:normal; overflow-wrap:normal; }
 .home-overview [data-counter="newTxns24h"] .metric-top .info-symbol { position:static; inset:auto; display:block; width:16px; height:16px; flex:0 0 16px; transform:none; filter:none; }
 .home-overview [data-counter="newTxns24h"] > strong { margin-top:0; }
-@media(max-width:760px) { .home-overview [data-counter="newTxns24h"] .metric-top > svg { display:none; } }
+@media(max-width:1179px) { .home-overview [data-counter="newTxns24h"] .metric-top > svg { display:none; } }

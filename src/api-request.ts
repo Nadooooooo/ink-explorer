@@ -25,6 +25,13 @@ function cooldownDuration(header: string | null) {
   return Number.isFinite(duration) ? Math.max(1000, Math.min(duration, 86400000)) : 60000;
 }
 
+// What the index says to this server ("Upstream returned 500") means nothing to
+// a reader. A missing record is a fact of its own, not an outage.
+function errorText(text: unknown, readOnly: boolean, status: number) {
+  if (readOnly && (status === 404 || text === "Upstream returned 404")) return "recordNotFound";
+  return typeof text === "string" && !/^(?:Upstream returned \d+|This operation was aborted|fetch failed)$/.test(text) ? text : "Data source unavailable";
+}
+
 // A deliberate retry may wait for the server's cooldown instead of failing
 // immediately. Navigation and page suspension must cancel that wait as well.
 export async function waitForRequestRetry(url: string, signal?: AbortSignal): Promise<void> {
@@ -86,9 +93,11 @@ export async function requestJson<T = any>(
   const timer = setTimeout(() => controller.abort(new DOMException("requestTimeout", "TimeoutError")), timeout);
   try {
     const response = await fetch(url, { ...init, signal: controller.signal });
-    if (readOnly && [429, 503].includes(response.status)) {
+    // A 503 without Retry-After asks for no pause: "Retry" must reach the server at once, as after a 502.
+    const pause = response.headers.get("retry-after");
+    if (readOnly && (response.status === 429 || response.status === 503 && pause)) {
       const key = response.status === 429 ? scope : url;
-      cooldowns.set(key, Math.max(cooldowns.get(key) || 0, Date.now() + cooldownDuration(response.headers.get("retry-after"))));
+      cooldowns.set(key, Math.max(cooldowns.get(key) || 0, Date.now() + cooldownDuration(pause)));
     }
     let value;
     try {
@@ -97,7 +106,11 @@ export async function requestJson<T = any>(
       if (controller.signal.aborted) throw error;
       throw new Error(response.ok ? "invalidApiResponse" : "Data source unavailable");
     }
-    if (!response.ok) throw new Error(typeof value?.error === "string" ? value.error : "Data source unavailable");
+    if (!response.ok) {
+      const problem = new Error(errorText(value?.error, readOnly, response.status));
+      throw Object.assign(problem, { passing: problem.message !== "recordNotFound" && (response.status === 429 || response.status >= 500) },
+        Number.isFinite(value?.retryAfter) ? { retryAfter: value.retryAfter } : {});
+    }
     if (responseKind === "count") {
       if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new Error("invalidApiResponse");
     } else if (value !== null && typeof value !== "object") throw new Error("invalidApiResponse");
