@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';import {chromium,webkit}from'playwright-core';import{spawn}from'node:child_process';import{once}from'node:events';import{tmpdir}from'node:os';import{join}from'node:path';import{mkdir,writeFile}from'node:fs/promises';
 // This test restarts a site process of its own. It must never act on the one
 // that serves visitors, so it knows neither its name nor its port.
-const port=Number(process.env.RECONNECT_PORT||4292),runtime=process.env.RECONNECT_RUNTIME||'/home/ubuntu/ink-explorer-server-20261027/runtime',base=`http://127.0.0.1:${port}`;
+// RECONNECT_RUNTIME: a directory holding the site's origin-token and services.json (the API it proxies to).
+const port=Number(process.env.RECONNECT_PORT||4292),runtime=process.env.RECONNECT_RUNTIME,base=`http://127.0.0.1:${port}`;
+if(!runtime)throw Error('Set RECONNECT_RUNTIME to a directory holding origin-token and services.json');
 if(port===4197)throw Error('Port 4197 serves visitors');
 let site;
 const start=async()=>{site=spawn(process.execPath,['server/public-site.mjs'],{stdio:'ignore',env:{...process.env,INK_SITE_PORT:String(port),INK_SITE_ORIGIN_TOKEN_FILE:join(runtime,'origin-token'),INK_SITE_SERVICES_FILE:join(runtime,'services.json'),INK_SITE_USAGE_FILE:join(tmpdir(),`ink-reconnect-usage-${port}.json`)}});
