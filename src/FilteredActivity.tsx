@@ -21,7 +21,8 @@ export default function FilteredActivity({locale,renderRow,columns,filters,statu
   const query=activityQuery(filters,cursor)+(parents && status ? `&status=${encodeURIComponent(status)}` : '');
   // A rare result leaves whole stretches of the chain empty. The page walks on
   // through a few of them by itself before it asks the reader to continue.
-  const searchKey=activityQuery(filters,{})+status,walked=useRef({key:searchKey,count:0});
+  // `reached` is the oldest block an automatic stretch has searched, shown while the walk goes on.
+  const searchKey=activityQuery(filters,{})+status,walked=useRef<{key:string;count:number;reached?:number}>({key:searchKey,count:0});
   if(walked.current.key!==searchKey)walked.current={key:searchKey,count:0};
   const impossibleTokenStatus=parents&&status==='failed'&&/^ERC-(20|721|1155)$/.test(filters.transaction_types||'');
   useEffect(()=>{
@@ -37,14 +38,18 @@ export default function FilteredActivity({locale,renderRow,columns,filters,statu
       .then(value=>{if(!Array.isArray(value?.items))throw new Error(t('invalidApiResponse'));return value;})
       .then(value=>{
         if(controller.signal.aborted)return;
-        if(!value.items.length&&value.next_page_params&&walked.current.count<AUTOMATIC_STRETCHES){walked.current.count++;continued=true;setCursor(value.next_page_params);return;}
+        if(!value.items.length&&value.next_page_params&&walked.current.count<AUTOMATIC_STRETCHES){
+          walked.current.count++;continued=true;
+          if(Number.isSafeInteger(value.searched_to_block)&&value.searched_to_block>0)walked.current.reached=value.searched_to_block;
+          setCursor(value.next_page_params);return;
+        }
         setError('');setData(value);
       })
       .catch(e=>{if(!controller.signal.aborted)setError(e.message);})
       .finally(()=>{if(!controller.signal.aborted&&!continued)setBusy(false);});
     return ()=>controller.abort();
   },[query,retry,impossibleTokenStatus]);
-  const move=(next:Row)=>{walked.current.count=0;setBusy(true);setData(undefined);setError('');setCursor(next);};
+  const move=(next:Row)=>{walked.current.count=0;walked.current.reached=undefined;setBusy(true);setData(undefined);setError('');setCursor(next);};
   const newest=()=>{if(busy||!cursorHistory.length)return;setCursorHistory([]);move({});};
   const previous=()=>{if(busy||!cursorHistory.length)return;const next=cursorHistory.at(-1)!;setCursorHistory(value=>value.slice(0,-1));move(next);};
   const older=()=>{if(busy||error||!data?.next_page_params)return;setCursorHistory(value=>[...value,cursor]);move(data.next_page_params);};
@@ -59,6 +64,8 @@ export default function FilteredActivity({locale,renderRow,columns,filters,statu
         <LedgerPager t={t} pending={busy} newest={!busy&&cursorHistory.length>0} previous={!busy&&cursorHistory.length>0} older={!busy&&!error&&Boolean(data?.next_page_params)} onNewest={newest} onPrevious={previous} onOlder={older}/>
       </div>
       {error && <ErrorState t={t} error={error} onRetry={()=>setRetry(value=>value+1)}/>}
+      {/* A rare result can take a few stretches of ten seconds: say how far the search has gone. */}
+      {busy && walked.current.reached!==undefined && <p className="filtered-walk" role="status">{formatMessage(locale,'Still searching: nothing found down to block {block} so far.',{block:new Intl.NumberFormat(locale).format(walked.current.reached)})}</p>}
       {busy && <LedgerSkeleton kind="transactions" label={t('loadingRecords')}/>}
       {!busy && <LedgerViewport kind="transactions" label={t('transactions')}>
       {!!data?.items?.length && columns}

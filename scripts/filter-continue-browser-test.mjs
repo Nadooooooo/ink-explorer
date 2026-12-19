@@ -16,7 +16,8 @@ for(const [engine,launcher] of Object.entries({chromium,firefox,webkit})){
       await page.route(url=>url.pathname==='/api/v1/transactions',route=>{
         const cursor=new URL(route.request().url()).searchParams.get('cursor'),index=cursor?Number(cursor.slice(1)):0;reads.push(index);
         const json=index<emptyStretches?{items:[],next_page_params:{cursor:'c'+(index+1)},...(reach?{searched_to_block:63975563-index*1000}:{})}:{items:sample.slice(0,2),next_page_params:{cursor:'c'+(index+1)}};
-        return route.fulfill({json});
+        // Later stretches answer slowly, as the real ten-second walks do, so the progress line can be read.
+        return (reach&&index?new Promise(resolve=>setTimeout(resolve,700)):Promise.resolve()).then(()=>route.fulfill({json}));
       });
       await page.goto(`${base}/txs?activity=filtered&transaction_types=CONTRACT_CREATION&status=failed&lang=fr`);
       await page.waitForSelector('#ink-startup',{state:'detached'});
@@ -29,8 +30,11 @@ for(const [engine,launcher] of Object.entries({chromium,firefox,webkit})){
         await page.locator('.filtered-activity .table-toolbar button[aria-label]').last().click();await page.waitForFunction(()=>!document.querySelector('.filtered-activity [aria-busy="true"]'));
         assert.equal(reads.at(-1),4);
       }else{
+        // While it walks, the page says how far back it has looked so far.
+        if(reach)await page.waitForFunction(()=>/jusqu’au bloc 63\D975\D563 pour l’instant/.test(document.querySelector('.filtered-activity .filtered-walk')?.textContent||''),null,{timeout:20000});
         await page.waitForFunction(pattern=>new RegExp(pattern).test(document.querySelector('.filtered-activity .empty')?.textContent||''),reach?'jusqu’au bloc 63\\D971\\D563 ; continuez':'suivante',{timeout:20000});
         assert.deepEqual(reads,[0,1,2,3,4],'four automatic stretches, then the reader decides');
+        assert.equal(await page.locator('.filtered-activity .filtered-walk').count(),0,'the progress line leaves with the answer');
       }
       console.log(JSON.stringify({engine,name,passed:true,reads}));
     }catch(error){failed++;console.log(JSON.stringify({engine,name,passed:false,reads,error:error.message.split('\n')[0]}));}

@@ -3947,6 +3947,8 @@ function StatChart({ title, note, metric, color, formatValue = compact, refresh,
   const chartRef = useRef<HTMLElement>(null);
   const plotRef = useRef<HTMLDivElement>(null);
   const requestKey = useRef("");
+  // Until when the values on screen stay valid (their snapshot's expiresAt); 0 when none are shown.
+  const freshUntil = useRef(0);
   const [plotHeight, setPlotHeight] = useState<number>();
   useLayoutEffect(() => {
     if (loading || error || !plotRef.current) return;
@@ -3969,12 +3971,21 @@ function StatChart({ title, note, metric, color, formatValue = compact, refresh,
     const key = JSON.stringify([metric, period, resolutions, units]);
     const changed = requestKey.current !== key;
     requestKey.current = key;
-    if (changed) setData([]);
+    if (changed) { setData([]); freshUntil.current = 0; }
     // Preserve the table's geometry while its values are being revalidated.
-    const clear = () => { setLoading(true); setError(""); };
-    return observePageResource({
+    const clear = () => { freshUntil.current = 0; setLoading(true); setError(""); };
+    // Scrolling back to a chart re-creates its reader. Values that are still valid stay on
+    // screen while they are read again, as on a poll, instead of flashing the reading state
+    // (which also closed a value just tapped). They are cleared if they expire meanwhile.
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    const stop = observePageResource({
       interval: 60000,
-      onStart: reason => { if (reason !== "poll") clear(); },
+      onStart: reason => {
+        if (reason === "poll") return;
+        const left = freshUntil.current - Date.now();
+        if (reason === "initial" && left > 0) expiry = setTimeout(clear, left);
+        else clear();
+      },
       onSuspend: clear,
       load: async signal => {
         const request = {...chartRequest(metric,period,resolutions),units};
@@ -3982,9 +3993,10 @@ function StatChart({ title, note, metric, color, formatValue = compact, refresh,
         return { data: normalizeChartSeries(snapshot.data,request), expiresAt: snapshot.expiresAt };
       },
       expiresAt: snapshot => snapshot.expiresAt,
-      onValue: snapshot => { setData(snapshot.data); setLoading(false); setError(""); },
-      onError: error => { setLoading(false); setError(t(error instanceof Error ? error.message : "Data source unavailable")); },
+      onValue: snapshot => { clearTimeout(expiry); freshUntil.current = snapshot.expiresAt; setData(snapshot.data); setLoading(false); setError(""); },
+      onError: error => { clearTimeout(expiry); freshUntil.current = 0; setLoading(false); setError(t(error instanceof Error ? error.message : "Data source unavailable")); },
     });
+    return () => { clearTimeout(expiry); stop(); };
   }, [metric, period, refresh, retry, visible, resolutions?.join(","), units]);
   const points = data.map(row => row.value == null || row.value === "" ? NaN : Number(row.value));
   const formatPoint = (value:number) => Number.isFinite(value) ? formatValue(value) : "N/A";

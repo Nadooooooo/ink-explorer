@@ -88,6 +88,19 @@ async function readWholePage(page) {
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
 }
 
+/** Where a chart sits once it has stopped moving (two equal readings 200 ms apart), within 4 s. */
+async function steadyBox(page,locator) {
+  let last=await locator.boundingBox();
+  for(const deadline=Date.now()+4000;Date.now()<deadline;) {
+    await page.waitForTimeout(200);
+    const next=await locator.boundingBox();
+    if(last&&next&&Math.abs(next.x-last.x)<1&&Math.abs(next.y-last.y)<1&&Math.abs(next.width-last.width)<1)return next;
+    last=next;
+  }
+  return last;
+}
+
+/** Up to three charts: vertical scrolling stays free, a tap shows one value inside the screen, a finger drag moves along the series. */
 async function checkCharts(page,profile,issues) {
   const charts=page.locator('.interactive-chart');
   const count=Math.min(3,await charts.count());
@@ -96,20 +109,21 @@ async function checkCharts(page,profile,issues) {
     const chart=charts.nth(index);
     if(!await chart.isVisible())continue;
     await chart.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}));
-    await page.waitForTimeout(150);
     const touchAction=await chart.evaluate(element=>getComputedStyle(element).touchAction);
     if(!/pan-y|auto|manipulation/.test(touchAction))issues.push(`chart ${index}: touch-action ${touchAction} blocks vertical scrolling`);
-    const box=await chart.boundingBox();
+    let box=await steadyBox(page,chart);
     if(!box||box.width<100){issues.push(`chart ${index}: too small to use (${box?.width}px)`);continue;}
-    const y=box.y+box.height*.55;
     const tooltip=page.locator('.chart-tooltip');
-    // A chart can be redrawn under the finger when its data arrives; a person would tap again.
+    // The site hides a tooltip on any scroll, on purpose. While a card above is still
+    // loading, the browser's scroll anchoring scrolls the page and hides the value just
+    // shown, so the tap waits for the chart to stop moving and is retried as a person would.
     let shown=false;
-    for(let attempt=0;attempt<2&&!shown;attempt++) {
-      if(attempt)await page.waitForTimeout(500);
-      await page.touchscreen.tap(box.x+box.width*.5,y);
+    for(let attempt=0;attempt<3&&!shown;attempt++) {
+      if(attempt)box=await steadyBox(page,chart)??box;
+      await page.touchscreen.tap(box.x+box.width*.5,box.y+box.height*.55);
       shown=await tooltip.first().waitFor({timeout:3000}).then(()=>true,()=>false);
     }
+    const y=box.y+box.height*.55;
     if(!shown){issues.push(`chart ${index}: a tap shows no value`);continue;}
     if(await tooltip.count()!==1)issues.push(`chart ${index}: ${await tooltip.count()} tooltips at once`);
     const tip=await tooltip.first().boundingBox(),width=page.viewportSize().width;
