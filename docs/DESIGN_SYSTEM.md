@@ -44,6 +44,21 @@ privée de cette police requiert que son opérateur obtienne sa propre copie et
 respecte sa licence. Voir la
 [licence officielle ITF FFL](https://www.fontshare.com/licenses/itf-ffl).
 
+#### Option privée : Satoshi
+
+L'exploitant qui possède sa propre copie officielle peut construire une version
+privée avec la police de la charte :
+
+```bash
+INK_PRIVATE_FONT_DIR=/chemin/hors/du/depot/satoshi npm run build
+```
+
+Le dossier doit contenir `Satoshi-Variable.woff2` non modifié et se trouver hors
+du dépôt ; sinon le build s'arrête. Sans cette variable, le build reste celui qui
+se distribue, avec Plus Jakarta Sans, et ne contient aucune trace de Satoshi.
+Ne publiez pas le `dist/` privé dans un dépôt ou une archive : la licence interdit
+la redistribution. `test:style` reconnaît les deux piles de polices.
+
 ### Cascade et portée
 
 Les tokens de base viennent de `src/styles.css`, puis `redesign.css` et
@@ -64,8 +79,24 @@ The shared tokens originate in `src/styles.css`; `redesign.css` and the visual-d
 
 | Family | Rules |
 | --- | --- |
-| Interface text, pool names, contracts and NFTs | `--font-ui`: Plus Jakarta Sans, falling back to Arial/sans-serif |
-| Identifiers, addresses, hashes, block numbers and code | `--font-mono`: DM Mono, falling back to monospace |
+| Interface text, pool names, contracts and NFTs | `--font-ui`: Plus Jakarta Sans, falling back to Arial/sans-serif; Satoshi first in a private build |
+| Thousands separator in French | `Ink Number Space`, a one-character font first in `--font-ui`: it only sets the width of U+202F, which the text fonts do not draw. Rebuild with `scripts/build-number-space.py` |
+| Label followed by a value | `labelled(label)` from `src/label.ts` writes the colon: no-break space before it in French, none elsewhere |
+| Percentage | `percent(number)` from `src/label.ts`: a narrow no-break space before the sign in French and Spanish only |
+| Chart axis | Compact numbers in the page's language ("1.5M", "1,5 M"), never the "1.5E6" notation (`src/chart-scale.ts`) |
+| Tab title of a record | Singular kind and identifier from `src/page-metadata.ts`, the same as in the server's document; the record's name comes first once known (`useDocumentName`): "USDC · Ink token 0x2D27… — Ink Explorer" |
+| List with a single page | No page bar under the list |
+| Page titles | 28 px desktop / 25 px phone, on the page's left edge; the home title, record headers and token or pool heroes have their own compact sizes |
+| Separators | `--line`; `--ink` is for text only, never for a rule |
+| Checkboxes and radios | 24 px, `accent-color: var(--purple)`, inside a 44 px label row |
+| Identifiers, addresses, hashes, method names and code | `--font-mono`: DM Mono, falling back to monospace. Amounts, counts, dates, block numbers and known names use `--font-ui` with tabular figures |
+| Small line above a title ("BLOCK", "NODE STORAGE") | `500 12px/1.5 --font-mono`, `.15em`, on every page and width; no added spacing in Arabic, Hindi and Bengali, whose letters join |
+| Missing record, failed request | `src/ErrorState.tsx`: one component for a record that does not exist, a source that is down and a retry |
+| Recovery after a refusal | `src/recovery.ts`: the page reads again by itself after 5, 10, 20, 40, then 60 seconds. The message stays still until the answer comes; a missing record is read once |
+| Token or collection without a logo | `src/TokenMark.tsx`: the first letter or digit of its name (else its symbol) in `--purple` on `--surface-muted`, 44 % of the mark; the coin icon only when neither has a letter |
+| Value still being read | `src/Reading.tsx`: a grey bar the height of the text (`PendingValue`). `N/A` is kept for a value that could not be read or does not exist; a page never goes through `N/A` while it loads |
+| List still being read | Skeleton with the same number of rows and the same height as the final list, so nothing below it moves |
+| Page or tab shipped as a separate file | `src/page-files.ts` loads the file before the page is shown. A spinner between two skeletons is a defect |
 | Metric, contract, NFT and statistics cards | `--surface-card`, `--line`, `--radius-card`, `--shadow-card` |
 | Data panels, details, tables and code areas | `--surface-panel`, `--line`, `--radius-panel`, `--shadow-panel` |
 | Page, token and pool heroes | `--radius-hero`, neutral `--surface-panel` and `--line`; a local accent is reserved for a primary action or state |
@@ -83,6 +114,7 @@ The shared tokens originate in `src/styles.css`; `redesign.css` and the visual-d
 | Cached index data | `--surface-warning`, `--border-warning`, `--text-warning`; dated status notice with a 44 px retry action, independent of local node health |
 | Chart period | Native select inside its chart header; muted surface, purple text, 36 px desktop / 44 px touch target; independent state |
 | Chart inspector | One local, bounded tooltip; date and value only, with ≈ for a partial last observation; dismiss on outside interaction, Escape, blur or scrolling |
+| Usage bars | `src/usage.css`: four `--usage-*` colours in a fixed order (RPC, API, pages, other), checked for colour-blind readers on both surfaces; legend, tooltip and table always name them |
 | Chart without data | Secondary surface, subtle border, preserved minimum height and state message |
 
 ## Sizes and interactions
@@ -91,6 +123,23 @@ The shared tokens originate in `src/styles.css`; `redesign.css` and the visual-d
 - Panels: 20 px radius on desktop, 18 px in compact layouts.
 - Cards: 18 px radius on desktop, 16 px in compact layouts.
 - Controls: 10 px radius; shared minimum height of 36 px, then 44 px up to 760 px viewport width. Inline data links use at least 32 px height on phones; copy controls use 36 × 36 px. These comfort targets are distinct from the WCAG 2.2 AA 24 px minimum and its exceptions.
+- `src/touch-comfort.css` loads last: disclosure titles and table-toolbar actions are 44 px tall, transaction block links 32 px on phones, and data links 24 px on tablets. It pads links instead of changing their `display`, so truncation and wrapping survive.
+- No text is smaller than 12 px, at any width.
+- Cards of one row share the same padding. First or last cards must not keep a special one.
+- A pool without its own contract has three figures and two tokens; the cards share the full row.
+- Curves never animate their geometry, including with reduced motion (`src/chart-lifecycle.css`).
+- Between 761 and 1179 px, four figures make two pairs, never three and one. Touch tablets show the token list as labelled cards, without the column header.
+- An amount may wrap before its currency, never inside a number or a currency (`src/UsdValue.tsx`). A raw amount too long for its line wraps between two groups of digits (`src/GroupedAmount.tsx`).
+- A figure and its Latin unit stay one left-to-right group in Arabic (`amountGroup`, `<bdi dir="ltr">`); a token, NFT or contract name sits in its own `<bdi>`. Byte and second symbols follow the language ("Ko", "КБ", "秒"), periods too ("30 j", "30 дн.").
+- The copy button stands right after its value in every list, never at the far edge of the card.
+- Lists: a table from 1200 px, cards below. Between 1200 and 1339 px the columns are narrower, so nothing scrolls sideways; a name that does not fit ends with an ellipsis. User operations fit a table without scrolling from 900 px. A transfer on a tablet puts its two parties beside it (two lines, not four).
+- Both lists of the home page share one row height, so their cards end on the same line.
+- An ERC-721 transfer shows no quantity; an ERC-1155 transfer shows `× N`.
+- In Arabic, arrows and chevrons point along the reading direction (`src/placement.css`); charts and block ranges keep time running left to right.
+- A method name uses the code font on every screen. An empty message inside a panel has no surface of its own.
+- Home help buttons: a 44 px zone on touch screens and narrow windows, 32 px with a mouse from 761 px, so a figure below stays selectable.
+- An icon-only button holds its icon in its middle. A card that hides its overflow never cuts a control.
+- Hover, focus and pressed states use the same tokens. The only extra shade is `--action-hover` (#6026d2), the darker fill of the primary button.
 - Inner elements: 8 px radius; statuses use pill shapes.
 - Keyboard focus uses `--focus-color` with a 3 px outline. Compound fields also show a `focus-within` indicator.
 - Disabled controls keep their background on hover, with 0.45 opacity and an explicit cursor.
@@ -136,6 +185,13 @@ npm run test:style
 ```
 
 The test compares computed styles in Chrome against the shared tokens on real routes, including detail pages, source code and NFTs. It covers hover, keyboard focus, selection, disabled controls, copy feedback and simulated network states. It rejects controls that have regained a native `inset` or `outset` border.
+It repeats every page in the dark theme at 390 and 1440 px, and rejects any text, surface, border, gradient or curve outside the palette listed in `scripts/ink-palette.mjs`. Add a colour there only when it has a documented function.
+
+`npm run test:mobile` checks every page on a touch screen, in light at four widths and in dark at 390 px: overflow, 44 px for main controls, 24 px for every target, 12 px text, 16 px fields, centred icons and controls cut by their card.
+
+`node scripts/brand-mobile-audit.mjs` is the full matrix: three engines, ten sizes, both themes, four languages, both networks, WCAG 2.2 checks and screenshots. `AUDIT_PLAN=quick` keeps two sizes. `node scripts/brand-palette-report.mjs <results.jsonl>` then lists the colours outside the palette.
+
+Playwright's Linux WebKit can report itself offline, which hides live values. Run its tests with `GIO_USE_NETWORK_MONITOR=base`.
 
 For a focused check: `STYLE_WIDTHS=390,1440 npm run test:style`.
 
@@ -143,7 +199,7 @@ Add each new visual family to this document and to `scripts/style-consistency-te
 
 ## Chart interactions
 
-The home trend offers 7 and 30 days from the available overview history. Analytics charts each offer 7D, 30D, 90D, 6M and 1Y; 1Y uses weekly observations. Recent block utilization offers the latest 10, 25 or 50 indexed blocks rather than implying a historical time range that is unavailable.
+The home trend offers 7 and 30 days from the available overview history. Analytics charts each offer 7D, 30D, 90D, 6M and 1Y (in words of the page language outside English); 1Y uses weekly observations. Recent block utilization offers the latest 10, 25 or 50 indexed blocks rather than implying a historical time range that is unavailable.
 
 Each chart owns its inspection state. A tap or hover never opens tooltips on other cards. Arrow keys, Home and End inspect points; Escape and blur clear the selection. Tooltips stay within the plot, and vertical touch scrolling remains available. Headline values remain stable while inspecting points.
 

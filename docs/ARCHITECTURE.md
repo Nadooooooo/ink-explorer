@@ -11,9 +11,15 @@ Ink Explorer serves a React interface with a Node HTTP and WebSocket API. The sa
 | Ledger pages and less common routes | [LedgerPages.tsx](../src/LedgerPages.tsx), [ExplorerPages.tsx](../src/ExplorerPages.tsx) |
 | Application catalogue and charts | [InkEcosystem.tsx](../src/InkEcosystem.tsx), [Apps.tsx](../src/Apps.tsx), [Statistics.tsx](../src/Statistics.tsx) |
 | Filters, precise amounts and CSV | [FilteredActivity.tsx](../src/FilteredActivity.tsx), [activity-data.ts](../src/activity-data.ts) |
+| Deferred page files, first paint and link intent | [page-files.ts](../src/page-files.ts), [PageBoundary.tsx](../src/PageBoundary.tsx) |
+| Waiting mark versus missing value | [Reading.tsx](../src/Reading.tsx) |
 | HTTP requests, cancellation and cache notices | [api-request.ts](../src/api-request.ts), [server.mjs](../server/server.mjs) |
 | Node readiness and canonically observed blocks | [node-readiness.mjs](../server/node-readiness.mjs), [canonical-feed.mjs](../server/canonical-feed.mjs) |
 | Wallet operations and approved RPC methods | [ContractInteraction.tsx](../src/ContractInteraction.tsx), [contract-abi.ts](../src/contract-abi.ts), [contract-rpc.mjs](../server/contract-rpc.mjs) |
+| Recovery after a refused or slow read | [recovery.ts](../src/recovery.ts), [index-progress.ts](../src/index-progress.ts), [ErrorState.tsx](../src/ErrorState.tsx) |
+| Exact facts from our node that complete the index | [chain-facts.mjs](../server/chain-facts.mjs), [state-balances.mjs](../server/state-balances.mjs), [transaction-walk.mjs](../server/transaction-walk.mjs) |
+| Token approvals history | [Approvals.tsx](../src/Approvals.tsx), [approvals.mjs](../server/approvals.mjs) |
+| Public usage counter | [Usage.tsx](../src/Usage.tsx), [usage-data.ts](../src/usage-data.ts), [usage-stats.mjs](../server/usage-stats.mjs) |
 
 Start a small change in the module that owns the behavior. Put a substantial new page family in a focused module and wire it into route dispatch. For tests, find the nearest suite by its command in [package.json](../package.json).
 
@@ -37,7 +43,7 @@ Each worker has independent memory and live state. Upstream disk cache keys hash
 
 ## Application catalogue
 
-`/apps` lists the applications in the [official Ink directory](https://inkonchain.com/apps) and `/testnet/apps` shows the entries available on Ink Sepolia. [Catalogue data](../src/ink-ecosystem.json) contains original summaries and the published categories, tags and links from the [official source snapshot](https://github.com/inkfoundation/ink-web-app/blob/fe4972f1c71176df76b44a480e46724df64790a5/src/app/%5Blocale%5D/apps/_components/apps-data.json). [French summaries](../src/ink-ecosystem-fr.json) are keyed by application ID. Logos load from their published URLs with an initial as fallback. The catalogue is available even when Blockscout is offline. Existing marketplace detail URLs and `/api/dapps` continue to use Blockscout.
+`/apps` lists the applications in the [official Ink directory](https://inkonchain.com/apps) and `/testnet/apps` shows the entries available on Ink Sepolia. [Catalogue data](../src/ink-ecosystem.json) contains original summaries and the published categories, tags and links from the [official source snapshot](https://github.com/inkfoundation/ink-web-app/blob/fe4972f1c71176df76b44a480e46724df64790a5/src/app/%5Blocale%5D/apps/_components/apps-data.json). [Translated summaries](../src/ecosystem-summaries) hold one file per language, keyed by application ID; the browser only loads its own. Logos load from their published URLs with an initial as fallback. The catalogue is available even when Blockscout is offline. Existing marketplace detail URLs and `/api/dapps` continue to use Blockscout.
 
 After reviewing and updating the catalogue, run `node scripts/generate-ecosystem-index.mjs` to refresh the compact route index and `npm run build` to update the directory and application pages. Each network’s sitemap uses that index to list the canonical detail URL in every supported language for each application available on the network. The build captures each detail from the open React directory and stores its navigation once per language and network. Node, Vercel and Cloudflare compose each document from that navigation and the requested application. The name, summary, website and catalogue link work before JavaScript loads. [Browser journeys](../scripts/apps-direct-browser-test.mjs) · [Document tests](../scripts/page-prerender-test.mjs)
 
@@ -48,6 +54,28 @@ The build captures localized page shells and record templates in `dist/snapshots
 The route parser and metadata definitions are shared between the browser and document renderers. The server returns the title, canonical, language alternatives, social metadata and structured data before JavaScript runs. It handles unknown routes with HTTP 404 and emits network-specific sitemaps. Update the shared definition and verify both a direct request and browser navigation when changing a route. [Route parser](../src/page-seo.ts) · [Metadata](../src/page-metadata.ts) · [Document renderer](../server/page-document.mjs)
 
 The local Node server serves pages and the API in one process per chain. A split installation can render public pages through the Node site server, a Vercel function or the Cloudflare Worker. The hosting adapter forwards public API and WebSocket traffic to the chain servers. [Node site](../server/public-site.mjs) · [Vercel page function](../api/page.mjs) · [Cloudflare Worker](../cloudflare/worker.mjs)
+
+Pages that ship as separate files are loaded before the first React render, for two seconds at most, while the document keeps its own placeholder. Pointing at, touching or focusing an internal link starts loading the file of its page, and a followed link waits up to 600 ms for it. When a file cannot be read, a tab left open across a release usually, the link becomes a full navigation; a page that still fails shows an error with a retry and keeps the header and menus. [Deferred files](../src/page-files.ts) · [Browser test](../scripts/page-files-browser-test.mjs)
+
+The site server compresses text with Brotli or gzip once per file and keeps the result. [Compression](../server/compression.mjs) It answers in the language saved by the visitor (a cookie holding only the language code), then in the language of the browser. [Visitor language](../server/visitor-language.mjs)
+
+## Token logos and old receipts
+
+Tokens without a published logo use a reviewed list of official images, refreshed by hand with `scripts/refresh-known-logos.mjs`; the others keep their initial. [Logo list](../server/known-logos.json) · [Reader](../server/token-logos.mjs)
+
+A search for failed transactions walks the receipts of the local node, block by block. For the blocks whose receipts the node no longer keeps, it reads a public archive in batches and uses an answer only when it belongs to the block of our own chain. [Transaction walk](../server/transaction-walk.mjs)
+
+## Facts from our own node
+
+The index is the source of history, but a few of its answers are late or rounded. When a local node is configured, the API completes them with values the node states exactly, and returns the index answer unchanged if the node is slow or does not answer:
+
+- ERC-20 symbols in their real case (the price directory writes `KBTC` for `kBTC`) and the fee each DEX pool charges now, including pools whose hook sets the fee per swap. [Chain facts](../server/chain-facts.mjs)
+- The balance changes of a recent transaction, which the index fetches only when someone first asks for them. [State balances](../server/state-balances.mjs)
+- Filtered transaction lists (failed only, until a date, by type or method), walked over the canonical chain because the index answers them slowly or with empty pages. [Transaction walk](../server/transaction-walk.mjs)
+
+## Usage counter
+
+`/usage` publishes how much the explorer, its data API and its public RPC are used. The site server classifies each request into a catalogue entry (a route name, an API endpoint, an RPC method) or "other" before counting it, so no address, wallet, user agent or full URL is kept, in memory or on disk. Totals are written atomically to one file. [Counter](../server/usage-stats.mjs) · [Page](../src/Usage.tsx)
 
 ## Translations and styles
 
