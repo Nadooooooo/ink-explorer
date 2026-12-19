@@ -28,8 +28,8 @@ try{for(const prefix of['','/testnet'])for(const width of[390,1440])for(const ro
   await page.goto(base+prefix+'/robots.txt',{waitUntil:'load'});await page.goBack({waitUntil:'commit'});
   await page.waitForFunction(()=>window.chartReturns?.includes(true));assert.equal(await page.evaluate(()=>window.chartMarker),marker);row.restoredFromBFCache=true;
   await chart.locator(home?'.home-chart-slot .loading':'.chart-loading').waitFor();assert.equal(await chart.locator('select').inputValue(),selectedPeriod);
-  if(home)assert.equal(await chart.locator('.chart-head strong').innerText(),'N/A');
-  else{assert(await chart.locator('.chart-data').evaluate(el=>el.open));assert(await chart.locator('.chart-data button').isDisabled());assert.deepEqual(await chart.locator('.chart-period-summary strong').allTextContents(),['N/A','N/A','N/A']);}
+  if(home)assert.equal(await chart.locator('.chart-head strong .pending-value').count(),1);
+  else{assert(await chart.locator('.chart-data').evaluate(el=>el.open));assert(await chart.locator('.chart-data button').isDisabled());assert.equal(await chart.locator('.chart-period-summary strong .pending-value').count(),3);}
   row.pending=await geometry(page);
   if(bottom&&!home){
    assert(row.pending.lastRow,'Revalidation removed the table being read');

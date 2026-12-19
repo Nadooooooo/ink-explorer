@@ -27,7 +27,7 @@ for(const [engine,launcher,widths]of[['chromium',chromium,[390,1440]],['webkit',
    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:`${out}/${engine}-${prefix?'sepolia':'mainnet'}-${width}-${route.replace('?','-')}.png`});
    const reset=await load(()=>top.locator('button').nth(0).click());assert.equal(reset.url,first.url);assert(await top.locator('button').nth(1).isDisabled());
    const firstLink=page.locator(route==='contracts'?'.contract-card':'.user-operation-ledger a[href*="/op/"]').first();const href=await firstLink.getAttribute('href');assert(href.startsWith(prefix+'/'));
-   if(route==='ops'&&width===390&&engine==='chromium'){
+   if(route==='ops'&&width===390&&engine==='chromium'&&await page.locator('.user-operation-ledger').evaluate(node=>node.scrollWidth>node.clientWidth+100)){
     const context=page.context(),session=await context.newCDPSession(page),view=page.locator('.user-operation-ledger'),box=await view.boundingBox(),y=box.y+110;
     await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:340,y}]});for(let x=320;x>=70;x-=25){await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});await page.waitForTimeout(20);}await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(200);assert(await view.evaluate(node=>node.scrollLeft)>100);await view.evaluate(node=>node.scrollLeft=0);
    }

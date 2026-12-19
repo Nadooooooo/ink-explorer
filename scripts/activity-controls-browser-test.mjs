@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import * as playwright from 'playwright-core';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {sampleRecords} from './fixture-live.mjs';
 const base=process.env.BASE_URL||'http://127.0.0.1:4310',out=process.env.ACTIVITY_CONTROLS_OUTPUT||'reports/activity-controls/browser';
-const sources=JSON.parse(await readFile(process.env.ACTIVITY_SOURCES||'reports/activity-controls/sources.json'));
+const sources=await sampleRecords(base);
 const axe=await readFile('node_modules/axe-core/axe.min.js','utf8'),results=[];
 const address=n=>'0x'+n.toString(16).padStart(40,'0'),hash=n=>'0x'+n.toString(16).padStart(64,'0');
 const touch=process.env.ACTIVITY_TOUCH!=='0';
@@ -18,7 +19,7 @@ for(const engine of(process.env.ACTIVITY_ENGINES||'chromium,firefox,webkit').spl
   const transfer={transaction_hash:tx.hash,from,to,timestamp:tx.timestamp,method:'transfer',total:{value:'123456789',decimals:'6'},token:{address_hash:address(3),name:'Community token',symbol:'INK',decimals:'6',type:'ERC-20'}};
   const log={address:to,transaction_hash:tx.hash,index:0,topics:[hash(4)],data:'0x',decoded:{method_call:'Transfer(address from, address to, uint256 value)',parameters:[{name:'from',type:'address',value:from.hash}]}};
   const state={address:to,type:'coin',change:'1000000000000000000',balance_before:'0',balance_after:'1000000000000000000'};
-  const routes=[['transactions','/txs','.tx-row'],['blocks','/blocks','.block-row'],['transfers','/tx/'+tx.hash+'?tab=transfers','.generic-row'],['logs','/tx/'+tx.hash+'?tab=logs','.event-log'],['state','/tx/'+tx.hash+'?tab=state','.state-row']].filter(([name])=>!process.env.ACTIVITY_ROUTES||process.env.ACTIVITY_ROUTES.split(',').includes(name));
+  const routes=[['transactions','/txs','.tx-row'],['blocks','/blocks','.block-row'],['transfers','/tx/'+tx.hash+'?tab=transfers','.generic-row'],['logs','/tx/'+tx.hash+'?tab=logs','.event-log'],['state','/tx/'+tx.hash+'?tab=state','.state-row']].filter(([name])=>!(name==='blocks'&&width<=760)/* A block card has no hash to copy on a phone. */).filter(([name])=>!process.env.ACTIVITY_ROUTES||process.env.ACTIVITY_ROUTES.split(',').includes(name));
   for(const[name,path,selector]of routes){
    const context=await browser.newContext({viewport:{width,height:1000},hasTouch:touch,colorScheme:width===768?'dark':'light',bypassCSP:true}),page=await context.newPage(),row={engine,prefix,width,locale,touch,name,passed:false},errors=[];
    page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
@@ -33,7 +34,7 @@ for(const engine of(process.env.ACTIVITY_ENGINES||'chromium,firefox,webkit').spl
    try{
     await page.goto(base+prefix+path+(path.includes('?')?'&':'?')+'lang='+locale,{waitUntil:'domcontentloaded'});
     const record=page.locator(selector).first();await record.waitFor();await page.evaluate(()=>document.fonts.ready);const before=page.url();
-    const buttons=record.locator('.copy-button:visible');assert(await buttons.count()>0);row.targets=[];
+    const buttons=record.locator('.copy-button:visible');await buttons.first().waitFor();row.targets=[];
     for(const button of await buttons.all()){
      await button.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
      const geometry=await button.evaluate(e=>{const r=e.getBoundingClientRect(),text=e.parentElement.querySelector('.mono'),b=text.getBoundingClientRect(),inside=(x,y)=>document.elementFromPoint(x,y)?.closest('button')===e;return{width:r.width,height:r.height,expected:text.title||text.textContent,overlap:Math.min(r.right,b.right)-Math.max(r.left,b.left)>1&&Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>1,edgeHits:[[r.left+2,r.top+r.height/2],[r.right-2,r.top+r.height/2],[r.left+r.width/2,r.top+2],[r.left+r.width/2,r.bottom-2]].every(([x,y])=>inside(x,y))}});

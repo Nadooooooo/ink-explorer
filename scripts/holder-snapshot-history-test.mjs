@@ -36,7 +36,7 @@ try{for(const prefix of['','/testnet'])for(const width of[390,1440]){
   },{prefix,address});
   await page.goto(base+prefix+'/robots.txt',{waitUntil:'load'});await page.goBack({waitUntil:'commit'});
   await page.waitForFunction(()=>window.holderReturns?.includes(true));assert.equal(await page.evaluate(()=>window.holderMarker),marker);
-  await page.waitForFunction(()=>[...document.querySelectorAll('.holder-row > strong > bdi')].length&&[...document.querySelectorAll('.holder-row > strong > bdi')].every(el=>el.textContent==='N/A'));
+  await page.waitForFunction(()=>{const all=[...document.querySelectorAll('.holder-row > strong')];return all.length&&all.every(el=>!/\d/.test(el.textContent));});
   assert.deepEqual(await identities(),saved);assert.equal(await page.locator('.section-picker select').inputValue(),'holders');
   await page.screenshot({path:`${out}/${prefix?'sepolia':'mainnet'}-${width}-pending.png`});
   await page.waitForFunction(()=>window.holderResponses?.length===2);await page.waitForFunction(()=>!document.querySelector('.holder-refresh-button')?.disabled);
@@ -45,7 +45,7 @@ try{for(const prefix of['','/testnet'])for(const width of[390,1440]){
   const hasUpdates=await page.locator('.holder-refresh-button.has-updates').count();if(hasUpdates){assert.deepEqual(await identities(),saved);await page.locator('.holder-refresh-button').click();}
   const data=snapshot.responses.find(r=>r.url===cursor).data,profile=snapshot.responses.find(r=>r.url!==cursor).data;
   await page.waitForFunction(()=>document.querySelector('.holder-row > strong > bdi')?.textContent!=='N/A');
-  assert.equal(await page.locator('.token-price strong').textContent(),tokenUsd(profile.exchange_rate,'fr','price'));
+  assert.equal((await page.locator('.token-price strong').textContent()).replace(/\s/g,' '),tokenUsd(profile.exchange_rate,'fr','price').replace(/\s/g,' '));
   assert.deepEqual(await identities(),data.items.map(item=>prefix+'/address/'+item.address.hash.toLowerCase()));
   assert.deepEqual(await page.locator('.holder-row > strong > bdi').allTextContents(),data.items.map(item=>formatChainAmount(item.value,profile.decimals??0,'fr',6)));
   assert(await page.locator('.token-list-controls .cursor-pagination button').first().isEnabled());assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);assert.deepEqual(errors,[]);

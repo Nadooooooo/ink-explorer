@@ -1,6 +1,8 @@
 import { WebSocket } from "ws";
-import { id } from "ethers";
+import { getAddress, id } from "ethers";
 
+// Same address spelling as the index, so a row keeps its text when names arrive.
+const checksum=value=>{try{return getAddress(String(value).toLowerCase());}catch{return value;}};
 const number = value => value == null ? null : Number(BigInt(value));
 const decimal = value => value == null ? null : BigInt(value).toString();
 const transferTopics = new Set(["Transfer(address,address,uint256)","TransferSingle(address,address,address,uint256,uint256)","TransferBatch(address,address,address,uint256[],uint256[])"].map(id));
@@ -18,7 +20,7 @@ export function normalizedBlock(block) {
   return { hash:block.hash, parent_hash:block.parentHash, height:number(block.number), timestamp:new Date(number(block.timestamp)*1000).toISOString(),
     transactions_count:block.transactions.length, gas_used:decimal(block.gasUsed), gas_limit:decimal(block.gasLimit),
     gas_used_percentage:Number(block.gasLimit) ? Number(block.gasUsed) / Number(block.gasLimit) * 100 : null,
-    size:number(block.size), transaction_fees:null, _live:true, miner:block.miner,
+    size:number(block.size), base_fee_per_gas:decimal(block.baseFeePerGas), transaction_fees:null, _live:true, miner:block.miner,
     transaction_hashes:block.transactions.map(tx => typeof tx === "string" ? tx : tx.hash),
   };
 }
@@ -32,7 +34,7 @@ export function normalizedTransactions(block, receipts = []) {
     return { hash:tx.hash, block_hash:block.hash, block_number:number(block.number), position:number(tx.transactionIndex), timestamp:new Date(number(block.timestamp)*1000).toISOString(),
       status:receipt ? (number(receipt.status) === 1 ? "ok" : number(receipt.status) === 0 ? "error" : null) : null,
       result:receipt ? (number(receipt.status) === 1 ? "success" : number(receipt.status) === 0 ? "execution reverted" : "confirmed") : "confirmed",
-      from:{hash:tx.from}, to:tx.to ? {hash:tx.to} : null, created_contract:receipt?.contractAddress ? {hash:receipt.contractAddress,is_contract:true} : null,
+      from:{hash:checksum(tx.from)}, to:tx.to ? {hash:checksum(tx.to)} : null, created_contract:receipt?.contractAddress ? {hash:checksum(receipt.contractAddress),is_contract:true} : null,
       value:decimal(tx.value), method:input.length >= 10 ? input.slice(0,10) : creation ? "contract_creation" : "transfer",
       transaction_types:[kind], gas_used:decimal(receipt?.gasUsed), gas_price:decimal(receipt?.effectiveGasPrice), fee:receipt ? receiptFee(receipt) : null, _live:true,
     };
@@ -49,7 +51,7 @@ export function utilization(blocks, window = 30) {
 /** Keeps a bounded, contiguous canonical window. Parent hashes repair gaps and
  * same-height reorganizations before publishing. Slow receipts cannot reinsert
  * orphaned transactions. No historical index is implied by this rolling feed. */
-export function createCanonicalFeed({ rpc, onUpdate, window = 30 }) {
+export function createCanonicalFeed({ rpc, onUpdate, window = 30, receiptGrace = 300 }) {
   let raw = new Map(), receipts = new Map(), pending = null, running = null, revision = 0;
   const enriching = new Set();
   const retryAfter=new Map();
@@ -59,7 +61,7 @@ export function createCanonicalFeed({ rpc, onUpdate, window = 30 }) {
     const transactions = chain.flatMap(block => normalizedTransactions(block, receipts.get(block.hash))).slice(0,150);
     return { block:blocks[0] || null, blocks, transactions, utilization:utilization(blocks,window), revision };
   };
-  const enrich = async block => {
+  const enrich = async (block, announce = () => true) => {
     if (enriching.has(block.hash)) return;
     enriching.add(block.hash);
     try {
@@ -67,7 +69,8 @@ export function createCanonicalFeed({ rpc, onUpdate, window = 30 }) {
       if (!Array.isArray(value) || !raw.has(block.hash)) return;
       const received=new Set(value.filter(item=>item.blockHash===block.hash).map(item=>item.transactionHash));
       if(block.transactions.some(tx=>!received.has(typeof tx==="string"?tx:tx.hash)))return;
-      receipts.set(block.hash,value); revision++; onUpdate(snapshot(),"receipts");
+      receipts.set(block.hash,value);
+      if(announce()){revision++; onUpdate(snapshot(),"receipts");}
     } catch { /* A later head/recovery retries missing receipts. */ }
     finally { enriching.delete(block.hash);if(raw.has(block.hash) && !receipts.has(block.hash))retryAfter.set(block.hash,Date.now()+2000);pumpReceipts(); }
   };
@@ -106,6 +109,11 @@ export function createCanonicalFeed({ rpc, onUpdate, window = 30 }) {
     raw = new Map(branch.map(item => [item.hash,item]));
     receipts = new Map([...receipts].filter(([hash]) => raw.has(hash)));
     for(const hash of retryAfter.keys())if(!raw.has(hash))retryAfter.delete(hash);
+    // The node answers receipts in a few milliseconds. A short wait publishes
+    // the new rows with their result and fee instead of a first empty state.
+    let published=false, timer;
+    await Promise.race([enrich(block,()=>published),new Promise(resolve=>{timer=setTimeout(resolve,receiptGrace);})]);
+    clearTimeout(timer);published=true;
     revision++; onUpdate(snapshot(),"block");
     // Latest blocks lead, but a recovered gap also obtains receipts for older
     // blocks in the window. At most three receipt requests are in flight.

@@ -24,6 +24,8 @@ export function CursorPagination({page,previous,next,hasNext,pending=false,botto
   const pageNumber=new Intl.NumberFormat(locale).format(page);
   const Root = bottom ? 'div' : 'nav';
   const navigationRef = usePaginationFocus(bottom, pending, `${page}:${hasNext}`);
+  // A list that fits on one page needs no second set of inactive arrows below it.
+  if (bottom && page === 1 && !hasNext && !pending) return null;
   return <Root ref={node => { navigationRef.current = node; }} className="cursor-pagination" role={bottom ? 'group' : undefined} aria-label={t('Pagination')}>
     <button disabled={page===1||pending} onClick={event=>{focusPrimaryPagination(event.currentTarget);previous();}} aria-label={t('Previous page')} title={t('Previous page')}><ChevronLeft aria-hidden="true" size={19}/></button>
     <span><span className="cursor-page-full">{formatMessage(locale,'Page {page}',{page:pageNumber})}</span><span className="cursor-page-compact" aria-hidden="true">{pageNumber}</span></span>

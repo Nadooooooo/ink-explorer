@@ -16,13 +16,14 @@ import { LedgerViewport, LedgerPager, LedgerScroll } from "./LedgerViewport";
 import LedgerSkeleton from "./LedgerSkeleton";
 import { chartScale, chartTickLabels } from "./chart-scale";
 import { IndexedHeadContext } from "./IndexedHeadContext";
-import {RollingCount,RollingStatisticsContext,useRollingStatistics} from "./RollingCount";
+import {RollingCount,RollingPendingContext,RollingStatisticsContext,useRollingStatistics} from "./RollingCount";
 import { CanonicalBlockCountContext } from "./CanonicalBlockCountContext";
 import { canonicalBlockCount } from "./chain-statistics";
-import { IndexedUpdates } from "./IndexedUpdates";
+import { IndexedUpdates, UpdatesUnavailable } from "./IndexedUpdates";
 import { indexedHead } from "./indexed-updates";
 import { ExplorerLink, ExplorerNavigationProvider } from "./ExplorerLink";
 import {
+  Fragment,
   cloneElement,
   FormEvent,
   ReactNode,
@@ -33,7 +34,6 @@ import {
   memo,
   useRef,
   useState,
-  lazy,
   Suspense,
 } from "react";
 import {
@@ -69,7 +69,6 @@ import {
   SlidersHorizontal,
   ShieldCheck,
   Timer,
-  TrendingUp,
   WalletCards,
   X,
   Zap,
@@ -77,7 +76,6 @@ import {
   TerminalSquare,
   Download,
   RefreshCw,
-  Table2,
   Droplets,
   Languages,
   Image as ImageIcon,
@@ -92,10 +90,13 @@ import { dailyTransactionChange } from "./home-data";
 import { additiveCharts, chartRequest, chartRequestQuery, normalizeChartSeries, type ChartPoint } from "./chart-data";
 import { useStatisticsCounters } from "./useCurrentStatistics";
 import { observePageResource } from "./page-resource";
+import { isPassing, readUntilAnswered } from "./recovery.ts";
 import {readPoolCatalogue,readPoolMarket,readPoolContract} from "./pool-market";
 import {useCurrentSnapshot} from "./useCurrentSnapshot";
 import {useAddressBalance} from "./useAddressBalance";
 import {useRankedSnapshot} from "./useRankedSnapshot";
+import SharedErrorState from "./ErrorState";
+import GroupedAmount from "./GroupedAmount";
 import {normalizeAddressProfile,normalizeAddressCounters,normalizeAddressAssetCount} from "./address-data";
 import {normalizeAccountInventory} from "./inventory-data";
 import {normalizeNftInstance,normalizeNftInstances,normalizeNftTransferCount} from "./nft-data";
@@ -105,44 +106,53 @@ import "./activity.css";
 import { FilterErrorBoundary } from "./FilterErrorBoundary";
 import { normalizeTransactionFilters, readTransactionFilters, transactionFilterCount, type TransactionFilterState } from "./transaction-filters";
 import { EntityMark } from "./EntityMark";
+import { labelOf } from "./entity-label";
+import { contractLanguage, licenseNames } from "./contract-labels";
 import { TokenMark } from "./TokenMark";
 import { CursorPagination, useCursorPages } from "./CursorPagination";
 import { TransferNfts } from "./TransferNfts";
 import { transferNfts } from "./transfer-data";
 import { TOKEN_STANDARDS, readTokenFilters, tokenCursorQuery, tokenListQuery, tokenOnchainCap, tokenFiatValue, tokenUsd, normalizeTokenProfile, normalizeTokenDirectory, normalizeTokenHolders, type TokenFilters } from "./token-data";
 import {UsdValue} from "./UsdValue";
+import {isReading,MissingValue,PendingValue as PendingMark,ReadingContext} from "./Reading";
 import { logoUrl, thumbnailUrl } from "./media";
 import {useNftArtwork,nftArtwork} from "./useNftArtwork";
 import {NftMedia} from "./NftMedia";
 import { CopyableValue } from "./CopyableValue";
 import { canonicalDocumentOrigin, parseExplorerPath, updatePageMetadata, usesExplorerTools } from "./page-seo";
 import { explorerPageMetadata } from "./page-metadata";
+import { setPageTitle, tokenTitle, useDocumentName } from "./document-name";
 import { ExplorerDirectory } from "./ExplorerDirectory";
 import Apps from "./Apps";
 import Statistics from "./Statistics";
 import { savedLanguage, saveLanguage } from "./browser-preferences";
 import { blockFinality, cursorQuery, executionFee, transactionState, stateChangeText, formatWei, formatChainAmount, mergeIndexedBlocks } from "./explorer-data";
-import { API, basePath, network, networkPath, isTestnet, liveWebSocketUrl, resolveLiveWebSocketUrl, externalDestination } from "./network";
+import { API, basePath, network, networkPath, isTestnet, liveWebSocketUrl, resolveLiveWebSocketUrl, externalDestination, l1Explorer } from "./network";
 import { requestJson, explorerRequestTimeout, resetDataFreshness, waitForRequestRetry } from "./api-request";
 import { preloadApps, cancelAppsPreload } from "./apps-resource";
 import { isEcosystemAppId } from "./ink-ecosystem-route";
-import { resolveSearchDestination, searchResultDestination, searchCursorQuery } from "./search";
+import { isEcosystemPath, loadEcosystem } from "./ecosystem-catalogue";
+import { resolveSearchDestination, searchResultDestination, searchResultTitle, searchCursorQuery } from "./search";
+import { followIndex, stillIndexing } from "./index-progress";
 import { poolContractAddress } from "./pool-identity";
+import { PageBoundary } from "./PageBoundary";
+import { pageFrom, prepareOnIntent, preparePage, prepareTabs } from "./page-files";
 import { loadIndexedBlockResource, type BlockResourceKind } from "./block-indexing";
 import { useTransactionFollow } from "./useTransactionFollow";
 import "./explorer-pages.css";
-const Approvals = lazy(() => import("./Approvals"));
-const ContractInteraction = lazy(() => import("./ContractInteraction"));
-const FilteredActivity = lazy(() => import("./FilteredActivity"));
-const ApiDocs = lazy(() => import("./ApiDocs"));
-const LedgerPages = lazy(() => import("./LedgerPages"));
-const TokenTransfers = lazy(() => import("./TokenTransfers"));
-const TransactionFilters = lazy(() => import("./TransactionFilters").then(module => ({ default: module.TransactionFilters })));
-const ExplorerPages = lazy(() => import("./ExplorerPages"));
-
-const AddressHistory = lazy(() => import("./ExplorerPages").then(module => ({ default: module.AddressHistory })));
-const UserOperationsList = lazy(() => import("./ExplorerPages").then(module => ({ default: module.UserOperationsList })));
-const AssetFlows = lazy(() => import("./ExplorerPages").then(module => ({ default: module.AssetFlows })));
+import { labelled, percent } from "./label";
+const Approvals = pageFrom("approvals","default");
+const ContractInteraction = pageFrom("contract","default");
+const FilteredActivity = pageFrom("filtered","default");
+const ApiDocs = pageFrom("docs","default");
+const Usage = pageFrom("usage","default");
+const LedgerPages = pageFrom("ledgers","default");
+const TokenTransfers = pageFrom("transfers","default");
+const TransactionFilters = pageFrom("filters","TransactionFilters",false);
+const ExplorerPages = pageFrom("tools","default");
+const AddressHistory = pageFrom("tools","AddressHistory");
+const UserOperationsList = pageFrom("tools","UserOperationsList");
+const AssetFlows = pageFrom("tools","AssetFlows");
 import { activityKeys, downloadCsv, activityState } from "./activity-data";
 import type { ExplorerPageProps } from "./ExplorerPageShell";
 
@@ -180,6 +190,13 @@ function activityLabel(type: string) {
     contract_interaction: "contractCall", contract_creation: "contractCreation", coin_transfer: "nativeTransfer",
   };
   return t(keys[type] || type.replaceAll("-", " "));
+}
+// English sentences read "No token transfers…"; the other languages quote the label.
+const emptyActivity = (key: string, type: string) => tf(key, { type: activityLabel(type).replace(/^[A-Z](?=[a-z ])/, letter => activeLocale === "en" ? letter.toLowerCase() : letter) });
+/** "1 call", "2 calls": languages that need it carry a `#one` wording. */
+function counted(key: string, value: unknown, shown?: string | number) {
+  const single = message(activeLocale, `${key}#one`), one = finiteNumber(value) === 1 && single !== `${key}#one`;
+  return (one ? single : t(key)).replace("{count}", String(shown ?? num(value)));
 }
 
 // Chain values arrive as strings to preserve integer precision. Formatting is
@@ -237,22 +254,30 @@ function eth(wei: unknown, digits = 5) {
   const formatted = formatChainAmount(wei, 18, activeLocale, digits);
   return <bdi dir="ltr">{formatted === "—" ? formatted : `${formatted} ETH`}</bdi>;
 }
+/** In Arabic a figure and its Latin unit read as one left-to-right group. */
+const amountGroup = (text: string) => activeLocale === "ar" ? `\u2066${text}\u2069` : text;
 function exactEth(value: unknown) {
   const formatted=formatWei(value,activeLocale);
-  return formatted === "—" ? formatted : `${formatted} ETH`;
+  return formatted === "—" ? formatted : amountGroup(`${formatted} ETH`);
+}
+/** Before the next render: shared components read the language of the document itself. */
+function speak(next: Locale) {
+  activeLocale = next;
+  document.documentElement.lang = next;
+  document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
 }
 function gasPrice(value: any) {
   if (value?.wei != null) {
     try {
       const amount = formatWei(BigInt(value.wei) * 1000000000n, activeLocale);
-      return amount === "—" ? amount : `${amount} Gwei`;
+      return amount === "—" ? amount : amountGroup(`${amount} Gwei`);
     } catch { return "—"; }
   }
   return unit(value?.price ?? value, " Gwei");
 }
 function unit(value: unknown, suffix: string, digits = 2) {
   const formatted = num(value, digits);
-  return formatted === "—" ? formatted : `${formatted}${suffix}`;
+  return formatted === "—" ? formatted : amountGroup(suffix === "%" ? percent(formatted, activeLocale) : `${formatted}${suffix}`);
 }
 function scaled(value: unknown, decimals: unknown) {
   const amount = finiteNumber(value);
@@ -290,25 +315,26 @@ function short(value?: string, left = 7, right = 5) {
     ? value
     : `${value.slice(0, left)}…${value.slice(-right)}`;
 }
+const proxyNames: Record<string, string> = { eip1967: "EIP-1967", eip1822: "EIP-1822", eip1967_beacon: "EIP-1967 beacon", eip1167: "EIP-1167", eip930: "EIP-930", eip7702: "EIP-7702", eip2535: "EIP-2535", clone_with_immutable_arguments: "Clone with immutable arguments", master_copy: "Safe proxy", basic_implementation: "Implementation getter", basic_get_implementation: "Implementation getter", comptroller: "Comptroller", resolved_delegate_proxy: "Resolved delegate proxy", unknown: "" };
+const proxyLabel = (type?: string | null) => type ? proxyNames[type] || (type === "unknown" ? t("Unknown") : type.replaceAll("_", " ")) : t("None");
+const tokenSymbol = (token: AnyRow) => token.symbol || token.name || (token.address_hash ? short(token.address_hash) : "");
+function poolFee(pool: AnyRow) {
+  return pool.fee == null || pool.fee_dynamic && Number(pool.fee) === 0 ? pool.fee_dynamic ? t("Dynamic") : "N/A" : percent(num(pool.fee, 4), activeLocale);
+}
 function bytes(value: unknown) {
   const n = finiteNumber(value);
   if (n === null) return "—";
-  const units = ["B", "KB", "MB", "GB", "TB"];
+  const units = activeLocale === "fr" ? ["o", "Ko", "Mo", "Go", "To"] : activeLocale === "ru" ? ["Б", "КБ", "МБ", "ГБ", "ТБ"] : ["B", "KB", "MB", "GB", "TB"];
   let i = 0,
     v = n;
   while (v >= 1000 && i < units.length - 1) {
     v /= 1000;
     i++;
   }
-  return `${v.toFixed(i > 2 ? 1 : 0)} ${units[i]}`;
+  return amountGroup(`${num(v, i > 2 ? 1 : 0)} ${units[i]}`);
 }
 function addressOf(value: any) {
   return typeof value === "string" ? value : value?.hash || "";
-}
-function labelOf(value: any) {
-  return typeof value === "object"
-    ? value?.ens_domain_name || value?.metadata?.tags?.find((tag: AnyRow) => tag.tagType === "name")?.name || value?.implementations?.find((item: AnyRow) => item.name)?.name || value?.name
-    : null;
 }
 async function get<T = any>(path: string, signal?: AbortSignal): Promise<T> {
   try {
@@ -319,7 +345,7 @@ async function get<T = any>(path: string, signal?: AbortSignal): Promise<T> {
   } catch (error) {
     if (signal?.aborted) throw error;
     const key = error instanceof Error ? error.message : "Data source unavailable";
-    throw new Error(t(key));
+    throw Object.assign(new Error(t(key)), { passing: isPassing(error) });
   }
 }
 
@@ -428,6 +454,9 @@ function useLiveStream(): LiveData {
       suspended = false;
       retry = 0;
       pollFailures = 0;
+      // Reconnecting is not an outage: show values as being read until the
+      // first frame, or until the snapshot fallback has failed.
+      setLive(v => ({ ...v, initialPending: true }));
       configure();
       void poll();
     };
@@ -482,6 +511,21 @@ function go(path: string) {
   window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 }
 
+// A followed link waits briefly for the code of its page: the current page stays
+// readable instead of giving way to a spinner. The last link followed wins.
+let visits = 0;
+function visit(path: string) {
+  const current = ++visits, from = location.href, waiting = preparePage(localizedPath(path), 600);
+  if (!waiting) return go(path);
+  void waiting.then(result => {
+    if (current !== visits || location.href !== from) return;
+    // A tab left open across a release asks for files that no longer exist: a
+    // full navigation brings the current ones. Offline, the page says so itself.
+    if (result === "failed" && navigator.onLine !== false) location.assign(localizedPath(path));
+    else go(path);
+  });
+}
+
 function sectionChoice(fallback: string, allowed: string[], aliases: Record<string,string> = {}) {
   const value = new URLSearchParams(location.search).get("tab") || fallback;
   const selected = aliases[value] || value;
@@ -492,7 +536,9 @@ function addressSection() {
 }
 function explorerProps(page: string, id?: string, live?: LiveData): ExplorerPageProps {
   return { page, id, live, locale: activeLocale, t, go, get,
-    identity: (value, link, label) => <Copyable value={value} link={link} display={label || value} />,
+    identity: (value, link, label, external) => <CopyableValue value={value} link={link} display={label || value} external={external} t={t}/>,
+    tabs: (value, items, onChange) => <SectionTabs value={value} items={items} onChange={onChange}/>,
+    parameters: items => <DecodedParameters parameters={items}/>,
     transaction: item => <TxRow locale={activeLocale} tx={item} />, block: item => <BlockRow locale={activeLocale} block={item} />,
     activity: (item,type) => <GenericActivity item={item} type={type} />,
     chart: (metric, title, unit, resolutions) => {
@@ -504,10 +550,10 @@ function explorerProps(page: string, id?: string, live?: LiveData): ExplorerPage
         const formatted = amount > 0 && amount < 10 ** -digits
           ? localizedNumber(amount, {notation:"scientific", maximumFractionDigits:3})
           : num(amount, digits);
-        return `${formatted}${suffix ? ` ${suffix}` : ""}`;
+        return ratio ? percent(formatted, activeLocale) : suffix ? amountGroup(`${formatted} ${suffix}`) : formatted;
       }} />;
     },
-    historyChart: items => <Sparkline points={items.map(item => scaled(item.value, 18) || 0)} labels={items.map(item => item.date)} height={160} ariaLabel={t("Historical ETH balance")} formatValue={value => `${num(value, 9)} ETH`} />,
+    historyChart: items => <Sparkline points={items.map(item => scaled(item.value, 18) || 0)} labels={items.map(item => item.date)} height={160} detailed ariaLabel={t("Historical ETH balance")} formatValue={value => amountGroup(`${num(value, 9)} ETH`)} />,
   };
 }
 
@@ -538,20 +584,22 @@ function Header({
   const [marketPending, setMarketPending] = useState(true);
   useEffect(() => {
     if (isTestnet) return;
+    // After a refusal the price stays "N/A" until an answer: no grey mark at each new look.
+    let refused = false;
     return observePageResource({
       interval: 60000,
       load: signal => readCurrentJson<AnyRow>("/explorer/stats", signal),
       expiresAt: snapshot => snapshot.expiresAt,
-      onStart: () => setMarketPending(true),
-      onSuspend: () => { setMarket(undefined); setMarketPending(false); },
-      onValue: snapshot => { setMarket(snapshot.data); setMarketPending(false); },
-      onError: () => { setMarket(undefined); setMarketPending(false); },
+      onStart: () => { if (!refused) setMarketPending(true); },
+      onSuspend: () => { refused = false; setMarket(undefined); setMarketPending(false); },
+      onValue: snapshot => { refused = false; setMarket(snapshot.data); setMarketPending(false); },
+      onError: () => { refused = true; setMarket(undefined); setMarketPending(false); },
     });
   }, []);
   const language = <label className="language-picker"><Languages aria-hidden="true"/><span className="sr-only">{t("language")}</span><select aria-label={t("language")} value={locale} onChange={e => onLocale(e.target.value as Locale)}>{locales.map(code => <option key={code} value={code}>{localeNames[code]}</option>)}</select><ChevronDown className="language-chevron" size={14} aria-hidden="true"/></label>;
   const headerGas=isCurrentNetwork(live) ? formatCompactGas(live.network?.gasPriceWei,locale) : "N/A";
   return <Navigation current={current} t={t} brand={<Brand/>} search={<SearchBox compact initialQuery={current === "search" ? new URLSearchParams(location.search).get("q") || "" : ""}/>} preferences={language}
-    market={<><span className="market-eth"><img src="/brand/eth.svg" width="15" height="20" alt=""/>ETH <strong>{isTestnet ? t("testnetLabel") : market?.coin_price != null ? money(market.coin_price) : marketPending ? <PendingValue small/> : "N/A"}</strong></span><ExplorerLink to="/gas-tracker"><Fuel size={15} aria-hidden="true"/><span title={headerGas!=="N/A" ? gasPrice({wei:live.network?.gasPriceWei}) : undefined}>{headerGas === "N/A" && live.initialPending ? <PendingValue small/> : headerGas}</span></ExplorerLink></>}
+    market={<><span className="market-eth"><img src="/brand/eth.svg" width="15" height="20" alt=""/>ETH <strong>{isTestnet ? t("testnetLabel") : market?.coin_price != null ? money(market.coin_price) : marketPending ? <PendingValue small/> : "N/A"}</strong></span><ExplorerLink to="/gas-tracker"><Fuel size={15} aria-hidden="true"/><span title={headerGas!=="N/A" ? gasPrice({wei:live.network?.gasPriceWei}) : undefined}>{headerGas === "N/A" && live.initialPending ? <PendingValue small/> : <bdi dir="ltr">{headerGas}</bdi>}</span></ExplorerLink></>}
     status={<><label className="network-picker"><span className="sr-only">{t("network")}</span><select aria-label={t("network")} value={isTestnet ? "sepolia" : "mainnet"} onChange={e => { location.href = `${e.target.value === "sepolia" ? "/testnet" : ""}/${activeLocale === "en" ? "" : `?lang=${activeLocale}`}`; }}><option value="mainnet">Ink Mainnet</option><option value="sepolia">Ink Sepolia</option></select></label><span hidden data-live-head={isCurrentNetwork(live) ? live.block?.height ?? "" : ""} data-live-transport={live.connected ? live.polling || live.network?.liveTransport === "polling" ? "http" : "websocket" : "offline"}/></>}/ >;
 }
 
@@ -625,6 +673,7 @@ function SearchBox({ compact = false, initialQuery = "" }: { compact?: boolean; 
   return (
     <form
       className={cx("global-search", compact && "compact")}
+      role="search"
       onSubmit={submit}
       aria-busy={searching}
     >
@@ -634,6 +683,7 @@ function SearchBox({ compact = false, initialQuery = "" }: { compact?: boolean; 
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
+        enterKeyHint="search"
         value={q}
         onChange={(e) => { searchRequest.current?.abort(); setSearching(false); setQ(e.target.value); }}
         placeholder={t(narrow ? "Search Ink" : "searchPlaceholder")}
@@ -665,18 +715,7 @@ function Loading({ label }: { label?: string }) {
   );
 }
 function ErrorState({ error, onRetry = () => location.reload() }: { error: string; onRetry?: () => void }) {
-  return (
-    <div className="error-state" role="alert">
-      <CircleDot />
-      <div>
-        <strong>{t("unavailable")}</strong>
-        <p>{error}</p>
-        <button onClick={onRetry}>
-          <RefreshCw aria-hidden="true" /> {t("retry")}
-        </button>
-      </div>
-    </div>
-  );
+  return <SharedErrorState t={t} error={error} onRetry={onRetry}/>;
 }
 function Empty({ children }: { children?: ReactNode }) {
   return <div className="empty">{children || t("noRecords")}</div>;
@@ -733,8 +772,9 @@ function Metric({
 }
 
 function PendingValue({ small = false }: { small?: boolean }) {
-  return <span className={cx("pending-value", small && "small")} role="img" aria-label={t("loadingRecords")}/>;
+  return <PendingMark small={small} locale={activeLocale}/>;
 }
+const Missing = ({ small = true }: { small?: boolean }) => <MissingValue small={small} locale={activeLocale}/>;
 
 function dateText(value?: string) {
   if (!value) return t("Observation");
@@ -748,6 +788,9 @@ function dateText(value?: string) {
       });
 }
 const chartRanges = [[7, "7D"], [30, "30D"], [90, "90D"], [180, "6M"], [365, "1Y"]] as const;
+// "30D" is an English abbreviation: the other languages write the period in their own words.
+const periodLabel = (days: number, label: string) => activeLocale === "en" ? label
+  : new Intl.NumberFormat(activeLocale === "ar" ? "ar-u-nu-latn" : activeLocale, { style: "unit", unit: days > 300 ? "year" : days > 100 ? "month" : "day", unitDisplay: days > 100 ? "long" : "short" }).format(days > 300 ? 1 : days > 100 ? days / 30 : days);
 function ChartRange({ title, value, onChange, options = chartRanges }: {
   title: string;
   value: number;
@@ -757,16 +800,10 @@ function ChartRange({ title, value, onChange, options = chartRanges }: {
   return <label className="chart-range">
     <span className="sr-only">{title} · {t("chartTimeframe")}</span>
     <select value={value} onChange={event => onChange(Number(event.target.value))}>
-      {options.map(([days, label]) => <option key={days} value={days}>{label}</option>)}
+      {options.map(([days, label]) => <option key={days} value={days}>{days ? periodLabel(days, label) : t(label)}</option>)}
     </select>
     <ChevronDown size={14} aria-hidden="true" />
   </label>;
-}
-function chartQuery(days: number) {
-  if (days === 0) return "?resolution=WEEK";
-  const to = new Date().toISOString().slice(0, 10);
-  const from = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
-  return `?from=${from}&to=${to}&resolution=${days >= 365 ? "WEEK" : "DAY"}`;
 }
 
 function Sparkline({
@@ -1038,9 +1075,12 @@ function UtilizationGauge({ value }: { value?: number | null }) {
 const TxRow = memo(function TxRow({ tx, compactView = false, columnsView = false, rowRef }: { tx: AnyRow; compactView?: boolean; columnsView?: boolean; locale:Locale; rowRef?:(node:HTMLDivElement|null)=>void }) {
   const from = addressOf(tx.from), target = tx.to || tx.created_contract, to = addressOf(target);
   const state = transactionState(tx), failed = state === "failed";
-  const type = tx.transaction_types?.some((value:string)=>value.toLowerCase()==="contract_creation") || tx.created_contract ? "contractCreation" : tx.transaction_types?.some((value: string) => /token_transfer|ERC-/.test(value)) ? "token transfer" : tx.to?.is_contract || (tx.method && !["transfer", "coin_transfer"].includes(tx.method)) ? "contractCall" : "nativeTransfer";
+  const type = tx.transaction_types?.some((value:unknown)=>/^contract_creation$/i.test(String(value))) || tx.created_contract ? "contractCreation" : tx.transaction_types?.some((value: string) => /token_transfer|ERC-/.test(value)) ? "token transfer" : tx.to?.is_contract || (tx.method && !["transfer", "coin_transfer"].includes(tx.method)) ? "contractCall" : "nativeTransfer";
   const Icon = failed ? CircleX : state === "success" ? ArrowDownUp : CircleDashed;
-  const labels = <div className="tx-labels"><span>{t(type)}</span>{failed && <span className="failure-label">{t("failed")}</span>}{state !== "success" && !failed && <span className="confirmation-label">{t(state)}</span>}</div>;
+  // A block that has just arrived precedes its receipts by a moment. The dashed
+  // icon tells it; a label would come and go, and move the rows below.
+  const arriving = tx._live && state === "confirmed";
+  const labels = <div className="tx-labels"><span>{t(type)}</span>{failed && <span className="failure-label">{t("failed")}</span>}{state !== "success" && !failed && !arriving && <span className="confirmation-label">{t(state)}</span>}</div>;
   return <div ref={rowRef} className={cx("tx-row", compactView ? "compact-tx-row" : "full-tx-row", tx._live && "live-arrival")}>
     <div className="tx-primary"><span className={cx("tx-type-icon", failed && "failed")} title={t(state)}><Icon size={22}/></span><div>{!columnsView && labels}<Copyable value={tx.hash} link={`/tx/${tx.hash}`}/><small><LiveAge timestamp={tx.timestamp}/></small></div></div>
     {!compactView && <>{columnsView && <div className="tx-kind">{labels}</div>}<Method tx={tx}/><ExplorerLink className="tx-block text-link" to={`/block/${tx.block_number}`}><small className="mobile-label">{t("block")}</small>{num(tx.block_number)}</ExplorerLink></>}
@@ -1087,9 +1127,11 @@ function useHomeResource(path: "/overview") {
   const [state, setState] = useState<{ data?: AnyRow; pending: boolean; error: string }>({ pending: true, error: "" });
   const [attempt, retry] = useState(0);
   useEffect(() => {
+    let asked = true;
     return observePageResource({
       interval: 30000,
-      onStart: () => setState(current => ({ ...current, pending: true, error: "" })),
+      // An automatic second look leaves the message in place until it has an answer.
+      onStart: () => { const clear = asked; asked = false; setState(current => ({ ...current, pending: true, error: clear ? "" : current.error })); },
       onSuspend: () => setState({ pending: true, error: "" }),
       load: async signal => {
         const snapshot = await readCurrentJson(path, signal), data = snapshot.data;
@@ -1146,6 +1188,8 @@ function HomeActivityPanel({ kind, items, live, overview, utilization, tabbed, a
   // the other panel and network metrics continue receiving new blocks.
   const [heldItems, setHeldItems] = useState<AnyRow[] | null>(null);
   const shown = heldItems ?? items;
+  // A new look after a refusal keeps the message still.
+  const waiting = overview.pending && !overview.error;
   const hold = () => { if (items.length) setHeldItems(current => current ?? items); };
   const changed = heldItems !== null && (items.length !== heldItems.length || items.some((item, index) =>
     item.hash !== heldItems[index]?.hash || item.status !== heldItems[index]?.status
@@ -1161,14 +1205,28 @@ function HomeActivityPanel({ kind, items, live, overview, utilization, tabbed, a
       <span className="indexed-update-slot home-feed-update">{changed && isCurrentNetwork(live) && <button type="button" className="indexed-update-button" title={t("Show updates")} aria-label={`${t(kind)} · ${t("Show updates")}`} onClick={() => setHeldItems(null)}><ArrowUp size={18} aria-hidden="true"/></button>}</span>
       <ExplorerLink to={kind === "blocks" ? "/blocks" : "/txs"}>{t("viewAll")}</ExplorerLink>
     </div>
-    {kind === "blocks" ? <div className={cx("home-block-feed", !overview.pending && "settled")}>
+    {kind === "blocks" ? <div className={cx("home-block-feed", !waiting && "settled")}>
       <div className="home-block-slots">{Array.from({ length: 6 }, (_, index) => shown[index]
         ? <BlockRow locale={activeLocale} key={`home-block:${index}`} block={shown[index]} compactView/>
         : <BlockPlaceholder key={`home-block:${index}`}/>)}</div>
       {!shown.length && <HomeFeedState resource={overview}/>}
-    </div> : shown.length ? shown.slice(0, 6).map((item, index) =>
+    </div> : shown.length ? <>{shown.slice(0, 6).map((item, index) =>
       <TxRow locale={activeLocale} key={`home-tx:${index}`} tx={item} compactView/>
-    ) : <HomeFeedState resource={overview}/>}
+    )}{Array.from({ length: Math.max(0, 6 - shown.length) }, (_, index) => <TxPlaceholder key={`home-wait:${index}`} hidden={!waiting}/>)}</> : <div className={cx("home-block-feed", !waiting && "settled")}>
+      <div className="home-block-slots">{Array.from({ length: 6 }, (_, index) => <TxPlaceholder key={index}/>)}</div>
+      <HomeFeedState resource={overview}/>
+    </div>}
+  </div>;
+}
+
+// Same structure as a compact transaction row, so the list keeps its height
+// when the first rows arrive.
+function TxPlaceholder({ hidden = false }: { hidden?: boolean }) {
+  const line = (width: string) => <span className="tx-placeholder-line" style={{ width }}/>;
+  return <div className={cx("tx-row home-tx-placeholder", hidden && "settled")} aria-hidden="true">
+    <div className="tx-primary"><span className="tx-type-icon"><ArrowDownUp size={22}/></span><div><div className="tx-labels">{line("11ch")}</div><span className="copyable">{line("14ch")}</span><small>{line("7ch")}</small></div></div>
+    <div className="flow">{[0, 1].map(side => <Fragment key={side}>{side === 1 && <ArrowRight className="flow-arrow" size={14}/>}<span className="flow-party"><span className="entity-mark"/><span className="copyable">{line("12ch")}</span></span></Fragment>)}</div>
+    <div className="tx-value"><strong>{line("8ch")}</strong><small className="tx-fee">{line("11ch")}</small></div>
   </div>;
 }
 
@@ -1226,7 +1284,7 @@ function HomeData({ data, live, overview, counters }: {
             />
             <div className="chart-head">
               <div>
-                <strong>{chartCount !== null ? compact(chartCount) : overviewLoading ? <PendingValue/> : "N/A"}</strong>
+                <strong>{chartCount !== null ? compact(chartCount) : overviewLoading ? <>{"\u200b"}<PendingValue/></> : "N/A"}</strong>
                 <span>{t("transactionsPerDay")}</span>
               </div>
               <div className={delta === null ? "home-trend-unavailable" : delta >= 0 ? "positive" : "negative"}>
@@ -1244,8 +1302,8 @@ function HomeData({ data, live, overview, counters }: {
               ariaLabel={t("dailyTransactionsChart")}
             />
             <div className="chart-axis" dir="ltr">
-              <span>{chart[0]?.date}</span>
-              <span>{chart.at(-1)?.date}</span>
+              <span>{dateText(chart[0]?.date)}</span>
+              <span>{dateText(chart.at(-1)?.date)}</span>
             </div>
             </>}
             </div>
@@ -1294,6 +1352,8 @@ function Pagination({
   canReset?: boolean;
   page?: number;
 }) {
+  // One page has nothing to turn: no second set of inactive arrows under the list.
+  if (onPrevious && page === 1 && !next && !canReset) return null;
   if (onPrevious) return <div className="pagination ledger-pagination-footer">
     <span>{tf("Page {page}", {page:num(page)})}</span>
     <LedgerPager t={t} bottom newest={canReset} previous={hasPrevious} older={Boolean(next)} onNewest={onReset} onPrevious={onPrevious} onOlder={onNext}/>
@@ -1333,6 +1393,7 @@ function PageIntro({
   );
 }
 
+const searchKinds: Record<string, string> = { address: "address", contract: "smartContract", token: "Token", transaction: "Transaction", block: "block", user_operation: "User operation", ens_domain: "Domain name", label: "Public label", metadata_tag: "Public label" };
 function SearchResults({ query }: { query: string }) {
   const [data, setData] = useState<any>();
   const [error, setError] = useState("");
@@ -1353,10 +1414,10 @@ function SearchResults({ query }: { query: string }) {
       setData({ items: [] });
       return;
     }
-    get(`/search?q=${encodeURIComponent(query)}`, controller.signal)
+    readUntilAnswered(() => get(`/search?q=${encodeURIComponent(query)}`, controller.signal), controller.signal, e => setError(e.message))
       .then((value) => {
         if (!Array.isArray(value?.items)) throw new Error(t("invalidApiResponse"));
-        if (request === dataRequest.current && !controller.signal.aborted) setData(value);
+        if (request === dataRequest.current && !controller.signal.aborted) { setError(""); setData(value); }
       })
       .catch(
         (e) => request === dataRequest.current && !controller.signal.aborted && setError(e.message),
@@ -1398,22 +1459,17 @@ function SearchResults({ query }: { query: string }) {
         ) : data.items?.length ? (
           data.items.map((item: any, index: number) => {
             const href = searchResultDestination(item);
+            const title = searchResultTitle(item) || t(searchKinds[item.type] || "searchResult");
             return (
               <ExplorerLink
                 key={`${item.type}-${item.address_hash || item.transaction_hash || item.block_hash || index}`}
                 disabled={!href}
                 to={(href) ? (href) : undefined}
               >
-                <span className="method">
-                  {item.token_type || item.type || "result"}
-                </span>
+                <span className="method">{item.token_type || (item.type === "ens_domain" && item.ens_info?.protocol?.short_name) || t(searchKinds[item.type] || "searchResult")}</span>
                 <div>
                   <strong>
-                    {item.name ||
-                      item.symbol ||
-                      item.address?.name ||
-                      item.type ||
-                      t("searchResult")}
+                    {title}{item.symbol && item.symbol !== title && <small className="search-symbol">{item.symbol}</small>}
                   </strong>
                   <small className="mono">
                     {item.address_hash ??
@@ -1536,7 +1592,7 @@ function LedgerList({
           <button className="text-link ledger-toolbar-export" aria-label={t("exportPage")} title={t("exportPage")} disabled={!data?.items?.length} onClick={() => downloadCsv(`ink-${network.chainId}-${endpoint}.csv`, type === "blocks" ? ["height","hash","timestamp","transactions","gas_used","gas_limit","fees_wei"] : ["transaction_hash","timestamp","block","from","to","value_base_units","asset","token_contract","fee_wei"], (data?.items || []).map((item: AnyRow) => type === "blocks" ? [item.height,item.hash,item.timestamp,item.transactions_count,item.gas_used,item.gas_limit,item.transaction_fees] : [item.hash || item.transaction_hash,item.timestamp,item.block_number,addressOf(item.from),addressOf(item.to || item.created_contract),item.total?.value ?? item.value,item.token?.symbol || "ETH",item.token?.address_hash,item.fee?.value]))}><Download size={16} aria-hidden="true" /><span>CSV</span></button>
           <LedgerPager pending={pending} newest={!pending && Boolean(params)} previous={!pending && history.length>0} older={!pending && Boolean(next) && !error} t={t}
             onNewest={newestPage} onPrevious={previousPage} onOlder={olderPage}/>
-          {liveUnavailable && <span className="data-unavailable" role="status">N/A</span>}
+          {liveUnavailable && <UpdatesUnavailable t={t}/>}
         </div>
         {feed.indexError && !!data?.items.length && <aside className="ledger-history-notice" role="status">
           <Info label={t("ledgerHistoryUnavailable")} showLabel>{t("ledgerHistoryHelp")}</Info>
@@ -1552,6 +1608,9 @@ function LedgerList({
             {!!data!.items?.length && (type === "blocks" || mode === "all") && <LedgerColumns blocks={type === "blocks"} expanded />}
             {data!.items?.map((item: any, index: number) =>
               type === "transactions" && mode === "all" ? (
+                // Live rows are keyed by position on purpose: a new block then changes text in place.
+                // Keyed by hash, rows are inserted at the top and the whole list's styles are
+                // recalculated; measured on a throttled phone, that cost 15 % more main-thread time.
                 <TxRow locale={activeLocale} key={!params ? `live:${index}`:item.hash} tx={item} columnsView />
               ) : type === "transactions" ? (
                 <GenericActivity
@@ -1656,9 +1715,9 @@ function useBlockResource(id: string, kind: BlockResourceKind, enabled = true) {
     }
     setState({ id, phase: initial?.phase==='indexing'?'indexing':"loading" });
     if (!enabled) return () => { generation.current++; controller.abort(); };
-    void requestBlockResource(id, kind, controller.signal, () => {
+    void readUntilAnswered(() => requestBlockResource(id, kind, controller.signal, () => {
       if (active()) setState({ id, phase: "indexing" });
-    }).then(value => {
+    }), controller.signal, error => setState({ id, phase: "error", error: error.message })).then(value => {
       if (active()) setState({ id, phase: "ready", value });
     }).catch(error => {
       if (!active()) return;
@@ -1682,7 +1741,7 @@ function BlockIndexingNotice({ kind, paused, onRetry }: { kind: BlockResourceKin
 
 function RecordArrivalHeading({kind,id}:{kind:RecordKind;id:string}) {
   const model=recordOverview({schema:1,kind,id,chainId:network.chainId,issuedAt:Date.now(),phase:'unavailable'},activeLocale,t,basePath);
-  return <DetailHeader title={model.title} subtitle={model.identifier} identifier={false} className="record-arrival-header"/>;
+  return <DetailHeader kind={model.eyebrow} title={model.title} subtitle={model.identifier} identifier={model.mono} className="record-arrival-header"/>;
 }
 
 function BlockDetail({ id, live }: { id: string; live: LiveData }) {
@@ -1752,8 +1811,9 @@ function BlockDetail({ id, live }: { id: string; live: LiveData }) {
       <DetailHeader
         kind={t("blockKind")}
         title={`#${num(block.height)}`}
+        identifier={false}
         subtitle={tf("produced", { age: age(block.timestamp), date: new Date(block.timestamp).toLocaleString(activeLocale) })}
-        status={finality==="Forked block" ? <span className="forked-block-state"><span className="status forked"><TriangleAlert size={16} aria-hidden="true"/>{t(finality)}</span><Info label={t(finality)}>{t("Blocks replaced by another canonical branch. Their transactions may be included again in a different block.")}{observation && <ExplorerLink className="text-link canonical-block-link" to={`/block/${observation.canonicalHash}`}>{t("View canonical block")}</ExplorerLink>}</Info></span> : <StatusPill ok>{t(finality)}</StatusPill>}
+        status={finality==="Forked block" ? <span className="forked-block-state"><span className="status forked"><TriangleAlert size={16} aria-hidden="true"/>{t(finality)}</span><Info label={t(finality)}>{t("Blocks replaced by another canonical branch. Their transactions may be included again in a different block.")}{observation && <ExplorerLink className="text-link canonical-block-link" to={`/block/${observation.canonicalHash}`}>{t("View canonical block")}</ExplorerLink>}</Info></span> : <StatusPill ok>{t(finality === "confirmed" ? "Confirmed" : finality)}</StatusPill>}
         actions={<><ExplorerLink to={previousBlock} aria-label={t("Previous block")} title={t("Previous block")}><ChevronLeft aria-hidden="true" size={20}/></ExplorerLink><ExplorerLink to={nextBlock} aria-label={t("Next block")} title={t("Next block")}><ChevronRight aria-hidden="true" size={20}/></ExplorerLink></>}
       />
       <SectionTabs value={tab} onChange={setTab} inline items={[["overview", t("overview")], ["transactions", `${t("transactions")} (${num(block.transactions_count)})`]]}/>
@@ -1772,7 +1832,7 @@ function BlockDetail({ id, live }: { id: string; live: LiveData }) {
           </Definition>
           <Definition label={t("gasLimit")}>{num(block.gas_limit)}</Definition>
           <Definition label={t("baseFee")} wide>
-            {num(block.base_fee_per_gas)} wei
+            {unit(block.base_fee_per_gas, " wei")}
           </Definition>
           <Definition label={<span className="definition-label-with-info">{t("l2Fees")}<Info label={t("l2Fees")}>{t("blockFeesNote")}</Info></span>} wide>
             {exactEth(block.transaction_fees)}
@@ -1821,10 +1881,24 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
   const [pageError, setPageError] = useState("");
   const [relatedRetry, setRelatedRetry] = useState(0);
   const relatedRequest = useRef(0);
-  const inclusion = `${tx?.block_number ?? "pending"}:${tx?.block_hash || ""}:${tx?.status || ""}:${replaced}`;
+  const relatedView = useRef("");
+  const place = `${tx?.block_number ?? "pending"}:${tx?.block_hash || ""}:${tx?.status || ""}:${replaced}`;
+  // The open tab is read at the same time as the transaction itself. When that
+  // one arrives settled, the list already read stays; it is read again only if
+  // the transaction then moves to another block or changes its result.
+  const firstPlace = useRef<{id:string;place?:string}>({id});
+  if (firstPlace.current.id !== id) firstPlace.current = {id};
+  // Not found or not indexed at first: the list read meanwhile is not the final one.
+  if (!tx && (indexing || error)) firstPlace.current.place = "";
+  if (tx && firstPlace.current.place === undefined) firstPlace.current.place = tx.block_hash && tx.status && !tx.is_pending_update && !replaced ? place : "";
+  const inclusion = !tx || place === firstPlace.current.place ? "first" : place;
   useEffect(() => {
     const request = ++relatedRequest.current;
-    setRelated(undefined);
+    // Another tab, another transaction or a retry starts empty. A detail of the
+    // same transaction that becomes known only reads its list again, in place.
+    const shown = `${id}/${tab}/${relatedRetry}/${replaced}`;
+    if (relatedView.current !== shown) setRelated(undefined);
+    relatedView.current = shown;
     setLoadingMore(false);
     setPageError("");
     const controller = new AbortController();
@@ -1840,12 +1914,11 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
             : tab === "trace"
               ? "raw-trace"
               : "logs";
-    get(`/explorer/transactions/${id}/${endpoint}`, controller.signal)
-      .then(
-        (v) =>
-          request === relatedRequest.current && !controller.signal.aborted &&
-          setRelated(Array.isArray(v) ? { items: v } : tab === "trace" && !Array.isArray(v?.items) ? {items:v && Object.keys(v).length ? [v] : []} : v),
-      )
+    followIndex<any>(() => get(`/explorer/transactions/${id}/${endpoint}`, controller.signal), v => {
+      // Pages the reader has already added stay in place.
+      if (request === relatedRequest.current) setRelated((current:any) => current?.extended ? current
+        : Array.isArray(v) ? { items: v } : tab === "trace" && !Array.isArray(v?.items) ? {items:v && Object.keys(v).length ? [v] : []} : v);
+    }, controller.signal, { onRefused: e => setRelated({ items: [], error: e.message }) })
       .catch(
         (e) =>
           request === relatedRequest.current && !controller.signal.aborted &&
@@ -1872,7 +1945,7 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
     setPageError("");
     try {
       const next = await get(`/explorer/transactions/${id}/${endpoint}${cursorQuery(related.next_page_params)}`);
-      if (request === relatedRequest.current) setRelated((current: any) => ({ ...next, items: [...current.items, ...next.items] }));
+      if (request === relatedRequest.current) setRelated((current: any) => ({ ...next, items: [...current.items, ...next.items], extended: true }));
     } catch (e) {
       if (request === relatedRequest.current) setPageError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -1915,26 +1988,16 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
             >
               {num(tx.block_number)}
             </ExplorerLink>{" "}
-            · <span data-transaction-confirmations>{tf("confirmations", { count: confirmations === null ? "N/A" : num(confirmations) })}</span></> : t("Pending")}
+            {confirmations === null && live.initialPending ? <PendingValue small/> : <>· <span data-transaction-confirmations>{tf("confirmations", { count: confirmations === null ? "N/A" : num(confirmations) })}</span></>}</> : t("Pending")}
           </Definition>
           <Definition label={t("timestamp")} wide>
-            {tx.timestamp ? <>{new Date(tx.timestamp).toLocaleString(activeLocale)} ({age(tx.timestamp)})</> : "—"}
+            {tx.timestamp ? <>{new Date(tx.timestamp).toLocaleString(activeLocale)} <span className="detail-age">({age(tx.timestamp)})</span></> : "—"}
           </Definition>
           <Definition label={t("from")} wide>
-            {from ? <span className="flow-party detail-party">
-              <EntityMark address={from} entity={tx.from} label={labelOf(tx.from)} />
-              <Copyable value={from} display={from} link={`/address/${from}`} />
-            </span> : "N/A"}
+            {from ? <DetailParty address={from} entity={tx.from}/> : "N/A"}
           </Definition>
           <Definition label={t("to")} wide>
-            {to ? <span className="flow-party detail-party">
-              <EntityMark address={to} entity={tx.to || tx.created_contract} label={labelOf(tx.to)} />
-              <Copyable
-                value={to}
-                display={labelOf(tx.to) || to}
-                link={to ? `/address/${to}` : undefined}
-              />
-            </span> : "N/A"}
+            {to ? <DetailParty address={to} entity={tx.to || tx.created_contract}/> : "N/A"}
           </Definition>
           <Definition label={t("value")}>{exactEth(tx.value)}</Definition>
           <Definition label={t("transactionFee")} wide>
@@ -1943,22 +2006,23 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
           <Definition label={t("gasUsed")}>
             {num(tx.gas_used)} / {num(tx.gas_limit)}
           </Definition>
-          <Definition label={t("gasPrice")}>{num(tx.gas_price)} wei</Definition>
+          <Definition label={t("gasPrice")}>{gasPrice({ wei: tx.gas_price })}</Definition>
           <Definition label={t("method")} wide>
-            {tx.method || tx.transaction_types?.length ? <Method tx={tx} /> : "N/A"}
+            {tx.method || tx.transaction_types?.length || tx.raw_input === "0x" ? <Method tx={tx} /> : "N/A"}
           </Definition>
-          <Definition label={t("nonce")}>{num(tx.nonce)}</Definition>
+          <Definition label={t("nonce")}>{tx.nonce ?? "N/A"}</Definition>
         </dl>
       )}
       {tab === "input" && (
-        <div className="code-panel">
+        <div className="code-panel input-data">
           <div>
-            <span>{t("METHOD")}</span>
-            <strong>{tx.method || "—"}</strong>
+            <span>{t("method")}</span>
+            <strong>{tx.decoded_input?.method_call || tx.method || "—"}</strong>
           </div>
-          <pre tabIndex={0}>{tx.raw_input ?? "N/A"}</pre>
-          {tx.decoded_input && <pre tabIndex={0}>{JSON.stringify(tx.decoded_input, null, 2)}</pre>}
+          {tx.decoded_input?.parameters?.length > 0 && <section className="event-decoded"><DecodedParameters parameters={tx.decoded_input.parameters}/></section>}
           {tx.revert_reason && <pre tabIndex={0}>{typeof tx.revert_reason === "string" ? tx.revert_reason : JSON.stringify(tx.revert_reason, null, 2)}</pre>}
+          <h3>{t("inputData")}</h3>
+          <pre tabIndex={0} aria-label={t("inputData")}>{tx.raw_input ?? "N/A"}</pre>
         </div>
       )}
       {tab === "l2" && (
@@ -1966,7 +2030,7 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
           <Definition label={t("L1 data fee")}>{exactEth(tx.l1_fee)}</Definition>
           <Definition label={t("L1 gas used")}>{num(tx.l1_gas_used)}</Definition>
           <Definition label={t("L1 gas price")}>
-            {num(tx.l1_gas_price)} wei
+            {gasPrice({ wei: tx.l1_gas_price })}
           </Definition>
           <Definition label={t("L2 execution fee")}>
             {exactEth(executionFee(tx))}
@@ -1983,27 +2047,26 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
             related.items.map((item: any, i: number) => (
               <GenericActivity
                 key={`${item.transaction_hash || item.index || "activity"}:${i}`}
-                item={item}
+                item={{ ...item, timestamp: item.timestamp ?? tx.timestamp }}
                 type={tab}
               />
             ))
           ) : (
             <Empty>
-              {related.error || tf("No {type} recorded for this transaction.", { type: activityLabel(tab) })}
+              {stillIndexing(related) ? t("These records are still being indexed.") : emptyActivity("No {type} recorded for this transaction.", tab)}
             </Empty>
           )}
         </div>
       )}
       {tab === "state" && (
         <div className="table-shell address-activity">
-          <div className="table-toolbar"><span>{t("stateBalanceUnits")}</span></div>
           {!related ? (
             <Loading />
           ) : related.error ? (
             <ErrorState error={related.error} onRetry={() => setRelatedRetry(value => value + 1)} />
           ) : related.items?.length ? (
             related.items.map((item: any, i: number) => (
-              <StateChange key={i} item={item} />
+              <StateChange key={i} item={item} pending={stillIndexing(related)} />
             ))
           ) : (
             <Empty>
@@ -2015,11 +2078,11 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
       {tab === "trace" && (
         <div className="code-panel">
           <div>
-            <span>{t("EXECUTION TRACE")}</span>
+            <span>{t("rawTrace")}</span>
             <strong>
               {related?.items?.length
-                ? tf("{count} calls", { count: num(related.items.length) })
-                : t("Unavailable")}
+                ? counted("{count} calls", traceCalls(related.items))
+                : related && !related.error ? t("Unavailable") : ""}
             </strong>
           </div>
           {!related ? (
@@ -2067,8 +2130,11 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
   const indexedAddress = profile.data;
   const failed = [profile, counts, assets].filter(resource => resource.error);
   const retrySummary = () => failed.forEach(resource => resource.retry());
-  const count = (field: string) => counts.current && counts.data?.[field] != null
-    ? formatChainAmount(counts.data[field], 0, activeLocale) : "N/A";
+  // A value still being read is not a missing one: "N/A" is kept for a failed
+  // or absent source.
+  const count = (field: string, small = false) => isReading(counts) ? <PendingValue small={small}/>
+    : counts.current && counts.data?.[field] != null
+      ? formatChainAmount(counts.data[field], 0, activeLocale) : "N/A";
   const [data, setData] = useState<any>();
   const [pool, setPool] = useState<any>();
   const [tab, setTab] = useState(() => addressSection());
@@ -2092,7 +2158,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
     const controller = new AbortController();
     setPool(undefined);
     if (address?.is_contract) {
-      get(`/contract-info/pools/${id}/check`, controller.signal)
+      readUntilAnswered(() => get(`/contract-info/pools/${id}/check`, controller.signal), controller.signal, () => setPool(null))
         .then(value => { if (!controller.signal.aborted) setPool(value); })
         .catch(() => { if (!controller.signal.aborted) setPool(null); });
     } else if (address) setPool(null);
@@ -2103,10 +2169,10 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
     const controller = new AbortController();
     setLoadingMore(false);
     setData(undefined);
-    if (["overview", "history", "userops", "tokens", "nft", "transactions"].includes(tab)) return;
+    if (["overview", "history", "userops", "approvals", "tokens", "nft", "transactions"].includes(tab)) return;
     const endpoint =
       ["contract", "read", "write"].includes(tab) ? `smart-contracts/${id}` : `addresses/${id}/${tab}`;
-    get(`/explorer/${endpoint}`, controller.signal)
+    readUntilAnswered(() => get(`/explorer/${endpoint}`, controller.signal), controller.signal, e => setData({ items: [], error: e.message }))
       .then((value) => request === dataRequest.current && setData(value))
       .catch(
         (e) =>
@@ -2157,17 +2223,18 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
       if (request === dataRequest.current) setLoadingMore(false);
     }
   };
+  const name = labelOf(address) || address?.token?.name;
+  useDocumentName(name);
   if (!address) {
     const heading = recordOverview({schema:1,kind:'address',id,chainId:network.chainId,issuedAt:Date.now(),phase:'unavailable'},activeLocale,t,basePath);
     // Retain the same header and copy control when the profile arrives. A user
     // may already be copying the known address while its metadata is loading.
     return <div className={cx('address-page', !profile.error && 'record-arrival-loading')}>
-      <DetailHeader title={heading.title} subtitle={heading.identifier} identifier={false} className="record-arrival-header"/>
+      <DetailHeader kind={heading.eyebrow} title={heading.title} subtitle={heading.identifier} identifier={heading.mono} className="record-arrival-header"/>
       {profile.error ? <ErrorState error={t(profile.error)} onRetry={profile.retry}/> : <Loading/>}
     </div>;
   }
   const balance = currentBalance.data?.balance;
-  const name = labelOf(address) || address?.token?.name;
   const implementations = Array.isArray(address?.implementations)
     ? address.implementations.filter((item: AnyRow | null) => item && ADDRESS.test(item.address_hash))
     : [];
@@ -2197,9 +2264,9 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
       {showSummary && <section className="address-summary">
         <Metric
           label={t("ETH balance")}
-          value={<span data-address-balance={balance ?? ""} data-balance-block={currentBalance.data?.block.number ?? ""} data-balance-hash={currentBalance.data?.block.hash ?? ""}>{balance != null ? <bdi dir="ltr">{formatChainAmount(balance,18,activeLocale,6)}<span className="balance-unit"> ETH</span></bdi> : "N/A"}</span>}
-          note={money(tokenFiatValue(balance,18,profile.current ? address.exchange_rate : undefined))}
-          help={balance == null ? "N/A" : <>
+          value={<span data-address-balance={balance ?? ""} data-balance-block={currentBalance.data?.block.number ?? ""} data-balance-hash={currentBalance.data?.block.hash ?? ""}>{balance != null ? <bdi dir="ltr">{formatChainAmount(balance,18,activeLocale,6)}<span className="balance-unit"> ETH</span></bdi> : currentBalance.pending ? <PendingValue/> : "N/A"}</span>}
+          note={currentBalance.pending || balance != null && isReading(profile) ? <PendingValue small/> : money(tokenFiatValue(balance,18,profile.current ? address.exchange_rate : undefined))}
+          help={balance == null ? currentBalance.pending ? t("loadingRecords") : "N/A" : <>
             <bdi dir="ltr">{exactEth(balance)}</bdi><br />
             {t("balanceNodeSource")}
             {currentBalance.data && <> · <ExplorerLink to={`/block/${currentBalance.data.block.hash}`}>{t("block")} #{formatChainAmount(currentBalance.data.block.number,0,activeLocale)}</ExplorerLink></>}
@@ -2208,11 +2275,11 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
         <Metric
           label={t("Transactions")}
           value={<bdi dir="ltr">{count("transactions_count")}</bdi>}
-          note={tf("{count} token transfers", { count: count("token_transfers_count") })}
+          note={isReading(counts) ? <PendingValue small/> : counted("{count} token transfers", counts.current ? counts.data?.token_transfers_count : null, count("token_transfers_count") as string)}
         />
         <Metric
           label={t("Token holdings")}
-          value={<bdi dir="ltr">{assets.current ? num(assets.data) : "N/A"}</bdi>}
+          value={<bdi dir="ltr">{assets.current ? num(assets.data) : isReading(assets) ? <PendingValue/> : "N/A"}</bdi>}
           note={t("known assets")}
         />
       </section>}
@@ -2241,7 +2308,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
           {address?.is_contract && <>
             {address?.name && <Definition label={t("smartContract")}>{address.name}</Definition>}
             {address?.token && <Definition label={t("tokenStandard")}>{address.token.type} {address.token.symbol && `· ${address.token.symbol}`}</Definition>}
-            {address?.proxy_type && <Definition label={t("proxyType")}>{address.proxy_type}</Definition>}
+            {address?.proxy_type && <Definition label={t("proxyType")}>{proxyLabel(address.proxy_type)}</Definition>}
             {implementations.map((implementation: AnyRow) => <Definition key={implementation.address_hash} label={t("implementation")}>
               <Copyable value={implementation.address_hash} display={implementation.name || short(implementation.address_hash)} link={`/address/${implementation.address_hash}`} />
             </Definition>)}
@@ -2281,8 +2348,8 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
                 )
               ) : (
                 <Empty>
-                  {data.error ||
-                    tf("No {type} indexed for this address.", { type: activityLabel(tab) })}
+                  {data.error || (stillIndexing(data) ? t("These records are still being indexed.")
+                    : emptyActivity("No {type} indexed for this address.", tab))}
                 </Empty>
               )}
               {data.items?.length && tab !== "contract" ? (
@@ -2327,7 +2394,7 @@ function AddressTransactionRows({rows,holding}:{rows:AnyRow[];holding:boolean}) 
     committed.current=slots;
     for(const [key,node]of nodes.current)if(holding||!heights.current.has(key))heights.current.set(key,node.getBoundingClientRect().height);
   },[slots,holding]);
-  if(!slots.length)return <Empty>{tf("No {type} indexed for this address.",{type:activityLabel("transactions")})}</Empty>;
+  if(!slots.length)return <Empty>{emptyActivity("No {type} indexed for this address.","transactions")}</Empty>;
   return <>{slots.map(slot=>slot.row
     ? <TxRow key={slot.key} rowRef={rowRef(slot.key)} tx={slot.row} locale={activeLocale} columnsView/>
     : <div key={slot.key} className="address-activity-gap" style={{height:heights.current.get(slot.key)||80}} role="status" aria-label={t("unavailable")}><TriangleAlert size={18} aria-hidden="true"/><span>N/A</span></div>)}</>;
@@ -2396,10 +2463,10 @@ function AddressTransactions({id,live}:{id:string;live:LiveData}) {
       onFocusCapture={e=>{if(hold(e.target))setReading(true);}}
       onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setReading(false);}}>
       <div className="table-toolbar address-activity-toolbar">
-        <span>{feed.data?tf("shown",{count:num(rows.length)}):t(feed.error?"unavailable":"loadingRecords")}</span>
+        <span>{feed.data&&!feed.indexArriving?tf("shown",{count:num(rows.length)}):t(feed.error?"unavailable":"loadingRecords")}</span>
         <div className="address-activity-actions">
           {(feed.hasUpdates||historyHold)&&<button type="button" className="new-rows-button" onClick={accept} aria-label={t("Show updates")} title={t("Show updates")}><ArrowUp size={18} aria-hidden="true"/></button>}
-          {!live.initialPending&&!current&&<span className="data-unavailable" role="status">N/A</span>}
+          {!live.initialPending&&!current&&<UpdatesUnavailable t={t}/>}
         </div>
       </div>
       {feed.indexError&&rows.length>0&&<aside className="ledger-history-notice" role="status">
@@ -2408,9 +2475,10 @@ function AddressTransactions({id,live}:{id:string;live:LiveData}) {
       </aside>}
       {!feed.data&&!feed.error?<LedgerSkeleton kind="transactions" label={t("loadingRecords")}/>:feed.error?<ErrorState error={feed.error} onRetry={feed.retry}/>:rows.length||reading||historyHold?<LedgerViewport kind="transactions" label={t("transactions")}>
         <LedgerColumns expanded/><AddressTransactionRows rows={rows} holding={reading||historyHold}/>
-      </LedgerViewport>:<Empty>{tf("No {type} indexed for this address.",{type:activityLabel("transactions")})}</Empty>}
+      </LedgerViewport>:feed.indexArriving?null:<Empty>{emptyActivity("No {type} indexed for this address.","transactions")}</Empty>}
+      {!!feed.data&&feed.indexArriving&&<LedgerSkeleton kind="transactions" label={t("loadingRecords")}/>}
       {pageError&&<ResourceError error={t(pageError)} pending={loadingMore} onRetry={loadMore}/>}
-      {!!rows.length&&<div className="pagination address-pagination">
+      {!!rows.length&&!feed.indexArriving&&<div className="pagination address-pagination">
         <span>{num(rows.length)} {t("recordsLoaded")}</span>
         <button type="button" onClick={loadMore} disabled={!cursor||loadingMore}>{loadingMore?t("loadingRecords"):cursor?t("loadMore"):feed.indexPending||feed.indexError?t("unavailable"):t("allLoaded")}<ChevronRight size={18} aria-hidden="true"/></button>
       </div>}
@@ -2437,9 +2505,9 @@ function AccountInventory({id,kind}:{id:string;kind:"tokens"|"nft"}) {
       title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>
     {data&&resource.error&&<div className="inventory-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
     {!data ? resource.error ? <ErrorState error={t(resource.error)} onRetry={resource.refresh}/> : <Loading/>
-      : !data.items.length ? <Empty>{resource.current?tf("No {type} indexed for this address.",{type:activityLabel(kind)}):"N/A"}</Empty>
-      : kind==="tokens" ? <div className="asset-list">{data.items.map(item=><AssetHolding key={item.inventory_key} item={item} current={resource.current}/>)}</div>
-      : <div className="nft-grid">{data.items.map((item,index)=><NftItem key={item.inventory_key} item={item} holdingCurrent={resource.current} priority={index<4}/>)}</div>}
+      : !data.items.length ? <Empty>{resource.current?emptyActivity("No {type} indexed for this address.",kind):t(isReading(resource)?"loadingRecords":"unavailable")}</Empty>
+      : <ReadingContext.Provider value={isReading(resource)}>{kind==="tokens" ? <div className="asset-list">{data.items.map(item=><AssetHolding key={item.inventory_key} item={item} current={resource.current}/>)}</div>
+      : <div className="nft-grid">{data.items.map((item,index)=><NftItem key={item.inventory_key} item={item} holdingCurrent={resource.current} priority={index<4}/>)}</div>}</ReadingContext.Provider>}
     {!!data?.items.length&&<div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
   </div>;
 }
@@ -2448,6 +2516,7 @@ function AccountInventory({id,kind}:{id:string;kind:"tokens"|"nft"}) {
 // media cache. Broken or unsafe assets fall back to deterministic placeholders.
 function AssetHolding({ item,current }: { item: AnyRow;current:boolean }) {
   const token = item.token || {},
+    collectible = token.type === "ERC-721" || token.type === "ERC-1155",
     fiat = current ? tokenFiatValue(item.value, token.decimals, token.exchange_rate) : undefined;
   const amount=(digits?:number)=>current?formatChainAmount(item.value,token.decimals ?? 0,activeLocale,digits).replace(/^—$/,"N/A"):"N/A";
   return (
@@ -2459,18 +2528,18 @@ function AssetHolding({ item,current }: { item: AnyRow;current:boolean }) {
       <span className="token-name">
         <TokenMark token={token}/>
         <span>
-          <strong>{token.name || t("Unknown asset")}</strong>
+          <strong><bdi>{tokenSymbol({ symbol: token.name || token.symbol, address_hash: token.address_hash }) || t("Unknown asset")}</bdi></strong>
           <small>
-            {token.symbol} · {token.type}
+            {[token.symbol, token.type].filter(Boolean).join(" · ")}
           </small>
         </span>
       </span>
       <span>
-        <strong title={amount()}><bdi dir="ltr">{amount(6)}</bdi>{token.decimals == null && ` ${t("base units")}`}</strong>
-        <small>
-          {!current || item.value == null ? "N/A" : fiat !== undefined
+        <strong title={current?amount():undefined}><bdi dir="ltr">{current?amount(6):<Missing/>}</bdi>{token.decimals == null && !collectible && ` ${t("base units")}`}</strong>
+        {!collectible && <small>
+          {!current ? <Missing/> : item.value == null ? "N/A" : fiat !== undefined
             ? money(fiat) : t("No price data")}
-        </small>
+        </small>}
       </span>
       <ArrowUpRight />
     </ExplorerLink>
@@ -2481,12 +2550,10 @@ function NftItem({ item,holdingCurrent,ownerCurrent=holdingCurrent,priority=fals
   const tokenId = String(item.id ?? item.token_id ?? "");
   const owner = addressOf(item.owner);
   const {ref,source,name,resolving}=useNftArtwork(item);
-  const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    setFailed(false);
-    setLoaded(false);
-  }, [source]);
+  // Tied to the source: an inline image can load before any effect runs.
+  const [failedSource, setFailed] = useState<string>();
+  const [loadedSource, setLoaded] = useState<string>();
+  const failed = !!source && failedSource === source, loaded = !!source && loadedSource === source;
   return (
     <ExplorerLink
       className="nft-item"
@@ -2502,8 +2569,8 @@ function NftItem({ item,holdingCurrent,ownerCurrent=holdingCurrent,priority=fals
             loading={priority?"eager":"lazy"}
             fetchPriority={priority?"high":"auto"}
             decoding="async"
-            onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
+            onLoad={() => setLoaded(source)}
+            onError={() => setFailed(source)}
           />
         )}{" "}
         {(!source || failed || !loaded) && (
@@ -2515,10 +2582,10 @@ function NftItem({ item,holdingCurrent,ownerCurrent=holdingCurrent,priority=fals
           </div>
         )}
       </div>
-      <span>{name || item.metadata?.name || token.name || t("NFT collection")}</span>
+      <span><bdi>{name || item.metadata?.name || token.name || t("NFT collection")}</bdi></span>
       <strong title={`#${tokenId}`}>#{short(tokenId, 8, 6)}</strong>
-      {holdingCurrent != null && <span className="nft-holding-balance"><span>{t("approvalAmount")}</span><bdi dir="ltr">{holdingCurrent?formatChainAmount(item.value,0,activeLocale).replace(/^—$/,"N/A"):"N/A"}</bdi></span>}
-      {owner && <span title={ownerCurrent===false?"":owner}>{t("owner")}: {ownerCurrent===false?"N/A":labelOf(item.owner) || short(owner)}</span>}
+      {holdingCurrent != null && <span className="nft-holding-balance"><span>{t("approvalAmount")}</span><bdi dir="ltr">{holdingCurrent?formatChainAmount(item.value,0,activeLocale).replace(/^—$/,"N/A"):<Missing/>}</bdi></span>}
+      {owner && <span title={ownerCurrent===false?"":owner}>{labelled(t("owner"))}{ownerCurrent===false?<Missing/>:labelOf(item.owner) || short(owner)}</span>}
     </ExplorerLink>
   );
 }
@@ -2550,20 +2617,20 @@ function ContractSource({ contract }: { contract: AnyRow }) {
             <dd>{contract.compiler_version || "—"}</dd>
           </div>
           <div>
-            <dt>{t("Language")}</dt>
-            <dd>{contract.language || "Solidity"}</dd>
+            <dt>{t("Programming language")}</dt>
+            <dd>{contractLanguage(contract.language) || "—"}</dd>
           </div>
           <div>
             <dt>{t("Optimizer")}</dt>
             <dd>
               {contract.optimization_enabled
-                ? tf("{count} runs", { count: num(contract.optimization_runs || contract.optimizations_runs) })
+                ? counted("{count} runs", contract.optimization_runs ?? contract.optimizations_runs)
                 : t("Disabled")}
             </dd>
           </div>
           <div>
             <dt>{t("License")}</dt>
-            <dd>{contract.license_type || t("Not specified")}</dd>
+            <dd>{contract.license_type && contract.license_type !== "none" ? licenseNames[contract.license_type] || contract.license_type : t("Not specified")}</dd>
           </div>
           <div>
             <dt>{t("ABI entries")}</dt>
@@ -2618,7 +2685,7 @@ function GenericActivity({ item, type, tokenContext }: { item: AnyRow; type: str
   const precision = item.token ? decimals ?? 0 : 18;
   const formatted = formatChainAmount(raw, precision, activeLocale, 6);
   const amount = formatted === "—" ? "N/A" : formatted;
-  const tokenName = item.token?.name || item.token?.symbol || t("Unknown token");
+  const tokenName = item.token?.name || item.token?.symbol || (item.token?.address_hash ? short(item.token.address_hash) : t("Unknown token"));
   const knownToken = !!tokenContext && tokenContext.toLowerCase() === item.token?.address_hash?.toLowerCase();
   const party = (entity: AnyRow, address: string, label: string) => <span className="activity-party">
     <small>{label}</small><span className={cx("activity-party-identity", !!labelOf(entity) && "named")}>
@@ -2630,7 +2697,7 @@ function GenericActivity({ item, type, tokenContext }: { item: AnyRow; type: str
     <span className="activity-kind">
       {item.token ? <TokenMark token={item.token}/> : <img className="activity-native-icon" src="/brand/eth.svg" alt=""/>}
       <span className="activity-identity">
-        {item.token && ADDRESS.test(item.token.address_hash || "") ? <ExplorerLink className="activity-asset text-link" to={`/token/${item.token.address_hash}`} title={tokenName}>{tokenName}</ExplorerLink> : <span className="activity-asset">{item.token ? tokenName : activityLabel(type)}</span>}
+        {item.token && ADDRESS.test(item.token.address_hash || "") ? <ExplorerLink className="activity-asset text-link" to={`/token/${item.token.address_hash}`} title={tokenName}>{tokenName}</ExplorerLink> : <span className="activity-asset">{item.token ? tokenName : type.startsWith("internal") ? t("Internal call") : activityLabel(type)}</span>}
         <span className="activity-meta">{(item.token?.type || item.type) && <span>{item.token?.type || item.type}</span>}{item.method && item.method !== item.type && <span className="method" title={item.method}>{item.method}</span>}{failed && <span className="failure-label"><CircleX size={15} aria-hidden="true"/>{t("failed")}</span>}</span>
       </span>
     </span>
@@ -2641,60 +2708,79 @@ function GenericActivity({ item, type, tokenContext }: { item: AnyRow; type: str
     </div>
     <div className="generic-address">{party(item.from, from, t("from"))}{party(destination, to, t("to"))}</div>
     <div className="activity-amount">
-      {nft ? <TransferNfts item={item} get={get} locale={activeLocale} t={t}/> : <><strong title={formatChainAmount(raw, precision, activeLocale)}><bdi dir="ltr">{amount}</bdi></strong><span>{item.token ? decimals == null ? t("base units") : item.token.symbol || "" : "ETH"}</span></>}
+      {nft ? <TransferNfts item={item} get={get} locale={activeLocale} t={t}/> : <><strong title={formatChainAmount(raw, precision, activeLocale)}><bdi dir="ltr"><GroupedAmount text={String(amount)}/></bdi></strong><span>{item.token ? decimals == null ? t("base units") : item.token.symbol || "" : "ETH"}</span></>}
     </div>
   </div>;
 }
+
+/** Arguments of a decoded call or event, with links for the addresses. */
+function DecodedParameters({ parameters }: { parameters: AnyRow[] }) {
+  const plain = (value: unknown) => typeof value === "object" && value !== null ? <code>{JSON.stringify(value, null, 1)}</code> : <bdi>{String(value ?? "—")}</bdi>;
+  return <dl>{parameters.map((parameter, index) => {
+    const value = parameter.value;
+    return <div key={index}><dt>{parameter.name || `#${index}`} <small>{parameter.type}</small></dt>
+      <dd className={String(typeof value === "object" ? JSON.stringify(value) : value).length > 320 ? "long-value" : undefined}>{ADDRESS.test(String(value)) ? <Copyable value={String(value)} display={String(value)} link={`/address/${value}`}/> : Array.isArray(value) && value.length > 0 && value.length <= 20 && value.every(item => ADDRESS.test(String(item))) ? value.map((item, position) => <Copyable key={position} value={String(item)} display={String(item)} link={`/address/${item}`}/>) : plain(value)}</dd></div>;
+  })}</dl>;
+}
+
+/** Full address with its mark, and its known name beside it. */
+function DetailParty({ address, entity }: { address: string; entity?: AnyRow }) {
+  const label = labelOf(entity);
+  return <span className="flow-party detail-party">
+    <EntityMark address={address} entity={entity} label={label}/>
+    <span>{label && <strong>{label}</strong>}<Copyable value={address} display={address} link={`/address/${address}`}/></span>
+  </span>;
+}
+
+const traceCalls = (items: AnyRow[]): number => items.reduce((sum, item) => sum + 1 + (Array.isArray(item?.calls) ? traceCalls(item.calls) : 0), 0);
 
 function LogEntry({ item }: { item: AnyRow }) {
   const address = addressOf(item.address);
   return <article className="code-panel event-log">
     <section className="event-log-head">
-      <strong>{t("logs")} #{item.index ?? "—"}</strong>
-      <span><small>{t("address")}</small><Copyable value={address} link={address ? `/address/${address}` : undefined} /></span>
-      {item.transaction_hash && <span><small>{t("transactionKind")}</small><Copyable value={item.transaction_hash} link={`/tx/${item.transaction_hash}`} /></span>}
+      <strong>{t("Log")} #{item.index ?? "—"}</strong>
+      <span><small>{t("address")}</small><EntityMark address={address} entity={item.address}/><Copyable value={address} display={labelOf(item.address) || short(address)} link={address ? `/address/${address}` : undefined} /></span>
+      {item.transaction_hash && <span><small>{t("transactionHash")}</small><Copyable value={item.transaction_hash} link={`/tx/${item.transaction_hash}`} /></span>}
     </section>
     {item.decoded && <section className="event-decoded">
       <h3>{item.decoded.method_call || t("Decoded event")}</h3>
-      <dl>{(item.decoded.parameters || []).map((parameter: any, index: number) => <div key={index}><dt>{parameter.name || `#${index}`} <small>{parameter.type}</small></dt><dd>{ADDRESS.test(String(parameter.value)) ? <Copyable value={String(parameter.value)} link={`/address/${parameter.value}`} /> : typeof parameter.value === "object" ? <code>{JSON.stringify(parameter.value)}</code> : <bdi>{String(parameter.value ?? "—")}</bdi>}</dd></div>)}</dl>
+      <DecodedParameters parameters={item.decoded.parameters || []}/>
     </section>}
     <details className="event-raw"><summary>{t("Raw log data")}</summary><pre tabIndex={0}>{JSON.stringify({ decoded: item.decoded, topics: item.topics || [], data: item.data || "0x" }, null, 2)}</pre></details>
   </article>;
 }
 
-function StateChange({ item }: { item: AnyRow }) {
-  const addr = addressOf(item.address);
+function StateChange({ item, pending }: { item: AnyRow; pending?: boolean }) {
+  const addr = addressOf(item.address), token = item.token as AnyRow | null;
+  const unit = token ? tokenSymbol(token) : "ETH", decimals = token ? token.decimals ?? 0 : 18;
+  const nfts: AnyRow[] = Array.isArray(item.change) ? item.change : [];
+  // Exact values: rounding would hide most of the changes a transaction makes.
+  const amount = (value: unknown) => {
+    if (value == null && pending) return <PendingValue small/>;
+    const formatted = formatChainAmount(value, decimals, activeLocale);
+    return <strong title={value == null ? undefined : String(value)}><bdi dir="ltr">{formatted === "—" ? "N/A" : formatted}</bdi>{formatted !== "—" && <small>{unit}</small>}</strong>;
+  };
+  const negative = String(item.change).startsWith("-");
+  // The zero address mints and burns: it has no balance to compare.
+  const tracked = item.balance_before != null || item.balance_after != null || pending && !/^0x0{40}$/.test(addr || "");
   return (
     <div className="state-row">
-      <span className="method">{item.type || "state"}</span>
-      <div>
-        <Copyable
-          value={addr}
-          display={labelOf(item.address) || short(addr)}
-          link={addr ? `/address/${addr}` : undefined}
-        />
-        <small>
-          {item.token?.symbol || item.token_id
-            ? tf("Token {symbol} {id}", { symbol: item.token?.symbol || "", id: item.token_id || "" })
-            : t("nativeBalance")}
-        </small>
+      <div className="state-subject">
+        <span className="activity-party-identity"><EntityMark address={addr} entity={item.address}/>
+          <Copyable value={addr} display={labelOf(item.address) || short(addr)} link={addr ? `/address/${addr}` : undefined}/></span>
+        <span className="state-asset">{token ? <TokenMark token={token}/> : <img className="activity-native-icon" src="/brand/eth.svg" alt=""/>}
+          {token?.address_hash ? <ExplorerLink className="text-link" to={`/token/${token.address_hash}`}>{tokenSymbol(token)}</ExplorerLink> : <span>{t("nativeBalance")}</span>}
+          {item.token_id != null && token?.address_hash && <ExplorerLink className="text-link" to={`/token/${token.address_hash}/instance/${item.token_id}`} title={`#${item.token_id}`}><bdi>#{short(String(item.token_id), 8, 6)}</bdi></ExplorerLink>}</span>
       </div>
-      <div>
-        <small>{t("Before")}</small>
-        <strong className="mono">{item.balance_before ?? "—"}</strong>
-        {item.balance_after != null && <><small>{t("After")}</small><strong className="mono">{item.balance_after}</strong></>}
-      </div>
-      <ArrowRight />
-      <div>
-        <small>{t("Change")}</small>
-        <strong
-          className={
-            typeof item.change === "object" || item.change == null ? "mono" : String(item.change).startsWith("-") ? "negative" : "positive"
-          }
-        >
-          <code className="state-change-value">{stateChangeText(item.change)}</code>
-        </strong>
-      </div>
+      {nfts.length ? <ul className="state-nfts">{nfts.map((change, index) => {
+        const id = change.total?.token_id, received = change.direction === "to";
+        return <li key={index} className={received ? "positive" : "negative"}><span>{t(received ? "Received" : "Sent")}</span>{id != null && token?.address_hash
+          ? <ExplorerLink className="text-link" to={`/token/${token.address_hash}/instance/${id}`} title={`#${id}`}><bdi>#{short(String(id), 8, 6)}</bdi></ExplorerLink> : <bdi>#{id ?? "N/A"}</bdi>}</li>;
+      })}</ul> : <dl className="state-values">
+        {tracked && <><div><dt>{t("Before")}</dt><dd>{amount(item.balance_before)}</dd></div>
+        <div><dt>{t("After")}</dt><dd>{amount(item.balance_after)}</dd></div></>}
+        <div className={item.change == null ? undefined : negative ? "negative" : "positive"}><dt>{t("Change")}</dt><dd>{!negative && /[1-9]/.test(String(item.change ?? "")) && <bdi dir="ltr" aria-hidden="true">+</bdi>}{amount(item.change)}</dd></div>
+      </dl>}
     </div>
   );
 }
@@ -2742,8 +2828,8 @@ function Tokens() {
     {data && error && <div className="token-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
     <div className="table-shell">
       <div className="token-list-controls"><span>{data ? tf("shown", { count: num(data.items.length) }) : t("tokens")}<Info label={t("Sort tokens")}>{t("Token ranking uses circulating market cap, price or holder count. The Ink market cap column uses the supply on this network.")}</Info></span><button type="button" className={cx("token-refresh-button",resource.hasUpdates&&"has-updates")} disabled={resource.pending} onClick={resource.refresh} aria-label={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")} title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>
-      {!data ? error ? <ErrorState error={error} onRetry={resource.refresh}/> : <Loading/> : !data.items.length ? <Empty>{resource.current?t("No matching tokens"):"N/A"}</Empty> : <div className="token-table">
-        <div className="token-table-head"><span>{t("Asset")}</span><span>{t("Type")}</span><span>{t("Price")}</span><span>{t("Holders")}</span><span>{t("On-chain market cap")} <Info label={t("On-chain market cap")}>{t("Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}</Info></span></div>
+      {!data ? error ? <ErrorState error={error} onRetry={resource.refresh}/> : <Loading/> : !data.items.length ? <Empty>{t(resource.current?"No matching tokens":isReading(resource)?"loadingRecords":"unavailable")}</Empty> : <ReadingContext.Provider value={isReading(resource)}><div className="token-table">
+        <div className="token-table-head"><span>{t("Asset")}</span><span>{t("Type")}</span><span>{t("Price")}</span><span>{t("Holders")}</span><span>{t("Circulating cap")} <Info label={t("On-chain market cap")}>{t("Circulating market cap reported by the token price source.")} {t("This market cap may include other networks.")}<br/><br/><strong>{t("Ink cap")}</strong><br/>{t("Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}</Info></span></div>
         {data.items.map((token: AnyRow) => {
           const count=resource.current?token.holders_count:undefined;
           const exactCount=formatChainAmount(count,0,activeLocale).replace(/^—$/,"N/A");
@@ -2753,10 +2839,11 @@ function Tokens() {
           <span className="token-name"><TokenMark token={token}/><span><strong>{token.name || t("Unknown token")}</strong><small>{token.symbol}<span className="token-type-inline"> · {token.type}</span></small></span></span>
           <span className="token-type-column">{token.type}</span>
           <span title={resource.current?String(token.exchange_rate ?? ""):""}><small className="mobile-label">{t("Price")}</small><UsdValue value={marketValue(token.exchange_rate)} locale={activeLocale} mode="price"/></span>
-          <span><small className="mobile-label">{t("Holders")}</small><bdi dir="ltr" title={exactCount}>{countLabel}</bdi></span>
-          <span title={tokenUsd(marketValue(tokenOnchainCap(token)), activeLocale)}><small className="mobile-label">{t("Ink cap")}</small><UsdValue value={marketValue(tokenOnchainCap(token))} locale={activeLocale} mode="cap"/></span>
+          <span><small className="mobile-label">{t("Holders")}</small><bdi dir="ltr" title={resource.current?exactCount:undefined}>{resource.current?countLabel:<Missing/>}</bdi></span>
+          <span className="token-caps"><small className="mobile-label">{t("Circulating cap")}</small><span title={tokenUsd(marketValue(token.circulating_market_cap), activeLocale)}><UsdValue value={marketValue(token.circulating_market_cap)} locale={activeLocale} mode="cap"/></span>
+            <small className="token-ink-cap" title={tokenUsd(marketValue(tokenOnchainCap(token)), activeLocale)}>{t("Ink cap")} <UsdValue value={marketValue(tokenOnchainCap(token))} locale={activeLocale} mode="cap"/></small></span>
         </ExplorerLink>})}
-      </div>}
+      </div></ReadingContext.Provider>}
       {(data?.items.length ?? 0) > 0 && <div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
     </div>
   </div>;
@@ -2784,6 +2871,12 @@ function TokenDetail({ id }: { id: string }) {
     return snapshot;
   },[id]);
   const recent=useCurrentSnapshot(profileReady && section === "overview" ? recentReader : undefined,30000);
+  const countReader=useMemo(() => async (signal:AbortSignal) => {
+    const snapshot=await readCurrentJson<AnyRow>(`/explorer/tokens/${id}/counters`,signal);
+    if (!/^\d+$/.test(String(snapshot.data?.transfers_count))) throw new Error("invalidApiResponse");
+    return snapshot;
+  },[id]);
+  const counters=useCurrentSnapshot(profileReady && section === "overview" ? countReader : undefined,60000);
   useEffect(() => {
     if (section !== tab) {
       setTab(section); const url = new URL(location.href); url.searchParams.set("tab", section); history.replaceState({}, "", url.pathname + url.search);
@@ -2793,7 +2886,7 @@ function TokenDetail({ id }: { id: string }) {
     const controller = new AbortController();
     setData(undefined);
     if (!profileReady || ["overview","holders","instances"].includes(section)) return () => controller.abort();
-    get(["contract", "read", "write"].includes(section) ? `/explorer/smart-contracts/${id}` : `/explorer/tokens/${id}/${section}${pages.query}`, controller.signal)
+    readUntilAnswered(() => get(["contract", "read", "write"].includes(section) ? `/explorer/smart-contracts/${id}` : `/explorer/tokens/${id}/${section}${pages.query}`, controller.signal), controller.signal, e => setData({ items: [], error: e.message }))
       .then(value => {
         if (!["contract", "read", "write"].includes(section) && !Array.isArray(value.items)) throw new Error(t("invalidApiResponse"));
         if (!controller.signal.aborted) setData(value);
@@ -2801,19 +2894,22 @@ function TokenDetail({ id }: { id: string }) {
       .catch(e => !controller.signal.aborted && setData({ items: [], error: e.message }));
     return () => controller.abort();
   }, [id, section, pages.query, retry, profileReady]);
+  useDocumentName(tokenTitle(token));
   if (!token) return <div className="record-arrival-loading"><RecordArrivalHeading kind="token" id={id}/>{profile.error ? <ErrorState error={t(profile.error)} onRetry={profile.retry}/> : <Loading/>}</div>;
   const amount=(value:unknown,decimals:unknown,digits?:number) => profile.current ? formatChainAmount(value,decimals,activeLocale,digits).replace(/^—$/,"N/A") : "N/A";
+  const shown=(value:ReactNode)=>profile.current ? value : <Missing small={false}/>;
   const supply = amount(token.total_supply,token.decimals ?? 0);
   const scaledSupply=token.decimals==null ? undefined : scaled(token.total_supply,token.decimals);
   const shortSupply=profile.current && scaledSupply!=null && scaledSupply>=1000 && Number.isFinite(scaledSupply)
     ? compact(scaledSupply) : amount(token.total_supply,token.decimals ?? 0,6);
   const marketValue=(value:unknown)=>profile.current?value:undefined;
+  const collection=/^ERC-(721|1155|404)/.test(token.type||"");
   const pager = <CursorPagination page={pages.page} previous={pages.previous} next={() => pages.next(data.next_page_params)} hasNext={!!data?.next_page_params && tokenCursorQuery(data.next_page_params) !== pages.query} pending={!data}/>;
   return (
-    <>
+    <ReadingContext.Provider value={isReading(profile)}>
       <section className="token-hero token-detail-header">
         <div className="token-id"><TokenMark token={token} eager/><div><h1>{token.name || t("Unknown token")}</h1><div className="token-subtitle"><span>{token.symbol}</span><span>{token.type}</span></div></div></div>
-        <div className="token-price"><span>{t("Price")}</span><strong><UsdValue value={marketValue(token.exchange_rate)} locale={activeLocale} mode="price"/></strong></div>
+        {!collection && <div className="token-price"><span>{t("Price")}</span><strong><UsdValue value={marketValue(token.exchange_rate)} locale={activeLocale} mode="price"/></strong></div>}
         <div className="token-contract-id"><Copyable value={id} display={id} link={`/address/${id}`}/></div>
       </section>
       {profile.error && <div className="token-refresh-error"><ResourceError error={profile.error} pending={profile.pending} onRetry={profile.retry}/></div>}
@@ -2822,17 +2918,19 @@ function TokenDetail({ id }: { id: string }) {
         ["contract",t("contractSource")], ["read",t("readContract")], ["write",t("writeContract")],
         ...(token.type !== "ERC-20" ? [["instances", t("Token instances")]] as [string, string][] : []),
       ]}/>
-      {section === "overview" ? <><section className="address-summary token-summary">
-        <Metric label={t("Holders")} value={<bdi dir="ltr">{amount(token.holders_count,0)}</bdi>}/>
-        <Metric label={t("Total supply")} value={<span title={supply}><bdi dir="ltr">{shortSupply}</bdi></span>} help={<><bdi dir="ltr">{supply}</bdi> {token.decimals == null ? t("base units") : token.symbol}<br/>{token.decimals != null && tf("{count} decimals", {count: num(token.decimals)})}</>}/>
+      {section === "overview" ? <><section className={cx("address-summary token-summary",collection && "collection-summary")}>
+        <Metric label={t("Holders")} value={<bdi dir="ltr">{shown(amount(token.holders_count,0))}</bdi>}/>
+        <Metric label={t("Transfers")} value={<bdi dir="ltr">{counters.current ? formatChainAmount(counters.data?.transfers_count,0,activeLocale).replace(/^—$/,"N/A") : isReading(counters) ? <PendingValue/> : "N/A"}</bdi>}/>
+        {collection ? token.total_supply != null && <Metric label={t("Total supply")} value={<bdi dir="ltr">{shown(amount(token.total_supply,0))}</bdi>}/> : <>
+        <Metric label={t("Total supply")} value={<span title={profile.current?supply:undefined}><bdi dir="auto">{shown(shortSupply)}</bdi></span>} help={<><bdi dir="ltr">{supply}</bdi> {token.decimals == null ? t("base units") : token.symbol}<br/>{token.decimals != null && tf("{count} decimals", {count: num(token.decimals)})}</>}/>
         <Metric label={t("On-chain market cap")} value={<span title={tokenUsd(marketValue(tokenOnchainCap(token)), activeLocale)}><UsdValue value={marketValue(tokenOnchainCap(token))} locale={activeLocale} mode="cap"/></span>} help={<>{t("Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}<br/><br/>{t("Circulating market cap reported by the token price source.")}<br/><UsdValue value={marketValue(token.circulating_market_cap)} locale={activeLocale}/><br/>{t("This market cap may include other networks.")}</>}/>
-        <Metric label={t("Market volume · 24h")} value={<span title={tokenUsd(marketValue(token.volume_24h), activeLocale)}><UsdValue value={marketValue(token.volume_24h)} locale={activeLocale} mode="cap"/></span>} help={t("Trading volume reported by the token price source across its tracked markets. This is not the value transferred on Ink.")}/>
+        <Metric label={t("Market volume · 24h")} value={<span title={tokenUsd(marketValue(token.volume_24h), activeLocale)}><UsdValue value={marketValue(token.volume_24h)} locale={activeLocale} mode="cap"/></span>} help={t("Trading volume reported by the token price source across its tracked markets. This is not the value transferred on Ink.")}/></>}
       </section><section className="token-overview-activity" aria-label={t("Token transfers")}>
         <div className="token-overview-head"><h2>{t("Token transfers")}</h2><button type="button" aria-label={`${t("All")} · ${t("Token transfers")}`} title={`${t("All")} · ${t("Token transfers")}`} onClick={() => {const url=new URL(location.href);url.searchParams.set("tab","transfers");history.replaceState({},"",url.pathname+url.search+url.hash);setTab("transfers");}}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></button></div>
         <div className="table-shell address-activity token-activity token-preview-list" aria-busy={recent.pending}>
-          {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>N/A</Empty> : !recent.data?.items.length ? <Empty>{t("noRecords")}</Empty> : recent.data.items.slice(0,3).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${index}`} item={item} type="token transfer" tokenContext={id}/>)}
+          {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>{t("unavailable")}</Empty> : !recent.data?.items.length ? <Empty>{t("noRecords")}</Empty> : recent.data.items.slice(0,3).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${index}`} item={item} type="token transfer" tokenContext={id}/>)}
         </div>
-      </section></> : section === "holders" ? <TokenHolders id={id} token={token} profileCurrent={profile.current}/> : section === "instances" ? <NftInstances id={id} token={token}/> : <div className="table-shell address-activity token-activity">
+      </section></> : section === "holders" ? <TokenHolders id={id} token={token} profileCurrent={profile.current} profileReading={isReading(profile)}/> : section === "instances" ? <NftInstances id={id} token={token}/> : <div className="table-shell address-activity token-activity">
         {!["contract", "read", "write"].includes(section) && <div className="token-list-controls">{pager}</div>}
         {!data ? (
           <Loading />
@@ -2852,11 +2950,11 @@ function TokenDetail({ id }: { id: string }) {
               />
             ))
         ) : (
-          <Empty>{data.error || tf("No {type} found.", { type: activityLabel(section) })}</Empty>
+          <Empty>{data.error || emptyActivity("No {type} found.", section)}</Empty>
         )}
         {data?.items?.length > 0 && !["contract", "read", "write"].includes(section) && <div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
       </div>}
-    </>
+    </ReadingContext.Provider>
   );
 }
 
@@ -2875,8 +2973,8 @@ function NftInstances({id,token}:{id:string;token:AnyRow}) {
       title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>
     {data&&resource.error&&<div className="instances-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
     {!data?resource.error?<ErrorState error={t(resource.error)} onRetry={resource.refresh}/>:<Loading/>:
-      data.items.length?<div className="nft-grid">{data.items.map(item=><NftItem key={item.id} item={{...item,token}} ownerCurrent={resource.current}/>)}</div>:
-      <Empty>{resource.current?tf("No {type} found.",{type:activityLabel("instances")}):"N/A"}</Empty>}
+      data.items.length?<ReadingContext.Provider value={isReading(resource)}><div className="nft-grid">{data.items.map(item=><NftItem key={item.id} item={{...item,token}} ownerCurrent={resource.current}/>)}</div></ReadingContext.Provider>:
+      <Empty>{resource.current?emptyActivity("No {type} found.","instances"):t(isReading(resource)?"loadingRecords":"unavailable")}</Empty>}
     {!!data?.items.length&&<div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
   </div>;
 }
@@ -2892,8 +2990,9 @@ function NftDetail({ id, tokenId }: { id: string; tokenId: string }) {
   const [tab,setTab]=useState(()=>sectionChoice("overview",["overview","transfers","metadata"]));
   useEffect(()=>setTab(sectionChoice("overview",["overview","transfers","metadata"])),[id,tokenId]);
   const resources=[profile,collection,count],errors=resources.filter(resource=>resource.error),refresh=()=>resources.forEach(resource=>resource.retry());
-  if(!instance||!token)return errors.length?<ErrorState error={[...new Set(errors.map(resource=>t(resource.error)))].join(" · ")} onRetry={refresh}/>:<Loading/>;
-  const name=instance.metadata?.name||`${token.name||"NFT"} #${tokenId}`;
+  const name=instance?.metadata?.name||`${token?.name||"NFT"} #${tokenId}`;
+  useDocumentName(instance&&token&&name);
+  if(!instance||!token)return errors.length?<ErrorState error={errors.some(resource=>resource.error==="recordNotFound")?"recordNotFound":[...new Set(errors.map(resource=>t(resource.error)))].join(" · ")} onRetry={refresh}/>:<Loading/>;
   const source=nftArtwork(instance);
   const owner=profile.current?addressOf(instance.owner):"",creator=addressOf(instance.creator);
   const transfersCount=count.current?count.data?.transfers_count:undefined;
@@ -2911,15 +3010,15 @@ function NftDetail({ id, tokenId }: { id: string; tokenId: string }) {
       <section className="nft-detail">
         <NftMedia key={`${id}:${tokenId}`} source={source} name={name} t={t}/>
         <div className="nft-facts"><dl>
-          <Definition label={t("owner")}><span className="nft-owner nft-entity">{owner?<><EntityMark address={owner} entity={instance.owner}/><Copyable value={owner} display={labelOf(instance.owner)||short(owner,10,8)} link={`/address/${owner}`}/></>:"N/A"}</span></Definition>
+          <Definition label={t("owner")}><span className="nft-owner nft-entity">{owner?<><EntityMark address={owner} entity={instance.owner}/><Copyable value={owner} display={labelOf(instance.owner)||short(owner,10,8)} link={`/address/${owner}`}/></>:isReading(profile)?<PendingValue/>:"N/A"}</span></Definition>
           {creator&&<Definition label={t("creator")}><span className="nft-entity"><EntityMark address={creator} entity={instance.creator}/><Copyable value={creator} display={labelOf(instance.creator)||short(creator,10,8)} link={`/address/${creator}`}/></span></Definition>}
           <Definition label={t("tokenId")}><Copyable value={tokenId} display={tokenId}/></Definition>
-          <Definition label={t("Transfers")}><button type="button" className="nft-transfer-count text-link" onClick={chooseTransfers}><bdi dir="ltr">{formatChainAmount(transfersCount,0,activeLocale).replace(/^—$/,"N/A")}</bdi><ArrowUpRight size={16} aria-hidden="true"/></button></Definition>
+          <Definition label={t("Transfers")}><button type="button" className="nft-transfer-count text-link" onClick={chooseTransfers}><bdi dir="ltr">{isReading(count)?<PendingValue small/>:formatChainAmount(transfersCount,0,activeLocale).replace(/^—$/,"N/A")}</bdi><ArrowUpRight size={16} aria-hidden="true"/></button></Definition>
           <Definition label={t("Contract")}><Copyable value={id} display={id} link={`/address/${id}`}/></Definition>
         </dl></div>
       </section>
       {(instance.metadata?.description||attributes.length>0)&&<section className="nft-description">
-        {instance.metadata?.description&&<p>{instance.metadata.description}</p>}
+        {instance.metadata?.description&&<p dir="auto">{instance.metadata.description}</p>}
         {attributes.length>0&&<div className="nft-attributes"><h2>{t("attributes")}</h2><div>{attributes.map((attribute:AnyRow,index:number)=><article key={index} className={attribute.value.length>80?"wide-attribute":undefined}><span>{attribute.trait_type||attribute.key||tf("Attribute {number}",{number:index+1})}</span><strong>{attribute.value}</strong></article>)}</div></div>}
       </section>}
       {externalDestination(instance.external_app_url)&&<a className="external-action" href={externalDestination(instance.external_app_url)} target="_blank" rel="noreferrer">{t("External collection")}<ExternalLink/></a>}
@@ -2935,7 +3034,7 @@ function NftTransfers({id,tokenId}:{id:string;tokenId:string}) {
   const dataRequest=useRef(0);
   useEffect(()=>{
     const request=++dataRequest.current,controller=new AbortController();setTransfers(undefined);setLoadingMore(false);setPageError("");
-    get(`/explorer/tokens/${id}/instances/${encodeURIComponent(tokenId)}/transfers`,controller.signal)
+    readUntilAnswered(()=>get(`/explorer/tokens/${id}/instances/${encodeURIComponent(tokenId)}/transfers`,controller.signal),controller.signal,e=>setTransfers({items:[],error:e.message}))
       .then(value=>{if(!Array.isArray(value.items))throw new Error(t("invalidApiResponse"));if(request===dataRequest.current)setTransfers(value);})
       .catch(e=>{if(request===dataRequest.current&&!controller.signal.aborted)setTransfers({items:[],error:e.message});});
     return()=>{controller.abort();++dataRequest.current;};
@@ -2955,6 +3054,13 @@ function NftTransfers({id,tokenId}:{id:string;tokenId:string}) {
   </section>;
 }
 
+function PoolTokenMark({ icon, symbol }: { icon?: string | null; symbol?: string | null }) {
+  const [failed, setFailed] = useState<string>();
+  return icon && failed !== icon
+    ? <img src={logoUrl(icon)} alt="" onError={() => setFailed(icon)} />
+    : <i aria-hidden="true">{symbol?.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() ?? "?"}</i>;
+}
+
 function PoolPair({ pool, large = false }: { pool: AnyRow; large?: boolean }) {
   const name = (
     <>
@@ -2964,16 +3070,8 @@ function PoolPair({ pool, large = false }: { pool: AnyRow; large?: boolean }) {
   return (
     <span className={cx("pool-pair", large && "large")}>
       <span className="pool-icons">
-        {pool.base_token_icon_url ? (
-          <img src={logoUrl(pool.base_token_icon_url)} alt="" />
-        ) : (
-          <i>{pool.base_token_symbol?.[0]}</i>
-        )}
-        {pool.quote_token_icon_url ? (
-          <img src={logoUrl(pool.quote_token_icon_url)} alt="" />
-        ) : (
-          <i>{pool.quote_token_symbol?.[0]}</i>
-        )}
+        <PoolTokenMark icon={pool.base_token_icon_url} symbol={pool.base_token_symbol} />
+        <PoolTokenMark icon={pool.quote_token_icon_url} symbol={pool.quote_token_symbol} />
       </span>
       <span>
         {large ? <h1>{name}</h1> : <strong>{name}</strong>}
@@ -2986,8 +3084,8 @@ function PoolPair({ pool, large = false }: { pool: AnyRow; large?: boolean }) {
 function ResourceError({error,pending,onRetry}:{error:string;pending:boolean;onRetry:()=>void}) {
   return <div className="resource-error" role="alert" aria-busy={pending}>
     <CircleDot aria-hidden="true"/>
-    <div><strong>{t("unavailable")}</strong>
-      {!["Data source unavailable","unavailable"].includes(error) && <p>{t(error)}</p>}
+    <div><strong>{error==="recordNotFound"?tf("recordNotFoundOn",{network:network.name}):t("unavailable")}</strong>
+      {!["Data source unavailable","unavailable"].includes(error) && <p>{t(error==="recordNotFound"?"recordNotFoundHint":error)}</p>}
     </div>
     <button type="button" disabled={pending} onClick={onRetry}><RefreshCw aria-hidden="true"/>{t("retry")}</button>
   </div>;
@@ -3043,8 +3141,8 @@ function Pools() {
       Array.from(
         new Set(
           pools
+            .filter((pool) => pool.fee != null && !pool.fee_dynamic)
             .map((pool) => pool.fee)
-            .filter((value) => value != null)
             .map(String),
         ),
       ).sort((a, b) => Number(a) - Number(b)),
@@ -3071,7 +3169,7 @@ function Pools() {
       return (
         (!needle || text.includes(needle)) &&
         (dex === "all" || pool.dex?.name === dex) &&
-        (fee === "all" || String(pool.fee) === fee) &&
+        (fee === "all" || (fee === "dynamic" ? pool.fee_dynamic === true : !pool.fee_dynamic && String(pool.fee) === fee)) &&
         (number(pool.liquidity) || 0) >= Number(minLiquidity) &&
         (number(pool.volume_usd_24h) || 0) >= Number(minVolume)
       );
@@ -3266,9 +3364,10 @@ function Pools() {
               }
             >
               <option value="all">{t("anyFee")}</option>
+              {pools.some(pool => pool.fee_dynamic) && <option value="dynamic">{t("Dynamic")}</option>}
               {fees.map((value) => (
                 <option key={value} value={value}>
-                  {value}%
+                  {percent(num(value, 4), activeLocale)}
                 </option>
               ))}
             </select>
@@ -3330,7 +3429,7 @@ function Pools() {
         ) : !data && error ? (
           <ErrorState error={error} onRetry={resource.retry} />
         ) : visiblePools.length ? (
-          <div className="pool-list">
+          <ReadingContext.Provider value={isReading(resource)}><div className="pool-list">
             {visiblePools.map((pool: any) => (
               <ExplorerLink
                 className="pool-row"
@@ -3343,17 +3442,17 @@ function Pools() {
               >
                 <PoolPair pool={pool} />
                 <span>{pool.dex?.name || "—"}</span>
-                <span>{!resource.current || pool.fee == null ? "N/A" : `${pool.fee}%`}</span>
+                <span className="pool-fee" data-label={t("feeTier")}>{!resource.current ? <Missing/> : <><bdi dir="ltr">{poolFee(pool)}</bdi>{pool.fee_dynamic && Number(pool.fee) > 0 && <small>{t("Dynamic")}</small>}</>}</span>
                 <strong data-label={t("liquidity")}>
-                  {!resource.current || pool.liquidity == null ? "N/A" : money(pool.liquidity)}
+                  {!resource.current ? <Missing/> : pool.liquidity == null ? "N/A" : money(pool.liquidity)}
                 </strong>
                 <strong data-label={t("volume24h")}>
-                  {!resource.current || pool.volume_usd_24h == null ? "N/A" : money(pool.volume_usd_24h)}
+                  {!resource.current ? <Missing/> : pool.volume_usd_24h == null ? "N/A" : money(pool.volume_usd_24h)}
                 </strong>
                 <ArrowRight />
               </ExplorerLink>
             ))}
-          </div>
+          </div></ReadingContext.Provider>
         ) : (
           <Empty />
         )}
@@ -3375,7 +3474,7 @@ function Pools() {
             <span>
               {resource.current ? <>{activePage * pageSize + 1}–
               {Math.min((activePage + 1) * pageSize, filtered.length)} {t("of")}{" "}
-              {filtered.length}</> : "N/A"}
+              {filtered.length}</> : isReading(resource) ? <PendingValue small/> : "N/A"}
             </span>
             <button
               aria-label={t("previousPoolPage")}
@@ -3415,7 +3514,9 @@ function PoolDetail({ id }: { id: string }) {
     ? (signal:AbortSignal)=>readPoolContract(contractAddress,signal) : undefined,[contractAddress]);
   const contract=useCurrentSnapshot(contractReader);
   const address=contract.data?.address,counters=contract.data?.counters,transactions=contract.data?.transactions;
-  const marketMoney=(value:unknown)=>market.current && value!=null ? money(value) : "N/A";
+  const marketMoney=(value:unknown)=>market.current && value!=null ? money(value) : isReading(market) ? <PendingValue/> : "N/A";
+  const contractGap=(small=false)=>isReading(contract) ? <PendingValue small={small}/> : "N/A";
+  useDocumentName(pool?.base_token_symbol && pool.quote_token_symbol && `${pool.base_token_symbol} / ${pool.quote_token_symbol}`);
   if (!pool) return market.error ? <ErrorState error={t(market.error)} onRetry={market.retry}/> : <Loading />;
   return (
     <>
@@ -3454,13 +3555,13 @@ function PoolDetail({ id }: { id: string }) {
         />
         <Metric
           label={t("feeTier")}
-          value={!market.current || pool.fee == null ? "N/A" : `${pool.fee}%`}
-          note={pool.dex?.name}
+          value={market.current ? <bdi dir="ltr">{poolFee(pool)}</bdi> : isReading(market) ? <PendingValue/> : "N/A"}
+          note={[pool.fee_dynamic && Number(pool.fee) > 0 && t("Dynamic fee, last value"), pool.dex?.name].filter(Boolean).join(" · ")}
         />
         {contractAddress && <Metric
           label={t("transactions")}
-          value={contract.current && counters?.transactions_count!=null ? compact(counters.transactions_count) : "N/A"}
-          note={tf("{count} token transfers", { count: contract.current && counters?.token_transfers_count!=null ? compact(counters.token_transfers_count) : "N/A" })}
+          value={contract.current && counters?.transactions_count!=null ? compact(counters.transactions_count) : contractGap()}
+          note={isReading(contract) ? <PendingValue small/> : tf("{count} token transfers", { count: contract.current && counters?.token_transfers_count!=null ? compact(counters.token_transfers_count) : "N/A" })}
         />}
       </section>
       {contract.error && <div className="pool-contract-error"><ResourceError error={contract.error} pending={contract.pending} onRetry={contract.retry}/></div>}
@@ -3475,11 +3576,11 @@ function PoolDetail({ id }: { id: string }) {
           />
           <dl>
             <div>
-              <dt>{t("Market cap")}</dt>
+              <dt>{t("Circulating cap")}</dt>
               <dd>{marketMoney(pool.base_token_market_cap_usd)}</dd>
             </div>
             <div>
-              <dt>{t("Fully diluted value")}</dt>
+              <dt>{t("On-chain market cap")}</dt>
               <dd>{marketMoney(pool.base_token_fully_diluted_valuation_usd)}</dd>
             </div>
           </dl>
@@ -3494,11 +3595,11 @@ function PoolDetail({ id }: { id: string }) {
           />
           <dl>
             <div>
-              <dt>{t("Market cap")}</dt>
+              <dt>{t("Circulating cap")}</dt>
               <dd>{marketMoney(pool.quote_token_market_cap_usd)}</dd>
             </div>
             <div>
-              <dt>{t("Fully diluted value")}</dt>
+              <dt>{t("On-chain market cap")}</dt>
               <dd>{marketMoney(pool.quote_token_fully_diluted_valuation_usd)}</dd>
             </div>
           </dl>
@@ -3512,15 +3613,15 @@ function PoolDetail({ id }: { id: string }) {
           <dl>
             <div>
               <dt>{t("verified")}</dt>
-              <dd>{!contract.current || typeof address?.is_verified!=="boolean" ? "N/A" : address.is_verified ? t("Yes") : t("No")}</dd>
+              <dd>{!contract.current ? contractGap(true) : typeof address?.is_verified!=="boolean" ? "N/A" : address.is_verified ? t("Yes") : t("No")}</dd>
             </div>
             <div>
               <dt>{t("proxyType")}</dt>
-              <dd>{contract.current ? address?.proxy_type || t("None") : "N/A"}</dd>
+              <dd>{contract.current ? proxyLabel(address?.proxy_type) : contractGap(true)}</dd>
             </div>
             <div>
               <dt>{t("reputation")}</dt>
-              <dd>{contract.current ? address?.reputation || "N/A" : "N/A"}</dd>
+              <dd>{contract.current ? address?.reputation === "ok" ? t("No warning") : address?.reputation || "N/A" : contractGap(true)}</dd>
             </div>
             <div>
               <dt>{t("dex")}</dt>
@@ -3532,7 +3633,7 @@ function PoolDetail({ id }: { id: string }) {
       {contractAddress && <section className="live-section pool-activity">
         <SectionTitle eyebrow={t("POOL TRANSACTIONS")} title={t("latestActivity")} />
         <div className="panel">
-          {!contract.current ? <div className="empty-state" role="status">{contract.pending ? t("loadingRecords") : "N/A"}</div> : transactions?.items?.length ? (
+          {!contract.current ? <div className="empty-state" role="status">{isReading(contract) ? t("loadingRecords") : t("unavailable")}</div> : transactions?.items?.length ? (
             transactions.items
               .slice(0, 10)
               .map((tx: any) => <TxRow locale={activeLocale} key={tx.hash} tx={tx} />)
@@ -3551,7 +3652,7 @@ function PoolDetail({ id }: { id: string }) {
   );
 }
 
-function TokenHolders({id,token,profileCurrent}:{id:string;token:AnyRow;profileCurrent:boolean}) {
+function TokenHolders({id,token,profileCurrent,profileReading}:{id:string;token:AnyRow;profileCurrent:boolean;profileReading:boolean}) {
   const pages=useCursorPages(id);
   const reader=useMemo(()=>async(signal:AbortSignal)=>{
     const snapshot=await readCurrentJson(`/explorer/tokens/${id}/holders${pages.query}`,signal);
@@ -3572,26 +3673,38 @@ function TokenHolders({id,token,profileCurrent}:{id:string;token:AnyRow;profileC
     </div>
     {data&&resource.error&&<div className="holder-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
     {!data ? resource.error ? <ErrorState error={t(resource.error)} onRetry={resource.refresh}/> : <Loading/>
-      : data.items.length ? <div className="holder-list">{data.items.map(item=><HolderRow key={addressOf(item.address)} item={item}
-          decimals={token.decimals} symbol={token.symbol} current={resource.current&&profileCurrent}/>)}</div>
-      : <Empty>{resource.current?tf("No {type} found.",{type:activityLabel("holders")}):"N/A"}</Empty>}
+      : data.items.length ? <ReadingContext.Provider value={isReading(resource)||resource.current&&profileReading}><div className="holder-list">{data.items.map(item=><HolderRow key={addressOf(item.address)} item={item}
+          decimals={token.decimals} symbol={token.decimals == null && token.type === "ERC-20" ? t("base units") : token.symbol || ""} supply={token.total_supply} current={resource.current&&profileCurrent}/>)}</div></ReadingContext.Provider>
+      : <Empty>{resource.current?emptyActivity("No {type} found.","holders"):t(isReading(resource)?"loadingRecords":"unavailable")}</Empty>}
     {!!data?.items.length&&<div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
   </div>;
 }
 
+/** Part of the indexed supply, exact until the last displayed digit. */
+function supplyShare(value: unknown, supply: unknown) {
+  try {
+    const total = BigInt(String(supply)), amount = BigInt(String(value));
+    if (total <= 0n || amount < 0n || amount > total) return null;
+    const share = Number(amount * 10000000n / total) / 100000;
+    return share > 0 && share < 0.01 || !share && amount > 0n ? `< ${percent(num(0.01, 2), activeLocale)}` : percent(num(share, 2), activeLocale);
+  } catch { return null; }
+}
 function HolderRow({
   item,
   decimals,
   symbol,
+  supply,
   current,
 }: {
   item: AnyRow;
   decimals: unknown;
   symbol: string;
+  supply: unknown;
   current: boolean;
 }) {
   const addr = addressOf(item.address);
   const amount=(digits?:number)=>current?formatChainAmount(item.value,decimals ?? 0,activeLocale,digits).replace(/^—$/,"N/A"):"N/A";
+  const share = current ? supplyShare(item.value, supply) : null;
   return (
     <div className="holder-row">
       <div className="holder-identity">
@@ -3605,8 +3718,9 @@ function HolderRow({
         <small>{item.address?.is_contract ? t("Contract") : t("Account")}</small>
         </div>
       </div>
-      <strong title={amount()}>
-        <bdi dir="ltr">{amount(6)}</bdi> <small>{decimals == null ? t("base units") : symbol}</small>
+      <strong title={current?amount():undefined}>
+        <bdi dir="ltr">{current?amount(6):<Missing/>}</bdi> <small>{symbol}</small>
+        {share != null && <small className="holder-share" title={t("Share of supply")}><bdi dir="ltr">{share}</bdi></small>}
       </strong>
     </div>
   );
@@ -3674,7 +3788,7 @@ function ProtocolRow({ item, mode }: { item: AnyRow; mode: string }) {
     hash = item.l2_transaction_hash;
   return (
     <div className="protocol-row">
-      <span className="method">{t(withdrawal ? "Withdrawals" : "Deposits")}</span>
+      <span className="method">{t(withdrawal ? "Withdrawal" : "Deposit")}</span>
       <div>
         <Copyable value={hash} link={`/tx/${hash}`} />
         <small>
@@ -3691,7 +3805,7 @@ function ProtocolRow({ item, mode }: { item: AnyRow; mode: string }) {
       <div>
         <small>{t("L1 transaction")}</small>
         {item.l1_transaction_hash ? (
-          <Copyable value={item.l1_transaction_hash} />
+          <CopyableValue value={item.l1_transaction_hash} display={short(item.l1_transaction_hash)} link={`${l1Explorer}/tx/${item.l1_transaction_hash}`} external t={t} />
         ) : (
           <span>{item.status || t("Pending")}</span>
         )}
@@ -3798,7 +3912,7 @@ function Contracts() {
                 {short(contract.address?.hash || contract.address_hash, 10, 8)}
               </span>
               <footer>
-                <span>{contract.language || "N/A"}</span>
+                <span>{contractLanguage(contract.language) || "N/A"}</span>
                 <span>{contract.compiler_version || t("Source available")}</span>
               </footer>
             </ExplorerLink>
@@ -3833,6 +3947,8 @@ function StatChart({ title, note, metric, color, formatValue = compact, refresh,
   const chartRef = useRef<HTMLElement>(null);
   const plotRef = useRef<HTMLDivElement>(null);
   const requestKey = useRef("");
+  // Until when the values on screen stay valid (their snapshot's expiresAt); 0 when none are shown.
+  const freshUntil = useRef(0);
   const [plotHeight, setPlotHeight] = useState<number>();
   useLayoutEffect(() => {
     if (loading || error || !plotRef.current) return;
@@ -3855,12 +3971,21 @@ function StatChart({ title, note, metric, color, formatValue = compact, refresh,
     const key = JSON.stringify([metric, period, resolutions, units]);
     const changed = requestKey.current !== key;
     requestKey.current = key;
-    if (changed) setData([]);
+    if (changed) { setData([]); freshUntil.current = 0; }
     // Preserve the table's geometry while its values are being revalidated.
-    const clear = () => { setLoading(true); setError(""); };
-    return observePageResource({
+    const clear = () => { freshUntil.current = 0; setLoading(true); setError(""); };
+    // Scrolling back to a chart re-creates its reader. Values that are still valid stay on
+    // screen while they are read again, as on a poll, instead of flashing the reading state
+    // (which also closed a value just tapped). They are cleared if they expire meanwhile.
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    const stop = observePageResource({
       interval: 60000,
-      onStart: reason => { if (reason !== "poll") clear(); },
+      onStart: reason => {
+        if (reason === "poll") return;
+        const left = freshUntil.current - Date.now();
+        if (reason === "initial" && left > 0) expiry = setTimeout(clear, left);
+        else clear();
+      },
       onSuspend: clear,
       load: async signal => {
         const request = {...chartRequest(metric,period,resolutions),units};
@@ -3868,12 +3993,16 @@ function StatChart({ title, note, metric, color, formatValue = compact, refresh,
         return { data: normalizeChartSeries(snapshot.data,request), expiresAt: snapshot.expiresAt };
       },
       expiresAt: snapshot => snapshot.expiresAt,
-      onValue: snapshot => { setData(snapshot.data); setLoading(false); setError(""); },
-      onError: error => { setLoading(false); setError(t(error instanceof Error ? error.message : "Data source unavailable")); },
+      onValue: snapshot => { clearTimeout(expiry); freshUntil.current = snapshot.expiresAt; setData(snapshot.data); setLoading(false); setError(""); },
+      onError: error => { clearTimeout(expiry); freshUntil.current = 0; setLoading(false); setError(t(error instanceof Error ? error.message : "Data source unavailable")); },
     });
+    return () => { clearTimeout(expiry); stop(); };
   }, [metric, period, refresh, retry, visible, resolutions?.join(","), units]);
   const points = data.map(row => row.value == null || row.value === "" ? NaN : Number(row.value));
   const formatPoint = (value:number) => Number.isFinite(value) ? formatValue(value) : "N/A";
+  // A mean keeps its decimals only where they carry information.
+  const mean = points.reduce((sum,value)=>sum+value,0)/points.length;
+  const average = Math.abs(mean) >= 1000 ? Math.round(mean) : mean;
   const unavailable = loading || !!error;
   const currentValue=loading ? <PendingValue/> : error ? "N/A" : points.length ? formatPoint(points.at(-1)!) : "N/A";
   return <article ref={chartRef} className={cx("stat-chart", detailed && "stat-chart-detail")} aria-label={title} aria-busy={loading}>
@@ -3891,479 +4020,25 @@ function StatChart({ title, note, metric, color, formatValue = compact, refresh,
     </div>
     <div className={cx("chart-axis",unavailable && "chart-axis-unavailable")} aria-hidden={unavailable || undefined}><span>{data.some(row=>row.is_approximate) ? t("Incomplete interval") : ""}</span><span>{data.length ? `${dateText(data[0].date)} – ${dateText(data.at(-1)?.date_to)}` : ""}</span></div>
     {note && !enableData && <Info label={title}>{note}</Info>}
-    {enableData && <div className="chart-period-summary">{additiveCharts.has(metric) ? <><div><span>{t("Period total")}</span><strong>{loading ? <PendingValue small/> : error || !points.length ? "N/A" : formatPoint(points.reduce((sum,value)=>sum+value,0))}</strong></div><div><span>{t("Period average")}</span><strong>{loading ? <PendingValue small/> : error || !points.length ? "N/A" : formatPoint(points.reduce((sum,value)=>sum+value,0)/points.length)}</strong></div></> : <div><span>{t("Latest value")}</span><strong>{loading ? <PendingValue small/> : error ? "N/A" : formatPoint(points.at(-1)!)}</strong></div>}<div><span>{t("Period high")}</span><strong>{loading ? <PendingValue small/> : error ? "N/A" : formatPoint(Math.max(...points))}</strong></div></div>}
+    {enableData && <div className="chart-period-summary">{additiveCharts.has(metric) ? <><div><span>{t("Period total")}</span><strong>{loading ? <PendingValue small/> : error || !points.length ? "N/A" : formatPoint(points.reduce((sum,value)=>sum+value,0))}</strong></div><div><span>{t("Period average")}</span><strong>{loading ? <PendingValue small/> : error || !points.length ? "N/A" : formatPoint(average)}</strong></div></> : <div><span>{t("Latest value")}</span><strong>{loading ? <PendingValue small/> : error ? "N/A" : formatPoint(points.at(-1)!)}</strong></div>}<div><span>{t("Period high")}</span><strong>{loading ? <PendingValue small/> : error ? "N/A" : formatPoint(Math.max(...points))}</strong></div></div>}
     {enableData && <details className="chart-data" onToggle={event => setShowData(event.currentTarget.open)}><summary>{t("Data")}</summary><button className="text-link" aria-label={t("exportPage")} title={t("exportPage")} disabled={loading || !!error || !data.length} onClick={()=>downloadCsv(`ink-${network.chainId}-${metric}.csv`,["date","date_to","value","approximate"],data.map(item=>[item.date,item.date_to,item.value,item.is_approximate ?? false]))}><Download size={16}/>{t("exportPage")}</button>{showData && data.length>0 && <table><caption className="sr-only">{title}</caption><thead><tr><th>{t("Date")}</th><th>{t("Raw value")}</th></tr></thead><tbody>{data.map(row=><tr key={`${row.date}:${row.date_to}`}><td>{dateText(row.date)}{row.date_to!==row.date && ` – ${dateText(row.date_to)}`}</td><td className="mono"><span className="chart-value-cell"><span className={unavailable ? "chart-value-mask" : undefined} aria-hidden={unavailable || undefined}>{row.value===null ? "N/A" : String(row.value)}{row.is_approximate ? ` · ${t("Incomplete interval")}` : ""}</span>{unavailable && <span className="chart-value-unavailable">N/A</span>}</span></td></tr>)}</tbody></table>}</details>}
   </article>;
-}
-
-function AnalyticsIntro({ loading, showData = false, onData, onCsv, onRefresh }: {
-  loading: boolean;
-  showData?: boolean;
-  onData?: () => void;
-  onCsv?: () => void;
-  onRefresh: () => void;
-}) {
-  return (
-      <PageIntro
-        eyebrow={t("NETWORK STATS")}
-        title={t("Ink analytics")}
-        text={t("Compare transactions, active accounts, fees and success rate. Select a range or inspect any chart point.")}
-      >
-        <div className="analytics-controls">
-          <div className="analytics-actions">
-            <button onClick={onData} disabled={!onData} className={showData ? "active" : ""}>
-              <Table2 />{t("Data")}
-            </button>
-            <button onClick={onCsv} disabled={loading || !onCsv}>
-              <Download /> CSV
-            </button>
-            <button
-              aria-label={t("Refresh analytics")}
-              disabled={loading}
-              onClick={onRefresh}
-            >
-              <RefreshCw />
-            </button>
-          </div>
-        </div>
-      </PageIntro>
-  );
-}
-
-function BlockUtilization({ refresh }: { refresh: number }) {
-  const [blocks, setBlocks] = useState<any[]>([]);
-  const [blockCount, setBlockCount] = useState(50);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    get("/explorer/blocks", controller.signal)
-      .then(result => { if (!controller.signal.aborted) setBlocks(result.items || []); })
-      .catch(error => { if (!controller.signal.aborted) setError(error.message); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [refresh, retry]);
-  const rows = blocks.slice(0, blockCount).reverse();
-  const util = rows.map(block => Number(block.gas_used_percentage));
-  return <div className="analytic-card block-utilization" aria-busy={loading}>
-    <div className="analytic-label">
-      <Gauge />
-      <span>{t("Recent block utilization")}</span>
-      <ChartRange title={t("Recent block utilization")} value={blockCount} onChange={setBlockCount}
-        options={[[10, tf("chartBlocks", { count: 10 })], [25, tf("chartBlocks", { count: 25 })], [50, tf("chartBlocks", { count: 50 })]]} />
-      <strong>{loading || error ? "—" : unit(util.length ? util.reduce((a, b) => a + b, 0) / util.length : undefined, "%")}</strong>
-    </div>
-    {loading ? <div className="chart-loading" role="status">{t("loadingRecords")}</div>
-      : error ? <div className="chart-error" role="status"><span>{t("Data source unavailable")}</span><button onClick={() => setRetry(value => value + 1)}>{t("retry")}</button></div>
-      : <Sparkline points={util} labels={rows.map(block => block.timestamp)} color="#0c8b68"
-          formatValue={value => `${value.toFixed(2)}%`} ariaLabel={t("Gas utilization for recent blocks")} />}
-    <p>{t("Gas used as a share of capacity in the latest indexed blocks.")}</p>
-  </div>;
-}
-
-function Analytics() {
-  const ranges = [7, 30, 90, 180, 365];
-  const queryRange = Number(new URLSearchParams(location.search).get("range"));
-  const [data, setData] = useState<any>();
-  const [error, setError] = useState("");
-  const [period, setPeriod] = useState(
-    ranges.includes(queryRange) ? queryRange : 30,
-  );
-  const [refresh, setRefresh] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [showData, setShowData] = useState(false);
-  const dataTableRef = useRef<HTMLElement>(null);
-  const dataRequest = useRef(0);
-  const displayedPeriod = data?.period ?? period;
-  const grain = displayedPeriod >= 365 ? "WEEK" : "DAY";
-  const choosePeriod = (days: number) => {
-    setPeriod(days);
-    const u = new URL(location.href);
-    u.searchParams.set("range", String(days));
-    history.replaceState({}, "", `${u.pathname}${u.search}`);
-  };
-  useEffect(() => {
-    const request = ++dataRequest.current;
-    const controller = new AbortController();
-    const load = (path: string) => get(path, controller.signal);
-    const q = chartQuery(period);
-    setLoading(true);
-    setError("");
-    Promise.all([
-      load("/explorer/stats?gas_oracle=updated"),
-      load(`/stats/lines/newTxns${q}`),
-      load("/stats/counters"),
-      load(`/stats/lines/activeAccounts${q}`),
-      load(`/stats/lines/newAccounts${q}`),
-      load(`/stats/lines/averageTxnFee${q}`),
-      load(`/stats/lines/txnsSuccessRate${q}`),
-      load(`/stats/lines/newBlocks${q}`),
-      load(`/stats/lines/activeAccounts${chartQuery(8)}`),
-    ])
-      .then(
-        ([
-          stats,
-          chart,
-          counters,
-          active,
-          newAccounts,
-          fees,
-          success,
-          newBlocks,
-          dailyActive,
-        ]) => {
-          if (request !== dataRequest.current) return;
-          setData({
-            stats,
-            period,
-            chart: chart.chart || [],
-            counters: counters.counters || [],
-            active: active.chart || [],
-            dailyActive: dailyActive.chart || [],
-            newAccounts: newAccounts.chart || [],
-            fees: fees.chart || [],
-            success: success.chart || [],
-            newBlocks: newBlocks.chart || [],
-            updatedAt: new Date().toISOString(),
-          });
-        },
-      )
-      .catch((e) => request === dataRequest.current && setError(e.message))
-      .finally(() => { if (request === dataRequest.current) setLoading(false); });
-    return () => { dataRequest.current++; controller.abort(); };
-  }, [period, refresh]);
-  if (!data) return <>
-    <AnalyticsIntro loading={loading} onRefresh={() => setRefresh(value => value + 1)} />
-    {error ? <ErrorState error={error} onRetry={() => setRefresh(value => value + 1)} /> : <Loading label={t("Calculating network signals")} />}
-  </>;
-  const ordered = (rows: any[]) =>
-    [...rows].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const dailyActive = ordered(data.dailyActive);
-  const priorActive = dailyActive.slice(-8, -1);
-  const priorActiveAverage = priorActive.reduce((sum, row) => sum + Number(row.value), 0) / Math.max(1, priorActive.length);
-  const c = ordered(data.chart),
-    vals = c.map((x: any) => Number(x.value)),
-    labels = c.map((x: any) => x.date),
-    avg = vals.length
-      ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length
-      : undefined,
-    peak = vals.length ? Math.max(...vals) : undefined,
-    total = vals.length
-      ? vals.reduce((a: number, b: number) => a + b, 0)
-      : undefined;
-  const counter = Object.fromEntries(data.counters.map((x: any) => [x.id, x]));
-  const rows = (key: string) => ordered(data[key]);
-  const lookup = (key: string) =>
-    new Map(rows(key).map((x: any) => [x.date, Number(x.value)]));
-  const maps = {
-    active: lookup("active"),
-    accounts: lookup("newAccounts"),
-    fees: lookup("fees"),
-    success: lookup("success"),
-    blocks: lookup("newBlocks"),
-  };
-  const exportCsv = () => {
-    const csv = [
-      [
-        "date",
-        "transactions",
-        "active_accounts",
-        "new_accounts",
-        "average_fee_eth",
-        "success_rate",
-        "blocks",
-      ],
-      ...c.map((x: any) => [
-        x.date,
-        x.value,
-        maps.active.get(x.date) ?? "",
-        maps.accounts.get(x.date) ?? "",
-        maps.fees.get(x.date) ?? "",
-        maps.success.get(x.date) ?? "",
-        maps.blocks.get(x.date) ?? "",
-      ]),
-    ]
-      .map((row) => row.join(","))
-      .join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `ink-analytics-${displayedPeriod}d.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-  const toggleData = () => {
-    if (showData) {
-      setShowData(false);
-      return;
-    }
-    setShowData(true);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() =>
-        dataTableRef.current?.scrollIntoView({
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-          block: "start",
-        }),
-      ),
-    );
-  };
-  return (
-    <>
-      <AnalyticsIntro loading={loading} showData={showData} onData={toggleData} onCsv={error ? undefined : exportCsv} onRefresh={() => setRefresh(value => value + 1)} />
-      <section className="analytics-counters">
-        <Metric
-          label={t("Active accounts")}
-          value={compact(dailyActive.at(-1)?.value)}
-          note={tf("latest {grain}", { grain: t("Daily") })}
-        />
-        <Metric
-          label={t("Contracts today")}
-          value={compact(counter.lastNewContracts?.value)}
-          note={tf("{count} verified", { count: compact(counter.lastNewVerifiedContracts?.value) })}
-        />
-        <Metric
-          label={t("Account abstraction")}
-          value={compact(counter.totalUserOps?.value)}
-          note={tf("{count} AA wallets", { count: compact(counter.totalAccountAbstractionWallets?.value) })}
-        />
-        <Metric
-          label={t("Fees · 24h")}
-          value={unit(counter.txnsFee24h?.value, " ETH", 4)}
-          note={tf("{value} average", { value: unit(counter.averageTxnFee24h?.value, " ETH", 8) })}
-        />
-        <Metric
-          label={t("Token contracts")}
-          value={compact(counter.totalTokens?.value)}
-          note={tf("{count} verified contracts", { count: compact(counter.totalVerifiedContracts?.value) })}
-        />
-      </section>
-      <section className="analytics-freshness">
-        <span>
-          {tf("{grain} granularity · {count} observations", { grain: t(grain === "DAY" ? "Daily" : "Weekly"), count: num(c.length) })}
-        </span>
-        <span>{tf("Updated {time} · latest interval may be partial", { time: new Date(data.updatedAt).toLocaleTimeString(activeLocale) })}</span>
-      </section>
-      <section className="analytics-lead" aria-busy={loading}>
-        <div>
-          <div className="lead-chart-heading">
-          <span>
-            {tf("{grain} TRANSACTIONS · {period}", { grain: t(grain === "DAY" ? "Daily" : "Weekly").toUpperCase(), period: displayedPeriod === 365 ? t("1 YEAR") : tf("{count} DAYS", { count: num(displayedPeriod) }) })}
-          </span>
-          <ChartRange title={t("Transactions")} value={period} onChange={choosePeriod} />
-          </div>
-          <strong>{compact(vals.at(-1))}</strong>
-          {loading ? <div className="chart-loading lead-chart-status" role="status">{t("loadingRecords")}</div>
-            : error ? <div className="chart-error lead-chart-status" role="status"><span>{t("Data source unavailable")}</span><button onClick={() => setRefresh(value => value + 1)}>{t("retry")}</button></div>
-            : <Sparkline
-            points={vals}
-            labels={labels}
-            height={220}
-            ariaLabel={tf("{grain} transactions over {days} days", { grain: t(grain === "DAY" ? "Daily" : "Weekly"), days: num(period) })}
-            approximateLast={Boolean(c.at(-1)?.is_approximate)}
-          />}
-          <div className="chart-axis">
-            <span>{dateText(c[0]?.date)}</span>
-            <span>{dateText(c.at(-1)?.date)}</span>
-          </div>
-        </div>
-        <aside>
-          <Metric
-            label={t("Period average")}
-            value={compact(avg)}
-            note={tf("{grain} transactions", { grain: t(grain === "DAY" ? "Daily" : "Weekly") })}
-          />
-          <Metric
-            label={t("Period total")}
-            value={compact(total)}
-            note={tf("{count} observations", { count: num(c.length) })}
-          />
-          <Metric
-            label={t("Period high")}
-            value={compact(peak)}
-            note={
-              peak === undefined
-                ? t("Observation unavailable")
-                : dateText(c[vals.indexOf(peak)]?.date)
-            }
-          />
-        </aside>
-      </section>
-      {showData && (
-        <section className="analytics-data" ref={dataTableRef}>
-          <div className="panel-head">
-            <h3>{t("Exact values")}</h3>
-            <span>
-              {tf("{count} DAY RANGE", { count: num(displayedPeriod) })} · {t(grain === "DAY" ? "Daily" : "Weekly")}
-            </span>
-          </div>
-          <p className="table-scroll-hint">{t("tableScrollHint")}</p>
-          <div className="data-scroll" role="region" aria-label={t("Exact values")} tabIndex={0}>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t("Date")}</th>
-                  <th scope="col">{t("Transactions")}</th>
-                  <th scope="col">{t("Active accounts")}</th>
-                  <th scope="col">{t("New accounts")}</th>
-                  <th scope="col">{t("Success")}</th>
-                  <th scope="col">{t("Avg. fee")}</th>
-                  <th scope="col">{t("Blocks")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {c.map((item: any) => {
-                  const active = maps.active.get(item.date),
-                    accounts = maps.accounts.get(item.date),
-                    fee = maps.fees.get(item.date),
-                    rate = maps.success.get(item.date),
-                    blocks = maps.blocks.get(item.date);
-                  return (
-                    <tr key={item.date}>
-                      <th scope="row">{dateText(item.date)}</th>
-                      <td>{num(item.value)}</td>
-                      <td>{num(active)}</td>
-                      <td>{num(accounts)}</td>
-                      <td>
-                        {rate == null ? "—" : `${(rate * 100).toFixed(2)}%`}
-                      </td>
-                      <td>{fee == null ? "—" : `${fee.toFixed(9)} ETH`}</td>
-                      <td>{num(blocks)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-      <section className="analytics-grid">
-        <BlockUtilization refresh={refresh} />
-        <div className="analytic-card">
-          <div className="analytic-label">
-            <Fuel />
-            <span>{t("Gas price")}</span>
-            <strong>{gasPrice(data.stats.gas_prices?.average)}</strong>
-          </div>
-          <div className="gas-scale">
-            <span>
-              <i style={{ width: "34%" }} />
-              {t("Slow")} · {gasPrice(data.stats.gas_prices?.slow)}
-            </span>
-            <span>
-              <i style={{ width: "58%" }} />
-              {t("Standard")} · {gasPrice(data.stats.gas_prices?.average)}
-            </span>
-            <span>
-              <i style={{ width: "82%" }} />
-              {t("Fast")} · {gasPrice(data.stats.gas_prices?.fast)}
-            </span>
-          </div>
-          <p>{t("Slow, standard and fast estimates reported by Blockscout.")}</p>
-        </div>
-        <div className="analytic-card">
-          <div className="analytic-label">
-            <Timer />
-            <span>{t("Block cadence")}</span>
-            <strong>
-              {unit(
-                finiteNumber(data.stats.average_block_time) === null
-                  ? undefined
-                  : Number(data.stats.average_block_time) / 1000,
-                "s",
-                3,
-              )}
-            </strong>
-          </div>
-          <div className="cadence">
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-          </div>
-          <p>{t("Average time between indexed Ink blocks.")}</p>
-        </div>
-        <div className="analytic-card dark">
-          <div className="analytic-label">
-            <TrendingUp />
-            <span>{t("All-time totals")}</span>
-            <strong>{compact(data.stats.total_transactions)}</strong>
-          </div>
-          <dl>
-            <div>
-              <dt>{t("Blocks indexed")}</dt>
-              <dd>{compact(data.stats.total_blocks)}</dd>
-            </div>
-            <div>
-              <dt>{t("Gas used today")}</dt>
-              <dd>{compact(data.stats.gas_used_today)}</dd>
-            </div>
-            <div>
-              <dt>{t("ETH reference")}</dt>
-              <dd>{money(data.stats.coin_price)}</dd>
-            </div>
-          </dl>
-        </div>
-      </section>
-      <section className="stat-library">
-        <SectionTitle
-          eyebrow={t("NETWORK STATS")}
-          title={t("Accounts, fees and reliability")}
-        />
-        <div className="stat-chart-grid">
-          <StatChart title={t("Active accounts")} note={t("Accounts active during each interval.")} metric="activeAccounts" color="#7136f3" refresh={refresh} />
-          <StatChart title={t("New accounts")} note={t("Addresses first seen during each interval.")} metric="newAccounts" color="#d45b31" refresh={refresh} />
-          <StatChart title={t("Transaction success")} note={t("Transactions completed without a revert.")} metric="txnsSuccessRate" formatValue={value => `${(value * 100).toFixed(2)}%`} color="#087d5b" refresh={refresh} />
-          <StatChart title={t("Average transaction fee")} note={t("Average execution and L1 data fee.")} metric="averageTxnFee" formatValue={value => `${value.toFixed(9)} ETH`} color="#222226" refresh={refresh} />
-          <StatChart title={t("Blocks produced")} note={t("Blocks added during each interval.")} metric="newBlocks" color="#2b70c9" refresh={refresh} />
-          <div className="stat-chart statement">
-            <span>{t("7-DAY COMPARISON")}</span>
-            <strong>{dailyActive.length < 8
-              ? t("The latest active-account comparison is unavailable.")
-              : Number(dailyActive.at(-1)?.value) > priorActiveAverage
-                ? t("Active accounts are above the previous 7-day average.")
-                : t("Active accounts are below the previous 7-day average.")}</strong>
-            <p>{t("chartReadingNote")}</p>
-          </div>
-        </div>
-      </section>
-      <section className="counter-library">
-        <SectionTitle eyebrow={t("TOTALS")} title={t("Network totals")} />
-        <div>
-          {data.counters.map((item: any) => (
-            <article key={item.id}>
-              <span>{item.title}</span>
-              <strong>
-                {item.units === "ETH"
-                  ? unit(item.value, " ETH", 8)
-                  : compact(item.value)}
-              </strong>
-              <p>{item.description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className="methodology">
-        <span>{t("DATA SOURCES")}</span>
-        <p>{t("Charts and totals come from Ink’s Blockscout statistics API. Head, peers and finality come from the OP-Reth and OP Node running on this machine. The latest interval may be incomplete.")}
-        </p>
-      </section>
-    </>
-  );
 }
 
 function NetworkPage({ live }: { live: LiveData }) {
   const observation = useNetworkObservation(live, network.chainId);
   const data = observation || {};
   const metricValue = (value: unknown) => observation && finiteNumber(value) !== null ? num(value) : "N/A";
+  // Coming back to the page reconnects the stream: keep the layout and mark
+  // the values as being read instead of announcing an outage.
+  const reading = !observation && !!live.initialPending;
+  const gap = reading ? <PendingValue small/> : "N/A";
+  const shownMetric = (value: unknown) => reading ? <PendingValue/> : metricValue(value);
+  const metricNote = (key: string, name: string, value: unknown) => reading ? <PendingValue small/> : tf(key, { [name]: metricValue(value) });
   const intro = <PageIntro eyebrow={t("LOCAL NODE")} title={t("Network health")} text={t("OP-Reth and OP Node status reported by this machine.")} />;
-  if (!observation && live.initialPending) return <>{intro}<Loading /></>;
+  if (!observation && live.initialPending && !live.network) return <>{intro}<Loading /></>;
+  // The head moves every second, the report every few: count from the head shown beside it.
+  const finalityLag = finiteNumber(data.head) !== null && finiteNumber(data.finalizedBlock) !== null ? Number(data.head) - Number(data.finalizedBlock) : data.finalityLag;
   const used = data.disk ? data.disk.total - data.disk.free : 0,
     pct = data.disk ? (used / data.disk.total) * 100 : 0;
   const rpcUpstreams = data.l1Rpc?.upstreams || [],
@@ -4376,11 +4051,11 @@ function NetworkPage({ live }: { live: LiveData }) {
           <Activity />
           <div>
             <span>{t("STATUS")}</span>
-            <h2>{!observation ? t("Data source unavailable") : data.online ? data.synced ? data.derivation?.synced === false ? t("rollupBehind") : tf("Synced to {network}", { network: network.name }) : data.stale ? tf("{network} node behind", { network: network.name }) : tf("Syncing {network}", { network: network.name }) : tf("{network} node unavailable", { network: network.name })}</h2>
-            <p>{t("Observation")} · {observation ? <time dateTime={data.sampledAt}>{new Date(data.sampledAt).toLocaleTimeString(activeLocale)}</time> : "N/A"}</p>
+            <h2>{!observation ? t(reading ? "loadingRecords" : "Data source unavailable") : data.online ? data.synced ? data.derivation?.synced === false ? t("rollupBehind") : tf("Synced to {network}", { network: network.name }) : data.stale ? tf("{network} node behind", { network: network.name }) : tf("Syncing {network}", { network: network.name }) : tf("{network} node unavailable", { network: network.name })}</h2>
+            <p>{t("Observation")} · {observation ? <time dateTime={data.sampledAt}>{new Date(data.sampledAt).toLocaleTimeString(activeLocale)}</time> : gap}</p>
           </div>
         </div>
-        {observation ? <StatusPill ok={data.online && data.synced && data.derivation?.synced !== false}>{data.online ? data.synced ? data.derivation?.synced === false ? t("Behind") : t("Operational") : data.stale ? t("Behind") : t("Syncing") : t("Unavailable")}</StatusPill> : <span className="status">N/A</span>}
+        {observation ? <StatusPill ok={data.online && data.synced && data.derivation?.synced !== false}>{data.online ? data.synced ? data.derivation?.synced === false ? t("Behind") : t("Operational") : data.stale ? t("Behind") : t("Syncing") : t("Unavailable")}</StatusPill> : <span className="status">{gap}</span>}
       </section>
       {data.derivation?.synced === false && <section className="sync-progress" aria-label={t("rollupBehind")}>
         <h2>{t("rollupBehind")}</h2>
@@ -4395,26 +4070,26 @@ function NetworkPage({ live }: { live: LiveData }) {
       <section className="health-grid">
         <Metric
           label={t("Chain head")}
-          value={metricValue(data.head)}
-          note={tf("safe at {block}", { block: metricValue(data.safeBlock) })}
+          value={shownMetric(data.head)}
+          note={metricNote("safe at {block}", "block", data.safeBlock)}
           icon={<Blocks />}
         />
         <Metric
           label={t("Finalized")}
-          value={metricValue(data.finalizedBlock)}
-          note={tf("{count} block lag", { count: metricValue(data.finalityLag) })}
+          value={shownMetric(data.finalizedBlock)}
+          note={metricNote("{count} block lag", "count", finalityLag)}
           icon={<ShieldCheck />}
         />
         <Metric
           label={t("Rollup peers")}
-          value={metricValue(data.rollupPeers)}
-          note={tf("{count} on Ink block topic", { count: metricValue(data.topicPeers) })}
+          value={shownMetric(data.rollupPeers)}
+          note={metricNote("{count} on Ink block topic", "count", data.topicPeers)}
           icon={<Network />}
         />
         <Metric
           label={t("Known peers")}
-          value={metricValue(data.knownPeers)}
-          note={tf("{count} in routing table", { count: metricValue(data.routingTablePeers) })}
+          value={shownMetric(data.knownPeers)}
+          note={metricNote("{count} in routing table", "count", data.routingTablePeers)}
           icon={<Database />}
         />
       </section>
@@ -4431,7 +4106,7 @@ function NetworkPage({ live }: { live: LiveData }) {
             />
           ))}
           <span className="peer-count">
-            {metricValue(data.rollupPeers)}
+            {shownMetric(data.rollupPeers)}
             <small>{t("Rollup peers")}</small>
           </span>
         </div>
@@ -4448,19 +4123,19 @@ function NetworkPage({ live }: { live: LiveData }) {
             </div>
             <div>
               <dt>{t("Chain ID")}</dt>
-              <dd>{metricValue(data.chainId)}</dd>
+              <dd>{observation && data.chainId != null ? String(data.chainId) : gap}</dd>
             </div>
             <div>
               <dt>{t("Execution peers")}</dt>
-              <dd>{metricValue(data.executionPeers)}</dd>
+              <dd>{reading ? gap : metricValue(data.executionPeers)}</dd>
             </div>
             <div>
               <dt>{t("Sync state")}</dt>
-              <dd>{!observation ? "N/A" : data.online ? data.synced ? t("At head") : data.stale ? tf("Last block {count} seconds ago", { count: metricValue(data.blockAgeSeconds) }) : t("Synchronizing") : t("Unavailable")}</dd>
+              <dd>{!observation ? gap : data.online ? data.synced ? t("At head") : data.stale ? tf("Last block {count} seconds ago", { count: metricValue(data.blockAgeSeconds) }) : t("Synchronizing") : t("Unavailable")}</dd>
             </div>
             <div>
               <dt>{t("L1 head observed")}</dt>
-              <dd>{metricValue(data.l1Head)}</dd>
+              <dd>{reading ? gap : metricValue(data.l1Head)}</dd>
             </div>
           </dl>
         </div>
@@ -4479,9 +4154,9 @@ function NetworkPage({ live }: { live: LiveData }) {
         <div>
           {observation ? <StatusPill ok={Boolean(data.l1Rpc?.online)}>
             {isTestnet ? t("Direct connection") : data.l1Rpc?.online ? t("Available") : t("Degraded")}
-          </StatusPill> : <span className="status">N/A</span>}
+          </StatusPill> : <span className="status">{gap}</span>}
           <small>
-            {!observation ? "N/A" : isTestnet ? t("See L1 head observed above") : tf("{ready}/{total} upstreams ready", { ready: num(rpcReady), total: num(rpcUpstreams.length) })}
+            {!observation ? gap : isTestnet ? t("See L1 head observed above") : tf("{ready}/{total} upstreams ready", { ready: num(rpcReady), total: num(rpcUpstreams.length) })}
           </small>
         </div>
       </section>
@@ -4534,13 +4209,14 @@ function Footer({ live }: { live: LiveData }) {
         <ExplorerLink to={"/developers"}>
           {t("developerAccess")}
         </ExplorerLink>
+        <ExplorerLink to={"/usage"}>{t("usageTitle")}</ExplorerLink>
         <a href="https://docs.inkonchain.com" target="_blank" rel="noreferrer">
           {t("documentation")} <ExternalLink />
         </a>
         <a href={`/${activeLocale === "en" ? "" : `?lang=${activeLocale}`}`}>Ink Mainnet</a>
         <a href={`/testnet/${activeLocale === "en" ? "" : `?lang=${activeLocale}`}`}>Ink Sepolia</a>
       </nav>
-      {!isCurrentNetwork(live) && <div className="footer-status data-unavailable" role="status"><span>{network.name}</span><bdi>N/A</bdi></div>}
+      {!live.initialPending && !isCurrentNetwork(live) && <div className="footer-status data-unavailable" role="status"><span>{network.name}</span><span>{t("Updates unavailable")}</span></div>}
     </footer>
   );
 }
@@ -4565,7 +4241,7 @@ export default function App() {
   const rollingStatistics=useRollingStatistics(live,network.chainId);
   const [locale, setLocale] = useState<Locale>(() => {
     const value = initialLocale();
-    activeLocale = value;
+    speak(value);
     return value;
   });
   const [view, setView] = useState(() => {
@@ -4586,7 +4262,7 @@ export default function App() {
       const requestedLocale = new URLSearchParams(location.search).get("lang");
       const nextLocale = isLocale(requestedLocale) ? requestedLocale : "en";
       try {await loadLocale(nextLocale);if(generation!==localeGeneration.current)return;setLocaleError(false);} catch {if(generation!==localeGeneration.current)return;setLocaleError(true);}
-      activeLocale = nextLocale;
+      speak(nextLocale);
       setLocale(nextLocale);
       navigationFocus.current = true;
       setView(route());
@@ -4615,11 +4291,20 @@ export default function App() {
       locale, title, description,
       routeName: view.name, forceNoindex,
     });
+    setPageTitle(title);
   }, [locale, view]);
+  // Fetched once the page is idle: the directory then opens without a loading state.
+  useEffect(() => {
+    if ((navigator as {connection?:{saveData?:boolean}}).connection?.saveData) return;
+    const start = () => { void loadEcosystem(locale).catch(() => {}); };
+    if (typeof requestIdleCallback !== "function") { const timer = window.setTimeout(start, 4000); return () => clearTimeout(timer); }
+    const request = requestIdleCallback(start, { timeout: 10_000 });
+    return () => cancelIdleCallback(request);
+  }, [locale]);
   const chooseLocale = async (next: Locale) => {
     const generation=++localeGeneration.current;
-    try {await loadLocale(next);if(generation!==localeGeneration.current)return;setLocaleError(false);} catch {if(generation!==localeGeneration.current)return;setLocaleError(true);return;}
-    activeLocale = next;
+    try {await Promise.all([loadLocale(next),isEcosystemPath()?loadEcosystem(next).catch(()=>{}):undefined]);if(generation!==localeGeneration.current)return;setLocaleError(false);} catch {if(generation!==localeGeneration.current)return;setLocaleError(true);return;}
+    speak(next);
     setLocale(next);
     saveLanguage(next);
     const url = new URL(location.href);
@@ -4627,8 +4312,10 @@ export default function App() {
     else url.searchParams.set("lang", next);
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   };
+  useEffect(prepareOnIntent, []);
+  useEffect(() => prepareTabs(view.name), [view.name]);
   const contentLive = ["home","blocks","transactions","block","transaction","address","gas-tracker","network"].includes(view.name) ? live : undefined;
-  const navigation = useMemo(() => ({ href: localizedPath, navigate: go }), [locale]);
+  const navigation = useMemo(() => ({ href: localizedPath, navigate: visit }), [locale]);
   const content = useMemo(() => {
   let content: ReactNode;
   if (view.name === "home") content = <Home live={contentLive!} />;
@@ -4663,6 +4350,7 @@ export default function App() {
   else if (view.name === "apps") content = <Apps key={`${view.name}/${view.id || ""}`} {...explorerProps(view.name, view.id, contentLive)} />;
   else if (view.name === "stats") content = <Statistics key={`${view.name}/${view.id || ""}`} {...explorerProps(view.name, view.id, contentLive)} />;
   else if (usesExplorerTools(view.name)) content = <Suspense fallback={<div className="explorer-route-loading"><Loading /></div>}><ExplorerPages key={`${view.name}/${view.id || ""}`} {...explorerProps(view.name, view.id, contentLive)} /></Suspense>;
+  else if (view.name === "usage") content = <Suspense fallback={<Loading/>}><Usage t={t} locale={locale}/></Suspense>;
   else if (view.name === "developers") content = <Suspense fallback={<Loading/>}><ApiDocs t={t}/></Suspense>;
   else if (view.name === "network") content = <NetworkPage live={contentLive!} />;
   else
@@ -4688,7 +4376,7 @@ export default function App() {
         onLocale={chooseLocale}
       />
       {localeError && <div role="alert" className="error-state"><p>{t("Data source unavailable")}</p><button onClick={()=>location.reload()}>{t("retry")}</button></div>}
-      <main id="main-content" tabIndex={-1}><PageDataNotice locale={locale}/><IndexedHeadContext.Provider value={indexedHead(live,network.chainId)}><CanonicalBlockCountContext.Provider value={canonicalBlockCount(live,network.chainId)}><RollingStatisticsContext.Provider value={rollingStatistics}>{content}</RollingStatisticsContext.Provider></CanonicalBlockCountContext.Provider></IndexedHeadContext.Provider></main>
+      <main id="main-content" tabIndex={-1}><PageDataNotice locale={locale}/><IndexedHeadContext.Provider value={indexedHead(live,network.chainId)}><CanonicalBlockCountContext.Provider value={canonicalBlockCount(live,network.chainId)}><RollingPendingContext.Provider value={!!live.initialPending}><RollingStatisticsContext.Provider value={rollingStatistics}><PageBoundary page={`${view.name}/${view.id || ""}/${view.tokenId || ""}`}>{content}</PageBoundary></RollingStatisticsContext.Provider></RollingPendingContext.Provider></CanonicalBlockCountContext.Provider></IndexedHeadContext.Provider></main>
       <Footer live={live} />
       </ExplorerNavigationProvider>
     </>

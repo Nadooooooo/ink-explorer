@@ -12,7 +12,7 @@ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',arg
 const languages=['en','zh','hi','es','fr','ar','bn','pt','ru','ja'];
 const rows=[],errors=[];let next=0;
 const jobs=['','/testnet'].flatMap(prefix=>languages.map(lang=>({prefix,lang})));
-const paths=['/','/blocks','/txs','/tokens','/pools','/contracts','/analytics','/advanced','/developers','/network','/accounts','/internal-txs','/token-transfers','/deposits','/withdrawals','/batches','/dispute-games','/ops','/name-services','/gas-tracker','/apps','/contract-verification','/public-tags/submit','/approvals','/stats'];
+const paths=['/','/blocks','/txs','/tokens','/pools','/contracts','/analytics','/advanced','/developers','/network','/usage','/accounts','/internal-txs','/token-transfers','/deposits','/withdrawals','/batches','/dispute-games','/ops','/name-services','/gas-tracker','/apps','/contract-verification','/public-tags/submit','/approvals','/stats'];
 try {
  await Promise.all(Array.from({length:3},async()=>{
   while(next<jobs.length){
@@ -49,7 +49,7 @@ try {
  }));
 } finally {
  await browser.close();
- const report={at:new Date().toISOString(),base,fixture:'API calls aborted; metadata only',passed:errors.length===0&&rows.length===500,documents:rows.length,spaNavigations:jobs.length,errors,rows};
+ const report={at:new Date().toISOString(),base,fixture:'API calls aborted; metadata only',passed:errors.length===0&&rows.length===jobs.length*paths.length,documents:rows.length,spaNavigations:jobs.length,errors,rows};
  await writeFile(output+'/results.json',JSON.stringify(report,null,2));
  console.log(JSON.stringify({passed:report.passed,documents:rows.length,errors}));
  if(!report.passed)process.exitCode=1;

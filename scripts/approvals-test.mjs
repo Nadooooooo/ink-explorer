@@ -130,6 +130,51 @@ try {
   check("saturated history returns a contiguous continuation instead of false completeness", !partial.complete && partial.next.from === partial.through + 1 && rangedCalls.length > 2);
   const unsplittable = createApprovals({ chainId: 57073, localUrl: rpcUrl, publicUrl: rpcUrl, logsUrl: "https://index.invalid/api", fetcher: async (url, init) => String(url).startsWith("https://index.invalid") ? Response.json({ status: "1", message: "OK", result: Array(1000).fill({}) }) : fetch(url, init) });
   await assert.rejects(unsplittable.events(owner, new URLSearchParams("from=1&to=1")), /approvalHistoryIncomplete/); checks.push("single saturated block produces a visible failure");
+  // The index answers 429 for up to an hour after a handful of requests.
+  const none = () => Response.json({ status: "0", message: "No logs found", result: [] });
+  const indexed = answer => {
+    const seen = []; let open = 0, peak = 0;
+    const service = createApprovals({ chainId: 57073, localUrl: rpcUrl, publicUrl: rpcUrl, logsUrl: "https://index.invalid/api?apikey=kept", fetcher: async (url, init) => {
+      if (!String(url).startsWith("https://index.invalid")) return fetch(url, init);
+      seen.push(new URL(url)); peak = Math.max(peak, ++open);
+      try { await wait(10); return await answer(seen.length); } finally { open--; }
+    }, send: (res, status, body, headers) => Object.assign(res, { status, body, headers }) });
+    return { ...service, seen, peak: () => peak };
+  };
+  const limited = reset => new Response("{}", { status: 429, headers: { "x-ratelimit-reset": String(reset) } });
+  const calm = indexed(none);
+  const [first, second] = await Promise.all([calm.events(owner, new URLSearchParams()), calm.events(owner.toUpperCase().replace("0X", "0x"), new URLSearchParams())]);
+  await calm.events(spender, new URLSearchParams());
+  check("simultaneous and repeated scans of one address share two index requests", first === second && calm.seen.length === 4);
+  check("index requests run one at a time and keep the configured key", calm.peak() === 1 && calm.seen.every(url => url.searchParams.get("apikey") === "kept"));
+  const brief = indexed(count => count === 1 ? limited(150) : none());
+  check("a short rate limit is waited for and retried", (await brief.events(owner, new URLSearchParams())).complete && brief.seen.length === 3);
+  const hour = indexed(() => limited(3_000_000)), response = {};
+  const request = { method: "GET", headers: {}, socket: { remoteAddress: "127.0.0.1" } };
+  await hour.handler(request, response, new URL(`http://local/api/approvals/${owner}/events`));
+  check("a long rate limit answers 503 with its wait instead of a 502", response.status === 503 && response.body.error === "approvalIndexBusy" && response.body.retryAfter === 3000 && response.headers["retry-after"] === "3000");
+  await hour.handler(request, response, new URL(`http://local/api/approvals/${spender}/events`));
+  check("a known rate limit sends nothing more to the index", response.status === 503 && hour.seen.length === 1);
+  const slow = indexed(count => { if (count === 1) throw new DOMException("late", "TimeoutError"); return none(); });
+  check("one index timeout is retried", (await slow.events(owner, new URLSearchParams())).complete);
+  const down = indexed(() => new Response("", { status: 500 }));
+  await assert.rejects(down.events(owner, new URLSearchParams()), /Data source unavailable/);
+  await assert.rejects(down.events(owner, new URLSearchParams()), /Data source unavailable/);
+  check("a failed scan is never reused", down.seen.length === 2);
+  {
+    browser = await chromium.launch({ headless: true, executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+    const page = await browser.newPage({ viewport: { width: 390, height: 850 } });
+    await page.route("**/api/approvals/**", route => route.fulfill({ status: 503, headers: { "retry-after": "2990" }, json: { error: "approvalIndexBusy", retryAfter: 2990 } }));
+    await page.goto(`${base}/approvals/${owner}?lang=fr`, { waitUntil: "domcontentloaded" });
+    const alert = page.locator(".approvals-page [role=alert]"), expected = walletCopy.fr.approvalIndexBusy.replace("{minutes}", "50");
+    await alert.waitFor();
+    check("the page names the limit and the remaining wait", await alert.textContent() === expected);
+    await page.locator(".approval-toolbar button").first().click();
+    await wait(300);
+    check("retrying during the pause keeps the same explanation", await alert.textContent() === expected);
+    check("the pause does not block the rest of the site", await page.evaluate(async () => (await fetch("/api/overview")).ok));
+    await browser.close(); browser = undefined;
+  }
   for (const [engine, locale, width, prefix, testChain] of [
     [chromium, "fr", 390, "", 57073], [firefox, "en", 1440, "", 57073], [webkit, "ar", 320, "", 57073],
     [chromium, "fr", 390, "/testnet", 763373], [firefox, "en", 1440, "/testnet", 763373], [webkit, "ar", 320, "/testnet", 763373],

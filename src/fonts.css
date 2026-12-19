@@ -1,3 +1,13 @@
+/* Thousands separator of French numbers (U+202F). Brand fonts have no glyph for
+   it and browsers then draw half a space, so "1 978 588" read as one block. */
+@font-face {
+  font-family: "Ink Number Space";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url("./assets/fonts/ink-number-space.woff2") format("woff2");
+  unicode-range: U+202F;
+}
 /* Tiny renamed derivatives cover only the two native language labels.
    Keep full Indic fonts out of the option fallback list so font-display:
    swap does not load them while these label fonts are being fetched. */

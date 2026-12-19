@@ -3,6 +3,8 @@ import {chromium,webkit} from 'playwright-core';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import axe from 'axe-core';
 const base=process.env.BASE_URL||'http://127.0.0.1:4212',out=process.env.MARKET_SCOPE_OUTPUT||'reports/market-scope/browser';
+// A displayed amount may wrap before its currency and carries a direction mark.
+const plain=text=>text.replace(/\u00a0/g,' ').replace(/\u200e/g,'');
 const address='0x'+'a'.repeat(40),results=[];
 await mkdir(out,{recursive:true});
 for(const engine of [chromium,webkit]) {
@@ -26,20 +28,20 @@ for(const engine of [chromium,webkit]) {
   try {
    await page.goto(base+prefix+'/tokens?lang='+locale);
    const row=page.locator('.token-row');await row.waitFor();
-   const currency=number=>new Intl.NumberFormat(locale,{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(number);
-   assert.equal(await row.locator(':scope > span').last().getAttribute('title'),currency(2));
+   const currency=number=>new Intl.NumberFormat(locale,{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(number).replace(/\u200f/g,''); // The page sets the direction itself.
+   assert.equal((await row.locator('.token-ink-cap').getAttribute('title')).replace(/\u200f/g,''),currency(2));
    assert.equal(await page.locator('option[value="circulating_market_cap:desc"]').textContent(),dict['Circulating cap']);
    await row.click();await page.locator('.token-summary').waitFor();
-   const card=page.locator('.token-summary .metric').nth(2),value=card.locator(':scope > strong'),volume=page.locator('.token-summary .metric').nth(3);
-   assert.equal(await value.innerText(),currency(2));
+   const card=page.locator('.token-summary .metric').nth(3),value=card.locator(':scope > strong'),volume=page.locator('.token-summary .metric').nth(4);
+   assert.equal(plain(await value.innerText()),plain(currency(2)));
    await card.getByRole('button').click();await page.locator('.info-floating').filter({hasText:dict['This market cap may include other networks.']}).waitFor();
-   assert((await page.locator('.info-floating').innerText()).includes(currency(1000000000)));
+   assert(plain(await page.locator('.info-floating').innerText()).includes(plain(currency(1000000000))));
    await page.keyboard.press('Escape');
    await volume.getByRole('button').click();await page.getByText(dict['Trading volume reported by the token price source across its tracked markets. This is not the value transferred on Ink.'],{exact:true}).waitFor();
    await page.addScriptTag({content:axe.source});
    const violations=await page.evaluate(async()=>(await axe.run(document)).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id));assert.deepEqual(violations,[]);
    await page.screenshot({path:`${out}/${engine.name()}-${prefix?'sepolia':'mainnet'}-${width}.png`});await page.keyboard.press('Escape');
-   const refresh=async expected=>{now+=60001;await page.clock.fastForward(60001);await page.waitForFunction(expected=>document.querySelectorAll('.token-summary .metric > strong')[2]?.textContent===expected,expected);};
+   const refresh=async expected=>{now+=60001;await page.clock.fastForward(60001);await page.waitForFunction(expected=>document.querySelectorAll('.token-summary .metric > strong')[3]?.textContent.replace(/\u00a0/g,' ').replace(/\u200e/g,'')===expected,plain(expected));};
    price=null;await refresh('N/A');
    price='2';supply='invalid';await refresh('N/A');
    supply='1000000';decimals=null;await refresh('N/A');

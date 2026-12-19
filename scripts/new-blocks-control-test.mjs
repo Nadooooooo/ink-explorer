@@ -18,8 +18,9 @@ for(const [engine,launcher] of Object.entries({chromium,firefox,webkit})){
   try{
    await page.goto(base+prefix+path+'?lang=fr');const link=page.locator(path==='/blocks'?'.block-height a':'.tx-primary a').first();await link.waitFor();await page.waitForFunction(()=>document.querySelector('[data-live-head]')?.getAttribute('data-live-head')==='90000000');
    await link.focus();const original=await link.getAttribute('href');height+=2;socket.send(JSON.stringify(frame()));await page.locator('.new-rows-button').waitFor();
-   assert.equal(await page.locator('.new-rows-button').innerText(),'Afficher 2 nouveaux blocs');assert.equal(await link.getAttribute('href'),original);
-   stale=true;socket.send(JSON.stringify(frame()));await page.locator('.new-rows-button').waitFor({state:'hidden'});
+   assert.equal(await page.locator('.new-rows-button').innerText(),'Afficher les mises à jour');assert.equal(await link.getAttribute('href'),original);
+   // Rows already received stay available while the node is behind.
+   stale=true;socket.send(JSON.stringify(frame()));await page.waitForTimeout(300);assert(await page.locator('.new-rows-button').isVisible());assert.equal(await link.getAttribute('href'),original);
    stale=false;socket.send(JSON.stringify(frame()));await page.locator('.new-rows-button').click();
    const suffix=path==='/blocks'?'/block/'+height:'/tx/'+hash(height+100);await page.locator(`.table-shell a[href*="${suffix}"]`).first().waitFor();
    assert.equal(await page.locator('.new-rows-button').count(),0);row.passed=true;

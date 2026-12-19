@@ -1,3 +1,4 @@
+import { useDocumentName } from "./document-name";
 import Apps from "./Apps";
 import { Page, State, Field, useData, integer, type ExplorerPageProps } from "./ExplorerPageShell";
 export type { ExplorerPageProps } from "./ExplorerPageShell";
@@ -8,15 +9,20 @@ import { ExplorerLink } from "./ExplorerLink";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Download } from "lucide-react";
+import { licenseNames } from "./contract-labels";
+import { stillIndexing } from "./index-progress";
 import { formatUnits, parseUnits } from "ethers";
-import { API, network, externalDestination } from "./network";
+import { API, network, externalDestination, l1Explorer } from "./network";
+import { EntityMark } from "./EntityMark";
+import { labelOf } from "./entity-label";
 import { requestJson, FILTER_TIMEOUT } from "./api-request";
 import { downloadCsv } from "./activity-data";
+import { labelled, percent } from "./label";
 
 type Row = Record<string, any>;
 const units = (value: any, decimals = 18) => {
   try {
-    return value == null ? "—" : formatUnits(BigInt(value), decimals);
+    return value == null ? "—" : formatUnits(BigInt(value), decimals).replace(/\.0$/, "");
   } catch {
     return "—";
   }
@@ -37,7 +43,8 @@ const addressHash = (value: any) =>
   typeof value === "string" ? value : value?.hash;
 const externalUrl = externalDestination;
 
-function Amount({ value, decimals = 18 }: { value: any; decimals?: number }) {
+// The unit stays inside the group: in Arabic it would otherwise come before its figure.
+function Amount({ value, decimals = 18, unit }: { value: any; decimals?: number; unit?: string }) {
   const raw = units(value, decimals);
   if (raw === "—") return <>—</>;
   const [whole, fraction = ""] = raw.split("."),
@@ -47,18 +54,35 @@ function Amount({ value, decimals = 18 }: { value: any; decimals?: number }) {
     new Intl.NumberFormat(locale)
       .formatToParts(1.1)
       .find((part) => part.type === "decimal")?.value || ".";
-  const abbreviated = fraction.slice(0, 8).replace(/0+$/, "");
+  // Keep enough digits for a fee far below one unit to stay readable.
+  const shown = number === 0n ? Math.max(8, fraction.search(/[1-9]/) + 4) : 8;
+  const abbreviated = fraction.slice(0, shown).replace(/0+$/, "");
   const sign = raw.startsWith("-") && number === 0n ? "-" : "";
   return (
-    <span title={`${raw} (${value} base units)`}>
+    <bdi dir="ltr" title={raw}>
       {sign}
       {number.toLocaleString(locale)}
       {abbreviated ? separator + abbreviated : ""}
-      {/[1-9]/.test(fraction.slice(8)) ? "…" : ""}
-    </span>
+      {/[1-9]/.test(fraction.slice(shown)) ? "…" : ""}
+      {unit && ` ${unit}`}
+    </bdi>
   );
 }
 
+
+const blockLink = (props: ExplorerPageProps, value: any) => value == null ? "—"
+  : <ExplorerLink className="text-link" to={`/block/${value}`}>{integer(value)}</ExplorerLink>;
+const shortHash = (value: string) => `${value.slice(0, 7)}…${value.slice(-5)}`;
+/** Address with its mark and known name, as in the main lists. */
+function Party({ value, props, full = false }: { value: any; props: ExplorerPageProps; full?: boolean }) {
+  const hash = addressHash(value);
+  if (!hash) return <>—</>;
+  return <span className="record-party"><EntityMark address={hash} entity={typeof value === "object" ? value : undefined}/>
+    {props.identity(hash, `/address/${hash}`, labelOf(value) || (full ? hash : shortHash(hash)))}</span>;
+}
+function Outcome({ ok, t }: { ok: boolean | null | undefined; t: ExplorerPageProps["t"] }) {
+  return ok == null ? <>—</> : <span className={`status ${ok ? "ok" : "bad"}`}><i/>{t(ok ? "Success" : "Failed")}</span>;
+}
 
 function List({
   endpoint,
@@ -66,12 +90,15 @@ function List({
   fields,
   render,
   filter,
+  rows = false,
 }: {
   endpoint: string;
   props: ExplorerPageProps;
   fields: string[];
   render: (item: Row, index: number, data: Row) => ReactNode;
   filter?: (item: Row) => boolean;
+  /** The items bring their own row layout, as in the main lists. */
+  rows?: boolean;
 }) {
   const [cursors, setCursors] = useState<string[]>([""]),
     [position, setPosition] = useState(0);
@@ -122,7 +149,7 @@ function List({
         {visibleItems.length ? (
           visibleItems.map((item: Row, index: number) => (
             <article
-              className="explorer-record"
+              className={rows ? "explorer-row" : "explorer-record"}
               key={item.hash || item.number || item.index || index}
             >
               {render(item, index + offsets[position], state.data)}
@@ -131,14 +158,16 @@ function List({
         ) : (
           <div className="empty">
             {props.t(
-              filter && next
+              stillIndexing(state.data)
+                ? "These records are still being indexed."
+                : filter && next
                 ? "No matching records on this page; continue to the next page."
                 : "noRecords",
             )}
           </div>
         )}
       </State>
-      <div className="pagination">
+      {(position > 0 || !!next && Object.keys(next).length > 0) && <div className="pagination">
         <button
           disabled={!position || (state.data === undefined && !listError)}
           onClick={() => setPosition(0)}
@@ -170,7 +199,7 @@ function List({
         >
           {props.t("Next")}
         </button>
-      </div>
+      </div>}
     </section>
   );
 }
@@ -187,7 +216,7 @@ function Accounts(props: ExplorerPageProps) {
           try {
             const supply = parseUnits(String(data.total_supply), 18);
             if (supply > 0n)
-              share = `${(Number((BigInt(item.coin_balance) * 1000000000n) / supply) / 10000000).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 7 })}%`;
+              share = percent((Number((BigInt(item.coin_balance) * 1000000000n) / supply) / 10000000).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 7 }));
           } catch {
             /* unknown supply */
           }
@@ -204,7 +233,7 @@ function Accounts(props: ExplorerPageProps) {
               </div>
               <dl className="explorer-record-facts">
                 <Field label={props.t("ETH balance")}>
-                  <Amount value={item.coin_balance} /> ETH
+                  <Amount value={item.coin_balance} unit="ETH"/>
                 </Field>
                 <Field label={props.t("Share of supply")}>{share}</Field>
                 <Field label={props.t("transactions")}>
@@ -224,7 +253,7 @@ function Accounts(props: ExplorerPageProps) {
 
 function RecordCount({ state, label, t }: { state: ReturnType<typeof useData>; label: string; t: ExplorerPageProps["t"] }) {
   return <div className="explorer-count" aria-live="polite">
-    <span>{label}: {state.data === undefined && !state.error ? t("loadingRecords") : integer(state.data)}</span>
+    <span>{labelled(label)}{state.data === undefined && !state.error ? t("loadingRecords") : integer(state.data)}</span>
     {state.error && <><span role="alert">{state.error}</span><button className="text-link" onClick={state.retry}>{t("retry")}</button></>}
   </div>;
 }
@@ -307,7 +336,7 @@ function Batch(props: ExplorerPageProps) {
       <State {...state} t={props.t}>
         <dl className="explorer-detail">
           <Field label={props.t("Batch ID")}>{integer(props.id)}</Field>
-          <Field label={props.t("Timestamp")}>{date(item?.l1_timestamp)}</Field>
+          <Field label={props.t("timestamp")}>{date(item?.l1_timestamp)}</Field>
           <Field label={props.t("Storage")}>
             {item?.batch_data_container === "in_blob4844"
               ? "EIP-4844 blob"
@@ -315,22 +344,16 @@ function Batch(props: ExplorerPageProps) {
           </Field>
           <Field label={props.t("L1 transactions")}>
             {item?.l1_transaction_hashes?.map((hash: string) => (
-              <div key={hash}>{props.identity(hash)}</div>
+              <div key={hash}>{props.identity(hash, `${l1Explorer}/tx/${hash}`, hash, true)}</div>
             ))}
           </Field>
           <Field label={props.t("First L2 block")}>
             {item?.l2_start_block_number != null &&
-              props.identity(
-                String(item.l2_start_block_number),
-                `/block/${item.l2_start_block_number}`,
-              )}
+              blockLink(props, item.l2_start_block_number)}
           </Field>
           <Field label={props.t("Last L2 block")}>
             {item?.l2_end_block_number != null &&
-              props.identity(
-                String(item.l2_end_block_number),
-                `/block/${item.l2_end_block_number}`,
-              )}
+              blockLink(props, item.l2_end_block_number)}
           </Field>
           <Field label={props.t("transactions")}>
             {integer(item?.transactions_count)}
@@ -343,36 +366,23 @@ function Batch(props: ExplorerPageProps) {
               {item.blobs.map((blob: Row) => (
                 <Field
                   key={blob.hash}
-                  label={`${props.t("Timestamp")}: ${date(blob.l1_timestamp)}`}
+                  label={labelled(props.t("timestamp"))+date(blob.l1_timestamp)}
                 >
                   <div>{props.identity(blob.hash)}</div>
                   <div>
-                    {props.t("L1 transaction")}:{" "}
-                    {props.identity(blob.l1_transaction_hash)}
+                    {labelled(props.t("L1 transaction"))}
+                    {blob.l1_transaction_hash && props.identity(blob.l1_transaction_hash, `${l1Explorer}/tx/${blob.l1_transaction_hash}`, blob.l1_transaction_hash, true)}
                   </div>
                 </Field>
               ))}
             </dl>
           </details>
         )}
-        <label className="explorer-select">
-          {props.t("pageSection")}
-          <select
-            value={tab}
-            onChange={(e) => {
-              setTab(e.target.value);
-              const u = new URL(location.href);
-              u.searchParams.set("tab", e.target.value);
-              history.replaceState({}, "", u.pathname + u.search);
-            }}
-          >
-            <option value="txs">{props.t("transactions")}</option>
-            <option value="blocks">{props.t("blocks")}</option>
-          </select>
-        </label>
+        {props.tabs(tab, [["txs", props.t("transactions")], ["blocks", props.t("blocks")]], setTab)}
         {item && (
           <List
             key={tab}
+            rows
             props={props}
             endpoint={`/explorer/${tab === "blocks" ? "blocks" : "transactions"}/optimism-batch/${props.id}`}
             fields={
@@ -421,7 +431,7 @@ function Games(props: ExplorerPageProps) {
             </div>
             <dl className="explorer-record-facts">
               <Field label={props.t("L1 contract")}>
-                {props.identity(item.contract_address_hash)}
+                {item.contract_address_hash ? props.identity(item.contract_address_hash, `${l1Explorer}/address/${item.contract_address_hash}`, shortHash(item.contract_address_hash), true) : "—"}
               </Field>
               <Field label={props.t("Game type")}>
                 {integer(item.game_type)}
@@ -435,89 +445,13 @@ function Games(props: ExplorerPageProps) {
               </Field>
               {item.l2_block_number != null && (
                 <Field label={props.t("L2 block")}>
-                  {props.identity(
-                    String(item.l2_block_number),
-                    `/block/${item.l2_block_number}`,
-                  )}
+                  {blockLink(props, item.l2_block_number)}
                 </Field>
               )}
             </dl>
           </>
         )}
       />
-    </Page>
-  );
-}
-
-function Gas(props: ExplorerPageProps) {
-  const [refresh, setRefresh] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setRefresh((v) => v + 1), 30000);
-    return () => clearInterval(timer);
-  }, []);
-  const state = useData(props, "/explorer/stats?gas_oracle=updated", refresh);
-  const stats = state.data;
-  return (
-    <Page title="Gas tracker" props={props}>
-      <p>
-        {props.t(
-          "Gas estimates describe L2 execution. The total transaction fee also includes the L1 data fee.",
-        )}
-      </p>
-      {state.error && (
-        <State {...state} t={props.t}>
-          {null}
-        </State>
-      )}
-      <section
-        className="explorer-gas-grid"
-        aria-busy={state.data === undefined && !state.error}
-      >
-        {state.data === undefined && !state.error && (
-          <span className="sr-only" role="status">
-            {props.t("readingChain")}
-          </span>
-        )}
-        {["slow", "average", "fast"].map((speed) => {
-          const estimate = stats?.gas_prices?.[speed];
-          return (
-            <article className="metric" key={speed}>
-              <h2>{props.t(speed)}</h2>
-              <strong>
-                {estimate?.wei != null
-                  ? units(estimate.wei, 9)
-                  : (estimate?.price ??
-                    (typeof estimate === "number" ? estimate : "—"))}{" "}
-                <small>Gwei</small>
-              </strong>
-              <dl>
-                <Field label={props.t("Estimated inclusion")}>
-                  {estimate?.time != null
-                    ? `${Number(estimate.time) / 1000} s`
-                    : "—"}
-                </Field>
-                <Field label={props.t("Priority fee")}>
-                  {estimate?.priority_fee_wei != null
-                    ? `${units(estimate.priority_fee_wei, 9)} Gwei`
-                    : "—"}
-                </Field>
-              </dl>
-            </article>
-          );
-        })}
-      </section>
-      <p>
-        {props.t("Updated")}: {date(stats?.gas_price_updated_at)}
-      </p>
-      {props.chart("averageGasPrice", props.t("Gas price history"), "Gwei")}
-      <details className="explorer-tools">
-        <summary>{props.t("How gas fees work")}</summary>
-        <p>
-          {props.t(
-            "Execution uses gas multiplied by the effective gas price. L1 data fees pay for publishing rollup data to Ethereum. Open a transaction to inspect both components.",
-          )}
-        </p>
-      </details>
     </Page>
   );
 }
@@ -536,12 +470,6 @@ function Operation(props: ExplorerPageProps) {
         ? value!
         : "details";
   });
-  const select = (value: string) => {
-    setTab(value);
-    const u = new URL(location.href);
-    u.searchParams.set("tab", value);
-    history.replaceState({}, "", u.pathname + u.search);
-  };
   const inOperation = (record: Row) => {
     const index = Number(record.log_index ?? record.index),
       start = Number(item?.user_logs_start_index),
@@ -554,36 +482,17 @@ function Operation(props: ExplorerPageProps) {
       index < start + count
     );
   };
-  const address = (value: any) => {
-    const hash = addressHash(value);
-    return hash ? props.identity(hash, `/address/${hash}`) : "—";
-  };
+  const address = (value: any) => <Party value={value} props={props} full/>;
   return (
     <Page title="User operation" props={props}>
       <State {...state} t={props.t}>
-        <label className="explorer-select">
-          {props.t("pageSection")}
-          <select value={tab} onChange={(e) => select(e.target.value)}>
-            {[
-              ["details", "overview"],
-              ["transfers", "Token transfers"],
-              ["logs", "logs"],
-              ["raw", "Raw operation"],
-            ].map(([value, label]) => (
-              <option key={value} value={value}>
-                {props.t(label)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {props.tabs(tab, [["details", props.t("overview")], ["transfers", props.t("Token transfers")], ["logs", props.t("logs")], ["raw", props.t("Raw operation")]], setTab)}
         {tab === "details" && (
           <>
             <dl className="explorer-detail">
               <Field label={props.t("Hash")}>{props.identity(props.id!)}</Field>
               <Field label={props.t("Status")}>
-                {item?.status == null
-                  ? "—"
-                  : props.t(item.status ? "Success" : "Failed")}
+                <Outcome ok={item?.status} t={props.t}/>
               </Field>
               <Field label={props.t("Sender")}>{address(item?.sender)}</Field>
               <Field label={props.t("Included in")}>
@@ -594,13 +503,9 @@ function Operation(props: ExplorerPageProps) {
                   )}
               </Field>
               <Field label={props.t("block")}>
-                {item?.block_number != null &&
-                  props.identity(
-                    String(item.block_number),
-                    `/block/${item.block_number}`,
-                  )}
+                {blockLink(props, item?.block_number)}
               </Field>
-              <Field label={props.t("Timestamp")}>
+              <Field label={props.t("timestamp")}>
                 {date(item?.timestamp)}
               </Field>
               <Field label="EntryPoint">
@@ -611,13 +516,13 @@ function Operation(props: ExplorerPageProps) {
                 {address(item?.paymaster)}
               </Field>
               <Field label={props.t("Factory")}>{address(item?.factory)}</Field>
-              <Field label={props.t("Nonce")}>{integer(item?.nonce)}</Field>
-              <Field label={props.t("fee")}>{units(item?.fee)} ETH</Field>
-              <Field label={props.t("Gas used")}>
+              <Field label={props.t("nonce")}><span className="mono">{item?.nonce ?? "—"}</span></Field>
+              <Field label={props.t("fee")}><Amount value={item?.fee} unit="ETH"/></Field>
+              <Field label={props.t("gasUsed")}>
                 {integer(item?.gas_used)}
               </Field>
               <Field label={props.t("Gas price")}>
-                {units(item?.gas_price, 9)} Gwei
+                <Amount value={item?.gas_price} decimals={9} unit="Gwei"/>
               </Field>
               <Field label={props.t("Call gas limit")}>
                 {integer(item?.call_gas_limit)}
@@ -639,8 +544,8 @@ function Operation(props: ExplorerPageProps) {
               ([label, value]) =>
                 value && (
                   <details className="raw-metadata" key={label as string}>
-                    <summary>{props.t(label as string)}</summary>
-                    <pre>{JSON.stringify(value, null, 2)}</pre>
+                    <summary>{props.t(label as string)}{(value as Row).method_call && <> · <bdi><code>{String((value as Row).method_call).split("(")[0]}</code></bdi></>}</summary>
+                    {Array.isArray((value as Row).parameters) ? <div className="event-decoded">{props.parameters((value as Row).parameters)}</div> : <pre>{JSON.stringify(value, null, 2)}</pre>}
                   </details>
                 ),
             )}
@@ -671,9 +576,10 @@ function Operation(props: ExplorerPageProps) {
                     : ["index", "data", "topics"]
                 }
                 filter={inOperation}
+                rows
                 render={(record) =>
                   props.activity(
-                    record,
+                    { ...record, timestamp: record.timestamp ?? item.timestamp },
                     tab === "transfers" ? "token transfer" : "logs",
                   )
                 }
@@ -728,21 +634,18 @@ export function AddressHistory(props: ExplorerPageProps) {
                 props.identity(
                   item.transaction_hash,
                   `/tx/${item.transaction_hash}`,
+                  shortHash(item.transaction_hash),
                 )}
             </div>
             <dl className="explorer-record-facts">
               <Field label={props.t("block")}>
-                {item.block_number != null &&
-                  props.identity(
-                    String(item.block_number),
-                    `/block/${item.block_number}`,
-                  )}
+                {blockLink(props, item.block_number)}
               </Field>
               <Field label={props.t("Historical ETH balance")}>
-                {units(item.value)} ETH
+                <Amount value={item.value} unit="ETH"/>
               </Field>
               <Field label={props.t("Balance change")}>
-                {units(item.delta)} ETH
+                <span dir="ltr" className={String(item.delta).startsWith("-") ? "negative" : /[1-9]/.test(String(item.delta ?? "")) ? "positive" : undefined}>{/^[1-9]/.test(String(item.delta ?? "")) && "+"}<Amount value={item.delta} unit="ETH"/></span>
               </Field>
             </dl>
           </>
@@ -775,37 +678,25 @@ export function UserOperationsList(
         <>
           <div className="explorer-record-heading">
             {props.identity(item.hash, `/op/${item.hash}`)}
-            <span>
-              {item.status == null
-                ? "—"
-                : props.t(item.status ? "Success" : "Failed")}
-            </span>
+            <Outcome ok={item.status} t={props.t}/>
           </div>
           <dl className="explorer-record-facts">
             <Field label={props.t("Sender")}>
-              {addressHash(item.address)
-                ? props.identity(
-                    addressHash(item.address),
-                    `/address/${addressHash(item.address)}`,
-                  )
-                : "—"}
+              <Party value={item.address} props={props}/>
             </Field>
             <Field label={props.t("Included in")}>
               {item.transaction_hash &&
                 props.identity(
                   item.transaction_hash,
                   `/tx/${item.transaction_hash}`,
+                  shortHash(item.transaction_hash),
                 )}
             </Field>
             <Field label={props.t("block")}>
-              {item.block_number != null &&
-                props.identity(
-                  String(item.block_number),
-                  `/block/${item.block_number}`,
-                )}
+              {blockLink(props, item.block_number)}
             </Field>
-            <Field label={props.t("fee")}>{units(item.fee)} ETH</Field>
-            <Field label={props.t("Timestamp")}>{date(item.timestamp)}</Field>
+            <Field label={props.t("fee")}><Amount value={item.fee} unit="ETH"/></Field>
+            <Field label={props.t("timestamp")}>{date(item.timestamp)}</Field>
           </dl>
         </>
       )}
@@ -834,12 +725,16 @@ export function AssetFlows(props: ExplorerPageProps & { tx: Row }) {
       ? item.total.token_ids
       : [];
     const amounts = Array.isArray(item.total?.values) ? item.total.values : [];
+    const nftLink = (id: any) => {
+      const text = String(id), label = <bdi title={`#${text}`}>#{text.length > 16 ? `${text.slice(0, 8)}…${text.slice(-6)}` : text}</bdi>;
+      return item.token?.address_hash ? <ExplorerLink className="text-link" to={`/token/${item.token.address_hash}/instance/${text}`}>{label}</ExplorerLink> : label;
+    };
     return (
       <>
         <div className="asset-flow-route">
-          {sender ? props.identity(sender, `/address/${sender}`, `${sender.slice(0, 7)}…${sender.slice(-5)}`) : "—"}
-          <span aria-label={props.t("to")}>→</span>
-          {recipient ? props.identity(recipient, `/address/${recipient}`, `${recipient.slice(0, 7)}…${recipient.slice(-5)}`) : "—"}
+          {sender ? <Party value={item.from} props={props}/> : "—"}
+          <span role="img" aria-label={props.t("to")}>→</span>
+          {recipient ? <Party value={item.to} props={props}/> : "—"}
         </div>
         <dl className="explorer-record-facts">
           <Field label={props.t("Asset")}>
@@ -855,20 +750,15 @@ export function AssetFlows(props: ExplorerPageProps & { tx: Row }) {
           </Field>
           <Field label={props.t("Amount")}>
             {ids.length
-              ? ids
-                  .map(
-                    (id: any, index: number) =>
-                      `#${id}${amounts[index] != null ? ` × ${integer(amounts[index])}` : ""}`,
-                  )
-                  .join(" · ")
+              ? ids.map((id: any, index: number) => <span key={index}>{index > 0 && " · "}{nftLink(id)}{amounts[index] != null && ` × ${integer(amounts[index])}`}</span>)
               : tokenId != null
-                ? `#${tokenId}${amount != null ? ` × ${integer(amount)}` : ""}`
+                ? <>{nftLink(tokenId)}{amount != null && ` × ${integer(amount)}`}</>
                 : token && item.token?.decimals == null
-                  ? `${amount ?? "—"} ${props.t("base units")}`
-                  : units(amount, token ? Number(item.token.decimals) : 18)}
+                  ? `${amount == null ? "—" : integer(amount)} ${props.t("base units")}`
+                  : <Amount value={amount} decimals={token ? Number(item.token.decimals) : 18} unit={token ? item.token.symbol : "ETH"}/>}
           </Field>
           <Field label={props.t("Type")}>
-            {token ? item.token?.type || "—" : item.type || "Transfer"}
+            {token ? item.token?.type || "—" : item.type || props.t("nativeTransfer")}
           </Field>
           {reverted && (
             <Field label={props.t("Status")}>
@@ -893,7 +783,7 @@ export function AssetFlows(props: ExplorerPageProps & { tx: Row }) {
       </p>
       {nativeTransfer && from && to && (
         <article className="explorer-record">
-          {flow({ from, to, value: props.tx.value })}
+          {flow({ from: props.tx.from, to: props.tx.to || props.tx.created_contract, value: props.tx.value })}
         </article>
       )}
       <h3>{props.t("Token transfers")}</h3>
@@ -908,6 +798,7 @@ export function AssetFlows(props: ExplorerPageProps & { tx: Row }) {
         props={props}
         endpoint={`/explorer/transactions/${props.id}/internal-transactions`}
         fields={["transaction_hash", "index", "value", "type"]}
+        filter={(item) => /[1-9]/.test(String(item.value ?? ""))}
         render={(item) => flow(item)}
       />
     </section>
@@ -1038,6 +929,7 @@ function Domain(props: ExplorerPageProps) {
   const endpoint = `/names/domains/${encodeURIComponent(name)}${query ? `?protocol_id=${encodeURIComponent(query)}` : ""}`;
   const state = useData(props, endpoint),
     item = state.data;
+  useDocumentName(item && name);
   return (
     <Page title="Domain details" props={props}>
       <p>
@@ -1059,7 +951,7 @@ function Domain(props: ExplorerPageProps) {
                 )
               : "—"}
           </Field>
-          <Field label={props.t("Owner")}>
+          <Field label={props.t("owner")}>
             {addressHash(item?.owner)
               ? props.identity(
                   addressHash(item.owner),
@@ -1073,7 +965,7 @@ function Domain(props: ExplorerPageProps) {
           <Field label={props.t("Expires")}>{date(item?.expiry_date)}</Field>
         </dl>
         <details className="raw-metadata">
-          <summary>{props.t("Metadata")}</summary>
+          <summary>{props.t("metadata")}</summary>
           <pre>{JSON.stringify(item, null, 2)}</pre>
         </details>
       </State>
@@ -1089,7 +981,7 @@ function Domain(props: ExplorerPageProps) {
               <time>{date(event.timestamp)}</time>
             </div>
             <details className="raw-metadata">
-              <summary>{props.t("Metadata")}</summary>
+              <summary>{props.t("metadata")}</summary>
               <pre>{JSON.stringify(event, null, 2)}</pre>
             </details>
           </>
@@ -1495,7 +1387,7 @@ function Verification(props: ExplorerPageProps) {
                     {Object.keys(config.data?.license_types || { none: 1 }).map(
                       (key) => (
                         <option key={key} value={key}>
-                          {key}
+                          {licenseNames[key] || (key === "none" ? props.t("Not specified") : key)}
                         </option>
                       ),
                     )}
@@ -1715,7 +1607,7 @@ function PublicTags(props: ExplorerPageProps) {
               disabled={busy}
             >
               {types.data?.items?.map((type: string) => (
-                <option key={type}>{type}</option>
+                <option key={type} value={type}>{props.t(`tag:${type}`)}</option>
               ))}
             </select>
           </label>
@@ -1778,7 +1670,7 @@ function PublicTags(props: ExplorerPageProps) {
                   }
                 >
                   {types.data?.items?.map((type: string) => (
-                    <option key={type}>{type}</option>
+                    <option key={type} value={type}>{props.t(`tag:${type}`)}</option>
                   ))}
                 </select>
               </label>
@@ -1848,7 +1740,7 @@ function PublicTags(props: ExplorerPageProps) {
           <div className="explorer-feedback" role="status">
             <strong>{props.t("Request received; awaiting review")}</strong>
             <p>
-              {props.t("Reference")}: {result.id}
+              {labelled(props.t("Reference"))}{result.id}
             </p>
             <ExplorerLink to={`/address/${draft.address}`}>
               {props.t("View address")}

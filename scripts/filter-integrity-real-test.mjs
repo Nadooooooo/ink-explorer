@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict';
-import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {queryTransactions} from '../server/transaction-query.mjs';
 const base=process.env.BASE_URL||'https://inkexplorer.xyz',mode=process.env.FILTER_REAL_MODE||'candidate';
 const output=process.env.FILTER_REAL_OUTPUT||'reports/filter-integrity/real-'+mode;
-const samples=JSON.parse(await readFile('reports/filter-integrity/before-real.json','utf8')),results=[];
-assert.equal(samples.length,2);
+const results=[];
 const get=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(70000)});assert.equal(r.status,200,url);return r.json();};
-for(const sample of samples){
- const {prefix,failed,query}=sample,api=base+prefix+'/api',rpc='http://127.0.0.1:'+(prefix?8645:8545);
+for(const prefix of ['','/testnet']){
+ const api=base+prefix+'/api',rpc='http://127.0.0.1:'+(prefix?8645:8545);
  const post=async(method,params)=>{const r=await fetch(rpc,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(20000)});assert.equal(r.status,200);const j=await r.json();assert(!j.error);return j.result;};
  const chainId=parseInt(await post('eth_chainId',[]),16);assert.equal(chainId,prefix?763373:57073);
- const receipt=await post('eth_getTransactionReceipt',[failed.hash]),tx=await post('eth_getTransactionByHash',[failed.hash]);
+ // The node prunes old receipts: take a failed contract call that the index has had time to read.
+ const head=parseInt(await post('eth_blockNumber',[]),16);let receipt;
+ for(let height=head-300;!receipt&&height>head-3300;height--)receipt=(await post('eth_getBlockReceipts',['0x'+height.toString(16)])).find(item=>item.status==='0x0'&&item.to);
+ assert(receipt,'No failed call in 3,000 blocks');
+ const mined=await post('eth_getBlockByNumber',[receipt.blockNumber,false]),timestamp=new Date(parseInt(mined.timestamp,16)*1000).toISOString();
+ const failed={hash:receipt.transactionHash,timestamp},query={age_from:timestamp,age_to:timestamp,from_address_hashes_to_include:receipt.from,transaction_types:'CONTRACT_INTERACTION'};
+ const tx=await post('eth_getTransactionByHash',[failed.hash]);
  assert(receipt&&tx);assert.equal(receipt.status,'0x0');assert.equal(tx.from.toLowerCase(),query.from_address_hashes_to_include.toLowerCase());assert.equal(tx.hash,failed.hash);
  const block=await post('eth_getBlockByNumber',[receipt.blockNumber,false]);assert.equal(Date.parse(failed.timestamp),parseInt(block.timestamp,16)*1000);
  const tests=[

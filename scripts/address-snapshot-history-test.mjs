@@ -1,3 +1,4 @@
+import './fixture-freshness.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -16,7 +17,7 @@ try{for(const prefix of['','/testnet'])for(const width of[390,1440]){
   await page.locator('.address-pagination button').click();
   await page.waitForFunction(count=>document.querySelectorAll('.address-activity .tx-row').length>count,initial.length);
   const saved=await identities();
-  const ready=()=>page.waitForFunction(()=>[...document.querySelectorAll('.address-summary .metric > strong')].length===3&&[...document.querySelectorAll('.address-summary .metric > strong')].every(el=>el.textContent!=='N/A'));
+  const ready=()=>page.waitForFunction(()=>[...document.querySelectorAll('.address-summary .metric > strong')].length===3&&[...document.querySelectorAll('.address-summary .metric > strong')].every(el=>/\d/.test(el.textContent)));
   await ready();await page.waitForFunction(()=>document.querySelector('[data-live-transport]')?.getAttribute('data-live-transport')==='websocket');
   const marker=await page.evaluate(({prefix,address})=>{
    window.accountMarker=crypto.randomUUID();window.accountReturns=[];window.accountReads=[];window.accountResponses=[];
@@ -24,7 +25,7 @@ try{for(const prefix of['','/testnet'])for(const width of[390,1440]){
    const original=fetch;
    window.fetch=async(...args)=>{
     const path=new URL(String(args[0]),location.href).pathname;
-    if(path.startsWith(prefix+'/api/explorer/addresses/'+address)){
+    if(path.startsWith(prefix+'/api/explorer/addresses/'+address)&&!path.endsWith('/transactions')){
      window.accountReads.push(path);await new Promise(resolve=>setTimeout(resolve,2000));
      const response=await original(...args),data=await response.clone().json();
      window.accountResponses.push({path,data,status:response.headers.get('x-ink-data-status')});return response;
@@ -35,18 +36,20 @@ try{for(const prefix of['','/testnet'])for(const width of[390,1440]){
   },{prefix,address});
   await page.goto(base+prefix+'/robots.txt',{waitUntil:'load'});await page.goBack({waitUntil:'commit'});
   await page.waitForFunction(()=>window.accountReturns?.includes(true));assert.equal(await page.evaluate(()=>window.accountMarker),marker);
-  await page.waitForFunction(()=>[...document.querySelectorAll('.address-summary .metric > strong')].every(el=>el.textContent==='N/A'));
+  await page.waitForFunction(()=>[...document.querySelectorAll('.address-summary .metric > strong')].slice(1).every(el=>!/\d/.test(el.textContent)));
   assert.equal(await page.locator('.section-picker select').inputValue(),'transactions');assert.deepEqual(await identities(),saved);
   await page.screenshot({path:`${out}/${prefix?'sepolia':'mainnet'}-${width}-pending.png`});await ready();
   const snapshot=await page.evaluate(()=>({reads:window.accountReads,responses:window.accountResponses}));
   const root=prefix+'/api/explorer/addresses/'+address;
   assert.deepEqual(snapshot.reads.sort(),[root,root+'/counters',root+'/token-balances'].sort());
   assert.equal(snapshot.responses.length,3);assert(snapshot.responses.every(response=>response.status==='fresh'));
-  const profile=snapshot.responses.find(response=>response.path===root).data;
   const counts=snapshot.responses.find(response=>response.path===root+'/counters').data;
   const assets=snapshot.responses.find(response=>response.path===root+'/token-balances').data;
-  assert.deepEqual(await page.locator('.address-summary .metric > strong').allTextContents(),[
-   formatChainAmount(profile.coin_balance,18,'fr',6)+' ETH',formatChainAmount(counts.transactions_count,0,'fr'),new Intl.NumberFormat('fr').format(Array.isArray(assets)?assets.length:assets.items.length),
+  // The balance moves with the chain: read the value and its text in the same instant.
+  const shown=await page.evaluate(()=>({wei:document.querySelector('[data-address-balance]').dataset.addressBalance,texts:[...document.querySelectorAll('.address-summary .metric > strong')].map(element=>element.textContent)}));
+  assert.match(shown.wei,/^\d+$/);
+  assert.deepEqual(shown.texts,[
+   formatChainAmount(shown.wei,18,'fr',6)+' ETH',formatChainAmount(counts.transactions_count,0,'fr'),new Intl.NumberFormat('fr').format(Array.isArray(assets)?assets.length:assets.items.length),
   ]);
   assert.deepEqual(await identities(),saved);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);assert.deepEqual(errors,[]);
   await page.screenshot({path:`${out}/${prefix?'sepolia':'mainnet'}-${width}-recovered.png`});row.passed=true;row.requests=snapshot.reads.length;row.retainedTransactions=saved.length;

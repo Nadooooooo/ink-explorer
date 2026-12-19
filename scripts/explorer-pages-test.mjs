@@ -582,7 +582,7 @@ for (const [engine, type] of [
           await visit("/accounts");
           const accountRows=page.locator('.ledger-record'),accountPager=page.locator('.token-list-controls .cursor-pagination');
           await accountRows.first().waitFor();
-          assert.equal(await accountRows.first().locator('.ledger-cell-percentage').innerText(),'N/A','Ethereum supply cannot provide an Ink balance percentage');
+          assert.equal(await page.locator('.ledger-cell-percentage').count(),0,'Ethereum supply cannot provide an Ink balance percentage');
           assert.equal(await accountRows.first().locator('.ledger-amount strong').getAttribute('title'),'1.005');
           await accountPager.getByRole('button',{name:'Next page',exact:true}).click();
           await page.locator('.ledger-rank').filter({hasText:'#3'}).waitFor();
@@ -605,24 +605,23 @@ for (const [engine, type] of [
           );
           legacyGas = false;
           await visit(`/op/${hash}?tab=transfers`);
-          assert.equal(await page.locator(".explorer-record").count(), 1);
+          await page.locator(".explorer-row").first().waitFor();
+          assert.equal(await page.locator(".explorer-row").count(), 1);
           await page.reload();
           await page.waitForFunction(() =>
-            document.querySelector(".explorer-record"),
+            document.querySelector(".explorer-row"),
           );
-          assert.equal(
-            await page.locator(".explorer-select select").inputValue(),
-            "transfers",
-          );
+          assert.equal(await page.locator(".section-picker select").inputValue(), "transfers");
           await visit(`/op/${hash}?tab=logs`);
-          assert.equal(await page.locator(".explorer-record").count(), 1);
+          await page.locator(".explorer-row").first().waitFor();
+          assert.equal(await page.locator(".explorer-row").count(), 1);
           await page.locator(".event-raw summary").click();
           assert.match(
-            await page.locator(".explorer-record").innerText(),
+            await page.locator(".explorer-row").innerText(),
             /inside-op/,
           );
           assert.doesNotMatch(
-            await page.locator(".explorer-record").innerText(),
+            await page.locator(".explorer-row").innerText(),
             /outside-op/,
           );
           await visit(`/tx/${hash}?tab=trace`);

@@ -23,8 +23,8 @@
   html .pool-filter-grid select:not([multiple]):not([size]) {
     font-size: 16px;
   }
-  .home-activity-panel .compact-tx-row .tx-fee,
-  .home-activity-panel .compact-tx-row .tx-fee :is(span, bdi),
+  .home-activity-panel :is(.compact-tx-row,.home-tx-placeholder) .tx-fee,
+  .home-activity-panel :is(.compact-tx-row,.home-tx-placeholder) .tx-fee :is(span, bdi),
   .home-activity-panel .failure-label,
   .activity-ledger-page .ledger-viewport .failure-label,
   .http-method,
@@ -56,8 +56,8 @@
     margin-block: -1px;
   }
 
-  .home-activity-panel .compact-tx-row .tx-fee,
-  .home-activity-panel .compact-tx-row .tx-fee :is(span, bdi),
+  .home-activity-panel :is(.compact-tx-row,.home-tx-placeholder) .tx-fee,
+  .home-activity-panel :is(.compact-tx-row,.home-tx-placeholder) .tx-fee :is(span, bdi),
   .failure-label,
   .activity-ledger-page .ledger-viewport .full-tx-row > .method,
   .http-method,

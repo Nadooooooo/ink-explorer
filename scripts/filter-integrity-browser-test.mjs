@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 const base=process.env.BASE_URL||'https://inkexplorer.xyz',output=process.env.FILTER_BROWSER_OUTPUT||'reports/filter-integrity/public-browser';
-const samples=JSON.parse(await readFile('reports/filter-integrity/before-real.json','utf8')),results=[];await mkdir(output,{recursive:true});
+const samples=JSON.parse(await readFile('scripts/fixtures/filter-samples.json','utf8')),results=[];await mkdir(output,{recursive:true});
 for(const [engine,launcher] of [['chromium',chromium],['firefox',firefox],['webkit',webkit]]){
  const browser=await launcher.launch(engine==='chromium'?{args:['--no-sandbox']}:{});
  try{for(const sample of samples)for(const width of [320,1440]){

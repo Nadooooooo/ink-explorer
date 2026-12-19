@@ -20,4 +20,7 @@ test('Axis labels remain distinct, localized and scaled to percentage units',()=
   assert.deepEqual(chartTickLabels([0,.25,.5],'en',100),['0','25','50']);
   assert.deepEqual(chartTickLabels([.5,1,1.5],'fr'),['0,5','1','1,5']);
   assert.equal(chartTickLabels([0,1e-18,2e-18],'en')[0],'0');
+  assert.deepEqual(chartTickLabels([5e5,1e6,1.5e6,2e6],'en'),['500K','1M','1.5M','2M']);
+  assert.deepEqual(chartTickLabels([5e5,1.5e6],'fr').map(label=>label.replace(/\s/g,' ')),['500 k','1,5 M']);
+  assert.deepEqual(chartTickLabels([409e6,409.1e6],'en'),['409M','409.1M']);
 });

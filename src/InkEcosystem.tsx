@@ -1,27 +1,23 @@
-import { memo, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { ExplorerLink } from "./ExplorerLink";
-import { Field, Page, type ExplorerPageProps } from "./ExplorerPageShell";
+import { Field, Page, State, type ExplorerPageProps } from "./ExplorerPageShell";
 import { ResultCountStatus } from "./ResultCountStatus";
 import { isTestnet } from "./network";
-import { ecosystemAppId } from "./ink-ecosystem-route";
-import catalogue from "./ink-ecosystem.json";
-import summariesFr from "./ink-ecosystem-fr.json";
+import { ecosystemAppId, ecosystemAppIdentity } from "./ink-ecosystem-route";
+import { useEcosystem, type InkApp } from "./ecosystem-catalogue";
 
-type InkApp = typeof catalogue[number];
 type Translate = ExplorerPageProps["t"];
-const frenchSummaries: Readonly<Record<string, string>> = summariesFr;
 const officialCatalogue = "https://inkonchain.com/apps";
-const apps = catalogue
+const networkApps = (catalogue: readonly InkApp[]) => catalogue
   .filter(app => !isTestnet || app.network === "Both")
   .sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER));
-const categories = [...new Set(apps.flatMap(app => app.category))].sort();
 const maxSearchLength = 256;
 const reloadDraftKey = "ink-explorer-catalogue-reload";
 const catalogueEntryKey = "inkExplorerCatalogueEntry";
 const draftLifetime = 5 * 60_000;
 
-function readCatalogueFilters() {
+function readCatalogueFilters(categories: readonly string[]) {
   const params = new URLSearchParams(location.search);
   const category = params.get("category") || "";
   return {
@@ -68,8 +64,8 @@ function takeReloadedQuery() {
   }
 }
 
-function useCatalogueFilters(id?: string) {
-  const [filters, setFilters] = useState(readCatalogueFilters);
+function useCatalogueFilters(categories: readonly string[], id?: string) {
+  const [filters, setFilters] = useState(() => readCatalogueFilters(categories));
   const pending = useRef<typeof filters | null>(null);
   const timer = useRef<number>(undefined);
   const flush = useCallback(() => {
@@ -89,7 +85,7 @@ function useCatalogueFilters(id?: string) {
     if (id) return;
     const query = takeReloadedQuery();
     if (query !== undefined) {
-      const restored = {...readCatalogueFilters(), q: query};
+      const restored = {...readCatalogueFilters(categories), q: query};
       pending.current = restored;
       flush();
       setFilters(restored);
@@ -97,7 +93,7 @@ function useCatalogueFilters(id?: string) {
     const restore = () => {
       window.clearTimeout(timer.current);
       pending.current = null;
-      if (listPath.test(location.pathname)) setFilters(readCatalogueFilters());
+      if (listPath.test(location.pathname)) setFilters(readCatalogueFilters(categories));
     };
     let departingForAnotherDocument = false;
     const trackNavigation = (event: NavigateEvent) => {
@@ -132,7 +128,7 @@ function useCatalogueFilters(id?: string) {
       window.removeEventListener("pagehide", beforeHide);
       window.navigation?.removeEventListener("navigate", trackNavigation);
     };
-  }, [id, flush]);
+  }, [id, flush, categories]);
 
   function changeFilter(key: keyof typeof filters, value: string) {
     // Mark the entry before a reload can capture it, once for the whole editing session.
@@ -200,8 +196,7 @@ function AppLogo({ app }: { app: InkApp }) {
   );
 }
 
-const EcosystemCard = memo(function EcosystemCard({ app, t, locale }: { app: InkApp; t: Translate; locale: ExplorerPageProps["locale"] }) {
-  const summary = locale === "fr" ? frenchSummaries[app.id] : undefined;
+const EcosystemCard = memo(function EcosystemCard({ app, summary, t, locale }: { app: InkApp; summary?: string; t: Translate; locale: ExplorerPageProps["locale"] }) {
   const destination = isTestnet ? app.links.testnetWebsite : app.links.mainnetWebsite;
   return (
     <article className="explorer-app ecosystem-card">
@@ -216,7 +211,7 @@ const EcosystemCard = memo(function EcosystemCard({ app, t, locale }: { app: Ink
           <p className="ecosystem-categories">{app.category.map(t).join(" · ")}</p>
         </div>
       </div>
-      <p lang={summary ? "fr" : "en"} dir="auto">{summary ?? app.description}</p>
+      <p lang={summary ? locale : "en"} dir="auto">{summary ?? app.description}</p>
       <div className="ecosystem-card-actions">
         <AppLink url={destination} label={`${t("Open app")} · ${app.name}`}>{t("Open app")}</AppLink>
         {app.pills?.includes("POINTS") && <span className="ecosystem-points">{t("Points")}</span>}
@@ -226,13 +221,25 @@ const EcosystemCard = memo(function EcosystemCard({ app, t, locale }: { app: Ink
 });
 
 export function InkEcosystem(props: ExplorerPageProps) {
-  const { id, t } = props;
-  const french = props.locale === "fr";
-  const {filters: {q: search, category}, changeFilter, flush} = useCatalogueFilters(id);
+  const { apps, summaries, error, retry } = useEcosystem(props.locale);
+  if (apps) return <Directory {...props} catalogue={apps} summaries={summaries} />;
+  const name = props.id && ecosystemAppIdentity(props.id)?.name;
+  return (
+    <Page title={name || "Ink ecosystem"} props={props}>
+      <State data={undefined} error={error ? "apiConnectionFailed" : ""} retry={retry} t={props.t}>{null}</State>
+    </Page>
+  );
+}
+
+function Directory({ catalogue, summaries, ...props }: ExplorerPageProps & { catalogue: readonly InkApp[]; summaries?: Readonly<Record<string, string>> }) {
+  const { id, t, locale } = props;
+  const apps = useMemo(() => networkApps(catalogue), [catalogue]);
+  const categories = useMemo(() => [...new Set(apps.flatMap(app => app.category))].sort(), [apps]);
+  const {filters: {q: search, category}, changeFilter, flush} = useCatalogueFilters(categories, id);
   const sourceHeading = useId();
   if (id) {
     const app = apps.find(app => ecosystemAppId(app.id) === id);
-    const summary = app && french ? frenchSummaries[app.id] : undefined;
+    const summary = app && summaries?.[app.id];
     return (
       <Page title={app?.name ?? "Ink ecosystem"} props={props}>
         <ExplorerLink className="text-link ecosystem-back" to="/apps">{t("All applications")}</ExplorerLink>
@@ -240,7 +247,7 @@ export function InkEcosystem(props: ExplorerPageProps) {
           <div className="explorer-app ecosystem-detail">
             <div className="ecosystem-card-heading">
               <AppLogo app={app} />
-              <p lang={summary ? "fr" : "en"} dir="auto">{summary ?? app.description}</p>
+              <p lang={summary ? locale : "en"} dir="auto">{summary ?? app.description}</p>
             </div>
             <dl>
               <Field label={t("Category")}>{app.category.map(t).join(" · ")}</Field>
@@ -264,7 +271,7 @@ export function InkEcosystem(props: ExplorerPageProps) {
   const term = searchText(search.trim());
   const items = apps.filter(app =>
     (!category || app.category.includes(category)) &&
-    [app.name, app.description, french ? frenchSummaries[app.id] ?? "" : "", ...app.category, ...app.category.map(t), ...app.tags].some(value => searchText(value).includes(term)),
+    [app.name, app.description, summaries?.[app.id] ?? "", ...app.category, ...app.category.map(t), ...app.tags].some(value => searchText(value).includes(term)),
   );
   return (
     <Page title="Ink ecosystem" props={props}>
@@ -287,7 +294,7 @@ export function InkEcosystem(props: ExplorerPageProps) {
       <ResultCountStatus count={items.length} t={t} />
       {items.length ? (
         <div className="explorer-app-grid ecosystem-grid" onClickCapture={flush}>
-          {items.map(app => <EcosystemCard key={app.id} app={app} t={t} locale={props.locale} />)}
+          {items.map(app => <EcosystemCard key={app.id} app={app} summary={summaries?.[app.id]} t={t} locale={locale} />)}
         </div>
       ) : <div className="empty">{t("noRecords")}</div>}
     </Page>

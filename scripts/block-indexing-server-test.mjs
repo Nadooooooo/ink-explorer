@@ -147,11 +147,11 @@ async function review(chainId) {
       const beforeLegacy = proofCalls();
       for (const suffix of ["blocks/992", "blocks/992/transactions", `blocks/${hash(992)}`, `blocks/${hash(992)}/transactions`]) {
         const result = await get(suffix, accept);
-        assert.equal(result.response.status, 502, name); assert.deepEqual(result.body, { error: "Upstream returned 404" }, name);
+        assert.equal(result.response.status, 404, name); assert.deepEqual(result.body, { error: "Not found" }, name);
         assert.equal(result.response.headers.get("retry-after"), null, name);
       }
       assert.equal(proofCalls(), beforeLegacy, "Legacy clients never trigger a local block proof");
-      record(`${name} Accept preserves legacy 502 on all four routes without local proof RPC`);
+      record(`${name} Accept answers a plain 404 on all four routes without local proof RPC`);
     }
     const negotiated = await get("blocks/992", "application/json, APPLICATION/VND.INK.INDEXING+JSON ; Q=0.5");
     assert.equal(negotiated.response.status, 202); assert.deepEqual(negotiated.body, expected(992));
@@ -163,8 +163,8 @@ async function review(chainId) {
       assert.equal(response.status, 202); assert.deepEqual(await response.json(), expected(991));
       assert.equal(response.headers.get("retry-after"), "3"); assert.equal(response.headers.get("cache-control"), "no-store");
       const legacy = await fetch(`${proxyUrl}/api/explorer/blocks/991`, { headers: { accept: "application/json" } });
-      assert.equal(legacy.status, 502); assert.deepEqual(await legacy.json(), { error: "Upstream returned 404" });
-      record("public proxy preserves explicit Accept, exact 202 JSON, Retry-After and no-store while retaining legacy errors");
+      assert.equal(legacy.status, 404); assert.deepEqual(await legacy.json(), { error: "Not found" });
+      record("public proxy preserves explicit Accept, exact 202 JSON, Retry-After and no-store while other clients get a plain 404");
     } finally { await close(proxy); }
     const before = upstreamHits.length;
     await pending("blocks/995"); await pending("blocks/995");
@@ -203,22 +203,22 @@ async function review(chainId) {
     ]) {
       const previous = Object.fromEntries(Object.keys(change).map(key => [key, state[key]])); Object.assign(state, change);
       const { response, body } = await get(suffix);
-      assert.equal(response.status, 502, name); assert.equal(body.code, undefined, name); assert.match(body.error, /Upstream returned 404/);
+      assert.equal(response.status, 404, name); assert.equal(body.code, undefined, name); assert.equal(body.error, "Not found", name);
       Object.assign(state, previous); record(`${name} cannot claim indexing`);
     }
     await pending("blocks/880", 880); record("the 120-block recent boundary remains supported");
     const ordinaryMissing = await get(`transactions/${hash(994)}`);
-    assert.equal(ordinaryMissing.response.status, 502); assert.equal(ordinaryMissing.body.code, undefined);
-    record("non-block index 404 keeps its original error behavior");
+    assert.equal(ordinaryMissing.response.status, 404); assert.equal(ordinaryMissing.body.code, undefined);
+    record("non-block index 404 answers a plain 404");
     const txAccept="application/vnd.ink.transaction-indexing+json, application/json";
     const txPending=await get(`transactions/${hash(42)}`,txAccept);
     assert.equal(txPending.response.status,202);assert.deepEqual(txPending.body,{code:"TRANSACTION_INDEXING",chainId,transaction:{hash:hash(42),blockNumber:"995",blockHash:hash(995)},retryAfterMs:1000});
     assert.equal(txPending.response.headers.get("retry-after"),"1");assert.equal(txPending.response.headers.get("cache-control"),"no-store");
-    assert.equal((await get(`transactions/${hash(42)}`,"application/json")).response.status,502);
-    assert.equal((await get(`transactions/${hash(43)}`,txAccept)).response.status,502);
+    assert.equal((await get(`transactions/${hash(42)}`,"application/json")).response.status,404);
+    assert.equal((await get(`transactions/${hash(43)}`,txAccept)).response.status,404);
     for(const change of [{orphan:true},{rpcChain:0},{blockAge:121},{sync:{currentBlock:"0x1"}},{unknown:true}]){
       const previous=Object.fromEntries(Object.keys(change).map(key=>[key,state[key]]));Object.assign(state,change);
-      assert.equal((await get(`transactions/${hash(42)}`,txAccept)).response.status,502,JSON.stringify(change));Object.assign(state,previous);
+      assert.equal((await get(`transactions/${hash(42)}`,txAccept)).response.status,404,JSON.stringify(change));Object.assign(state,previous);
     }
     record("transaction indexing requires explicit opt-in, correct chain, recent canonical inclusion and a synced node");
     state.indexStatus = 502;
@@ -227,6 +227,11 @@ async function review(chainId) {
     assert.equal(actualFailure.response.status, 502); assert.match(actualFailure.body.error, /Upstream returned 502/);
     assert.equal(calls.filter(call => call.method === "eth_getBlockByNumber" && call.params[0] === quantity(993)).length, beforeFailure);
     record("a real upstream 502 with a misleading 404 body stays an error and does not probe a block");
+
+    state.indexStatus = 422;
+    const refused = await get("blocks/993?limit=5");
+    assert.equal(refused.response.status, 400); assert.deepEqual(refused.body, { error: "Invalid parameters or cursor." });
+    record("a request the index refuses is a 400, not an outage");
 
     state.indexStatus = 503;
     const stale = await get("blocks/850");

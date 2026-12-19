@@ -5,6 +5,7 @@ import { activityValidation, type ActivityFilters, type ActivityValidation } fro
 import { normalizeTransactionFilters, transactionFilterCount, type TransactionFilterState } from './transaction-filters';
 import { transferValidation } from './transfer-directory';
 import { TOKEN_STANDARDS } from './token-data';
+import { labelled } from './label';
 import './activity.css';
 
 const labels: Record<keyof ActivityFilters, string> = {
@@ -44,7 +45,7 @@ export function TransactionFilters({locale,value,onApply,kind='transactions'}: {
   };
   const update=(key:keyof ActivityFilters,text:string)=>{setDraft(old=>({...old,filters:{...old.filters,[key]:text}}));setError(null);};
   const validation=(key:keyof ActivityFilters|'status')=>({name:key,'aria-invalid':error?.field===key||undefined,'aria-describedby':error?.field===key?errorId:undefined});
-  const field=(key:keyof ActivityFilters,placeholder='',type='text')=><label data-filter-field={key}><span>{t(labels[key])}</span><input {...validation(key)} list={key==='methods'?methodId:undefined} type={type} value={type==='datetime-local'?localDate(draft.filters[key]):draft.filters[key]||''} placeholder={placeholder} onChange={event=>{
+  const field=(key:keyof ActivityFilters,placeholder='',type='text')=><label data-filter-field={key}><span>{t(labels[key])}</span><input {...validation(key)} dir={key==='methods'||key.includes('address_hashes')?'ltr':undefined} list={key==='methods'?methodId:undefined} type={type} value={type==='datetime-local'?localDate(draft.filters[key]):draft.filters[key]||''} placeholder={placeholder} onChange={event=>{
     const raw=event.target.value,date=type==='datetime-local'&&raw?new Date(raw):null;
     update(key,date&&Number.isFinite(+date)?date.toISOString():raw);
   }} autoComplete="off" autoCapitalize="none" spellCheck={false}/></label>;
@@ -53,6 +54,7 @@ export function TransactionFilters({locale,value,onApply,kind='transactions'}: {
     if(key==='age_from'||key==='age_to'){const date=new Date(text);if(Number.isFinite(+date))return new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(date);}
     return text.length>22?text.slice(0,8)+'…'+text.slice(-6):text;
   };
+  const statusName=(status:string)=>t(status==='success'?'Success':status==='failed'?'Failed':status);
   const mobileDisplay=(key:keyof ActivityFilters,text:string)=>{
     if(key==='transaction_types')return display(key,text);
     if(key==='age_from'||key==='age_to'){
@@ -76,11 +78,11 @@ export function TransactionFilters({locale,value,onApply,kind='transactions'}: {
         {count>0&&<button className="filter-reset" type="button" title={t('resetFilters')} aria-label={t('resetFilters')} onClick={()=>apply({filters:{},status:''})}><RotateCcw size={16} aria-hidden="true"/><span>{t('resetFilters')}</span></button>}
       </div>
       {count>0&&<div className="transaction-filter-chips" data-overflow={count>2}>
-        {value.status&&<button className="filter-chip" type="button" aria-label={`${t('Remove filter')}: ${t('Status')}, ${t(value.status==='success'?'Success':value.status==='failed'?'Failed':value.status)}`} onClick={()=>apply({...value,status:''})}><span>{t('Status')}: {t(value.status==='success'?'Success':value.status==='failed'?'Failed':value.status)}</span><X size={14} aria-hidden="true"/></button>}
+        {value.status&&<button className="filter-chip" type="button" aria-label={`${t('Remove filter')}: ${t('Status')}, ${t(value.status==='success'?'Success':value.status==='failed'?'Failed':value.status)}`} onClick={()=>apply({...value,status:''})}><span className="filter-chip-full">{labelled(t('Status'))}{statusName(value.status)}</span><span className="filter-chip-compact" aria-hidden="true">{statusName(value.status)}</span><X size={14} aria-hidden="true"/></button>}
         {Object.entries(value.filters).filter(([key])=>key!=='address_relation').map(([rawKey,text])=>{
           const key=rawKey as keyof ActivityFilters,label=t(key==='transaction_types'?'Type':key==='methods'?'method':labels[key]);
           const compact=mobileDisplay(key,text!);
-          return <button className="filter-chip" key={key} type="button" title={`${label}: ${text}`} aria-label={`${t('Remove filter')}: ${label}, ${text}`} onClick={()=>{const filters={...value.filters};delete filters[key];apply({filters,status:value.status});}}><span className={compact?'filter-chip-full':undefined}>{label}: <bdi>{display(key,text!)}</bdi></span>{compact&&<span className="filter-chip-compact" aria-hidden="true"><bdi>{compact}</bdi></span>}<X size={14} aria-hidden="true"/></button>;
+          return <button className="filter-chip" key={key} type="button" title={`${label}: ${text}`} aria-label={`${t('Remove filter')}: ${label}, ${text}`} onClick={()=>{const filters={...value.filters};delete filters[key];apply({filters,status:value.status});}}><span className={compact?'filter-chip-full':undefined}>{labelled(label)}<bdi>{display(key,text!)}</bdi></span>{compact&&<span className="filter-chip-compact" aria-hidden="true"><bdi>{compact}</bdi></span>}<X size={14} aria-hidden="true"/></button>;
         })}
         {count>2&&<button className="filter-more" type="button" aria-haspopup="dialog" aria-controls={id} aria-expanded={open} aria-label={formatMessage(locale,'Show {count} more filters',{count:count-2})} onClick={show}>+{count-2}</button>}
         {value.filters.from_address_hashes_to_include&&value.filters.to_address_hashes_to_include&&<span className="filter-relation">{t(value.filters.address_relation==='or'?'matchEither':'matchBoth')}</span>}

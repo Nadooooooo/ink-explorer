@@ -5,8 +5,10 @@ import { requestJson } from "./api-request";
 import { message, formatMessage, type Locale } from "./i18n";
 import { useWallet, type Wallet } from "./wallet";
 import WalletConnection from "./WalletConnection";
+import { CopyableValue } from "./CopyableValue";
 import { approvalAmount, revokeData, type Approval } from "./approval-data";
 import "./approvals.css";
+import { labelled } from "./label";
 
 async function readState(owner: string, items: Approval[], signal?: AbortSignal) {
   const response = await fetch(`${API}/approvals/${owner}/state`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ items }), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(55000)]) : AbortSignal.timeout(55000) });
@@ -86,8 +88,8 @@ function Revoke({ owner, item, wallet, locale, receiptStatus, broadcast }: { own
     {item.active === true && !prepared && <button type="button" disabled={!eligible || busy || Boolean(hash && receiptStatus(hash) !== "txReverted")} onClick={simulate}>{busy ? t("working") : t("approvalRevoke")}</button>}
     {prepared && <div className="transaction-review">
       <h3>{t("reviewTransaction")}</h3><p>{t("approvalRevokeReview")}</p>
-      <p>{network.name} · {t("plusNetworkFee")} · {t("Gas")}: {BigInt(prepared.gas).toLocaleString(locale)}</p>
-      <p>{t("target")}: <bdi>{item.token}</bdi></p><p>{t("approvalSpender")}: <bdi>{item.spender}</bdi></p>
+      <p>{network.name} · {t("plusNetworkFee")} · {labelled(t("Gas"))}{BigInt(prepared.gas).toLocaleString(locale)}</p>
+      <p>{labelled(t("target"))}<bdi>{item.token}</bdi></p><p>{labelled(t("approvalSpender"))}<bdi>{item.spender}</bdi></p>
       <details><summary>{t("encodedCallData")}</summary><pre>{prepared.data}</pre></details>
       <button type="button" disabled={busy || !eligible} onClick={send}>{busy ? t("waitingWallet") : t("confirmInWallet")}</button>
       <button type="button" disabled={busy} onClick={() => setPrepared(undefined)}>{t("cancel")}</button>
@@ -100,9 +102,9 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
   const t = (key: string) => message(locale, key);
   const connection = useWallet();
   const [input, setInput] = useState(address), [owner, setOwner] = useState(address), [revision, setRevision] = useState(0);
-  const [items, setItems] = useState<Approval[]>([]), [error, setError] = useState(""), [progress, setProgress] = useState(""), [complete, setComplete] = useState(false), [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<Approval[]>([]), [error, setError] = useState(""), [progress, setProgress] = useState(""), [complete, setComplete] = useState(false), [busy, setBusy] = useState(false), [partial, setPartial] = useState(0);
   const [filter, setFilter] = useState("active");
-  const controller = useRef<AbortController>(undefined);
+  const controller = useRef<AbortController>(undefined), indexBusyUntil = useRef(0);
   type Submission = { hash: string; owner: string; item: Approval; status: string; verified?: boolean; note?: string };
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const currentOwner = useRef(owner); currentOwner.current = owner;
@@ -147,7 +149,7 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
   }, [pending]);
   useEffect(() => { setInput(address); setOwner(address); }, [address]);
   useEffect(() => {
-    setItems([]); setError(""); setComplete(false); setProgress("");
+    setItems([]); setError(""); setComplete(false); setProgress(""); setPartial(0);
     if (!owner) { setBusy(false); return; }
     if (!/^0x[\da-f]{40}$/i.test(owner)) { setError("invalidCaller"); return; }
     const abort = new AbortController(); controller.current = abort; setBusy(true);
@@ -160,8 +162,9 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
           if (++pages > 500) throw new Error("approvalHistoryIncomplete");
           const query = new URLSearchParams(Object.entries(next).map(([key, value]) => [key, String(value)]));
           const data = await requestJson<any>(`${API}/approvals/${owner}/events?${query}`, { signal: abort.signal }, 55000);
-          if (data.chainId !== network.chainId || data.owner?.toLowerCase() !== owner.toLowerCase() || !Array.isArray(data.items) || !Number.isSafeInteger(data.from) || !Number.isSafeInteger(data.through) || !Number.isSafeInteger(data.snapshot) || data.from !== (next.from || 0) || data.through < data.from || data.through > data.snapshot || (snapshot !== undefined && data.snapshot !== snapshot) || data.complete !== (data.next === null) || (data.next !== null && (!data.next || data.next.from !== data.through + 1 || data.next.snapshot !== data.snapshot || data.next.to !== data.snapshot))) throw new Error("invalidApiResponse");
+          if (data.chainId !== network.chainId || data.owner?.toLowerCase() !== owner.toLowerCase() || !Array.isArray(data.items) || !Number.isSafeInteger(data.from) || !Number.isSafeInteger(data.through) || !Number.isSafeInteger(data.snapshot) || data.from !== (next.from || 0) || data.through < data.from || data.through > data.snapshot || (snapshot !== undefined && data.snapshot !== snapshot) || data.complete !== (data.next === null && data.partial !== true) || (data.next !== null && (!data.next || data.next.from !== data.through + 1 || data.next.snapshot !== data.snapshot || data.next.to !== data.snapshot))) throw new Error("invalidApiResponse");
           snapshot = data.snapshot;
+          if (data.partial === true && !abort.signal.aborted) setPartial(Math.max(1, Math.ceil((Number(data.retryAfter) || 60) / 60)));
           for (const item of data.items) {
             if (!["erc20", "erc721", "operator"].includes(item.kind) || !/^0x[\da-f]{40}$/i.test(item.token) || !/^0x[\da-f]{40}$/i.test(item.spender) || !Number.isSafeInteger(item.block) || item.block < data.from || item.block > data.through || !Number.isSafeInteger(item.logIndex) || item.logIndex < 0 || (item.kind === "erc721" && (!/^(?:0|[1-9]\d{0,77})$/.test(item.tokenId) || BigInt(item.tokenId) >= 2n ** 256n)) || item.key !== `${item.kind}:${item.token}:${item.tokenId ?? item.spender}`) throw new Error("invalidApiResponse");
             const previous = discovered.get(item.key);
@@ -176,7 +179,13 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
           if (!abort.signal.aborted) setItems(old => [...old, ...data.items]);
         }
         if (!abort.signal.aborted) { setComplete(true); setProgress(""); }
-      } catch (e: any) { if (!abort.signal.aborted) setError(e.message || "requestFailed"); }
+      } catch (e: any) {
+        if (abort.signal.aborted) return;
+        // The request layer answers a retry during the pause by itself, with a generic error.
+        if (e.message === "approvalIndexBusy") indexBusyUntil.current = Date.now() + (e.retryAfter || 60) * 1000;
+        const wait = indexBusyUntil.current - Date.now();
+        setError(wait > 0 && ["approvalIndexBusy", "Data source unavailable"].includes(e.message) ? formatMessage(locale, "approvalIndexBusy", { minutes: Math.ceil(wait / 60000) }) : e.message || "requestFailed");
+      }
       finally { if (!abort.signal.aborted) setBusy(false); }
     };
     load();
@@ -193,19 +202,20 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
     {connection.wallet && <button type="button" onClick={() => { setInput(connection.wallet!.account); setOwner(connection.wallet!.account); }}>{t("approvalUseWallet")}</button>}
     {owner && connection.wallet && connection.wallet.account.toLowerCase() !== owner.toLowerCase() && <p role="status">{t("approvalWrongOwner")}</p>}
     {owner && <p className="approval-note">{t("approvalScope")}</p>}
-    <div className="approval-toolbar"><label>{t("approvalsTitle")}<select value={filter} onChange={event => setFilter(event.target.value)}><option value="active">{t("approvalActive")}</option><option value="all">{t("approvalAll")}</option></select></label>
+    <div className="approval-toolbar"><label>{t("Status")}<select value={filter} onChange={event => setFilter(event.target.value)}><option value="active">{t("approvalActive")}</option><option value="all">{t("approvalAll")}</option></select></label>
       {owner && <button type="button" disabled={busy} onClick={() => setRevision(value => value + 1)}>{t("retry")}</button>}
       {busy && <button type="button" onClick={() => { controller.current?.abort(); setBusy(false); setError("approvalHistoryIncomplete"); }}>{t("cancel")}</button>}
     </div>
     {busy && <p role="status">{progress || t("fetching")}</p>}
+    {partial > 0 && !busy && <p role="status" className="approval-partial">{formatMessage(locale, "approvalPartial", { minutes: partial })}</p>}
     {error && <p role="alert" className="contract-error">{t(error)}</p>}
     {submissions.length > 0 && <div className="approval-submissions" aria-live="polite">{submissions.map(tx => <p key={tx.hash}>{t(tx.status)} · <a href={networkPath(`/tx/${tx.hash}`)}><bdi>{tx.hash.slice(0, 10)}…{tx.hash.slice(-8)}</bdi></a>{tx.note && <> · {t(tx.note)}</>}</p>)}</div>}
-    {complete && !visible.length && <p role="status">{t(filter === "all" ? "noRecords" : "approvalNone")}</p>}
+    {complete && !visible.length && <p role="status">{t(filter === "all" || partial ? "noRecords" : "approvalNone")}</p>}
     <div className="approval-list">{visible.map(item => <article className="approval-card" key={item.key}>
-      <div className="approval-card-heading"><strong>{item.symbol || (item.kind === "erc20" ? "ERC-20" : item.standard === "erc1155" ? "ERC-1155" : item.kind === "erc721" || item.standard === "erc721" ? "ERC-721" : "NFT")}{item.tokenId !== undefined && ` #${item.tokenId}`}</strong><span>{t(item.active === true ? "approvalActive" : item.active === false ? "approvalRevoked" : "approvalUnknown")}</span></div>
-      <dl><dt>{t("target")}</dt><dd><a href={networkPath(`/token/${item.token}`)}><bdi>{item.token}</bdi></a></dd>
-      <dt>{t("approvalSpender")}</dt><dd><a href={networkPath(`/address/${item.spender}`)}><bdi>{item.spender}</bdi></a></dd>
-      <dt>{t(item.kind === "erc20" ? "approvalAmount" : "approvalAccess")}</dt><dd>{item.kind === "erc20" ? approvalAmount(item, t("approvalUnlimited"), t("approvalRaw")) : t(item.kind === "operator" ? "approvalCollection" : "approvalSingleNft")}</dd></dl>
+      <div className="approval-card-heading"><strong>{item.symbol && <><bdi>{item.symbol}</bdi> </>}<small>{item.kind === "erc20" ? "ERC-20" : item.standard === "erc1155" ? "ERC-1155" : item.kind === "erc721" || item.standard === "erc721" ? "ERC-721" : "NFT"}</small>{item.tokenId !== undefined && ` #${item.tokenId}`}</strong><span>{t(item.active === true ? "approvalActive" : item.active === false ? "approvalRevoked" : "approvalUnknown")}</span></div>
+      <dl><dt>{t("target")}</dt><dd><CopyableValue value={item.token} display={item.token} link={`/token/${item.token}`} t={t}/></dd>
+      <dt>{t("approvalSpender")}</dt><dd><CopyableValue value={item.spender} display={item.spender} link={`/address/${item.spender}`} t={t}/></dd>
+      <dt>{t(item.kind === "erc20" ? "approvalAmount" : "approvalAccess")}</dt><dd>{item.kind === "erc20" ? <bdi>{approvalAmount(item, t("approvalUnlimited"), t("approvalRaw"), locale)}</bdi> : t(item.kind === "operator" ? "approvalCollection" : "approvalSingleNft")}</dd></dl>
       {item.error && <p role="status">{t(item.error)}</p>}
       <Revoke owner={owner} item={item} wallet={connection.wallet} locale={locale} receiptStatus={hash => submissions.find(tx => tx.hash === hash)?.status || "txAwaiting"} broadcast={(hash, account, approved) => setSubmissions(old => [...old, { hash, owner: account, item: approved, status: "txAwaiting" }])} />
     </article>)}</div>

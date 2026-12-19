@@ -1,5 +1,6 @@
 import { navigateBlocks } from './navigation-actions.mjs';
 import assert from 'node:assert/strict';
+import { ignoreDocumentRecord } from './fixture-live.mjs';
 import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:4188';
@@ -10,6 +11,7 @@ const browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',a
 try {
   for (const width of [320,390,1440]) {
     const context=await browser.newContext({viewport:{width,height:900}});
+    await ignoreDocumentRecord(context);
     // Prevent a real node stream from contaminating deterministic finality.
     await context.routeWebSocket(/\/api\/live$/,ws=>ws.close());
     await context.route('**/api/live/snapshot',route=>route.fulfill({status:503,json:{error:'Live data disabled for deterministic fixtures'}}));
@@ -107,10 +109,13 @@ try {
     assert.equal(await page.locator('.section-picker select').inputValue(),'state','Failure must keep the selected section');
     stateFailure=false;await page.waitForTimeout(1100);await page.getByRole('button',{name:'Retry',exact:true}).click();
     await page.locator('.state-row').first().waitFor().catch(async error => { console.error(JSON.stringify({width,url:page.url(),errors,body:(await page.locator('main').innerText()).slice(0,6000)},null,2)); await page.screenshot({path:`reports/integrity-failure-${width}.png`}); throw error; });assert.match(await page.locator('.state-row').first().innerText(),/42/);
-    assert.match(await page.locator('.state-row').first().innerText(),/900719925474099312345678901234567890/,'Before balance must remain visible on mobile');
-    assert.match(await page.locator('.state-row').first().innerText(),/900719925474099312345678901234567932/,'After balance must remain visible');
-    assert.match(await page.locator('.state-row').nth(1).innerText(),/9007199254740993/);
-    assert.match(await page.locator('.state-row .state-change-value').nth(1).innerText(),/"direction": "from"/);
+    // The whole integer part stays readable on every width; the exact amount is in the title.
+    const state=page.locator('.state-row').first().locator('.state-values > div');
+    assert.match(await state.nth(0).innerText(),/900,719,925,474,099,312\.34/,'Before balance must remain visible on mobile');
+    assert.equal(await state.nth(0).locator('[title]').first().getAttribute('title'),'900719925474099312345678901234567890');
+    assert.equal(await state.nth(1).locator('[title]').first().getAttribute('title'),'900719925474099312345678901234567932','After balance must remain exact');
+    assert.equal(await page.locator('.state-row').nth(1).locator('.state-nfts bdi').innerText(),'#9007199254740993');
+    assert.match(await page.locator('.state-row').nth(1).locator('.state-nfts').innerText(),/^Sent/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
     // A response belonging to a previous tab must never replace the new page.
     await visit('/tx/'+hash);await tab('logs');await page.locator('.event-log').waitFor();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment as Part, useEffect, useMemo, useRef, useState } from "react";
 import {
   Fragment,
   FunctionFragment,
@@ -8,6 +8,7 @@ import {
 } from "ethers";
 import { API, network, networkPath } from "./network";
 import { requestJson } from "./api-request";
+import { readUntilAnswered } from "./recovery.ts";
 import { exactJson, parseArgument } from "./contract-abi";
 import { formatMessage, message, type Locale } from "./i18n";
 import { Info } from "./Info";
@@ -16,6 +17,7 @@ import { ChevronRight } from "lucide-react";
 
 import WalletConnection from "./WalletConnection";
 import { useWallet, type Wallet } from "./wallet";
+import { labelled } from "./label";
 
 type RpcResult = { result: any; source: string };
 
@@ -195,7 +197,7 @@ function Method({
           return parseArgument(input, inputs[index]);
         } catch (error: any) {
           throw new Error(
-            `${input.name || cf("argumentNumber", { number: index + 1 })}: ${error.message}`,
+            `${labelled(input.name || cf("argumentNumber", { number: index + 1 }))}${error.message}`,
           );
         }
       });
@@ -296,7 +298,7 @@ function Method({
     <details className="contract-method" hidden={hidden}>
       <summary>
         <ChevronRight className="contract-method-chevron" size={18} aria-hidden="true"/>
-        <span dir="ltr">{signature}</span>
+        <span dir="ltr">{signature.split(/(?<=[(,])/).map((part, index) => <Part key={index}>{index > 0 && <wbr/>}{part}</Part>)}</span>
         <small>{fragment.stateMutability}</small>
       </summary>
       <form
@@ -405,9 +407,9 @@ function Method({
           <p>
             {network.name} · {ct("chain")} {network.chainId}
           </p>
-          <p>{ct("to")}: {prepared.to}</p>
-          <p>{ct("from")}: {prepared.from}</p>
-          <p>{ct("value")}: {fragment.payable ? value : "0"} ETH · {ct("plusNetworkFee")}</p>
+          <p>{labelled(ct("to"))}{prepared.to}</p>
+          <p>{labelled(ct("from"))}{prepared.from}</p>
+          <p>{labelled(ct("value"))}<bdi dir="ltr">{fragment.payable ? value : "0"} ETH</bdi> · {ct("plusNetworkFee")}</p>
           <details>
             <summary>{ct("encodedCallData")}</summary>
             <pre>{prepared.data}</pre>
@@ -460,11 +462,11 @@ export default function ContractInteraction({
     const controller = new AbortController();
     setImplementation(undefined);
     setAbiError("");
-    requestJson(`${API}/explorer/smart-contracts/${abiSource}`, {
+    readUntilAnswered(() => requestJson(`${API}/explorer/smart-contracts/${abiSource}`, {
       signal: controller.signal,
-    })
+    }), controller.signal, (error) => setAbiError(ct(error.message)))
       .then((value) => {
-        if (!controller.signal.aborted) setImplementation(value);
+        if (!controller.signal.aborted) { setAbiError(""); setImplementation(value); }
       })
       .catch((error) => {
         if (!controller.signal.aborted) setAbiError(ct(error.message));

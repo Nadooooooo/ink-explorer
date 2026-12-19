@@ -1,0 +1,37 @@
+/* Finger-sized targets. Loaded last, so a page style cannot shrink them again. */
+
+/* Disclosure titles keep their native marker and centre their text in 44px. */
+.explorer-tools > summary,
+.api-rpc-methods > summary,
+#live > details > summary {
+  min-height: 44px;
+  padding-block: max(0px, calc((44px - 1lh) / 2));
+  cursor: pointer;
+}
+.explorer-tools { padding-block: 6px; }
+.explorer-tools[open] { padding-block-end: 14px; }
+.api-rpc-methods { padding-block: 5px; }
+.api-rpc-methods[open] { padding-block-end: 14px; }
+
+@media (max-width: 1179px), (pointer: coarse) {
+  .table-toolbar button.text-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* Data links on tablets and wide touch screens: padding reaches the 24px
+   target without changing their display, so truncation and wrapping survive. */
+@media (min-width: 761px) and (max-width: 1179px), (min-width: 761px) and (pointer: coarse) {
+  main a.explorer-link.text-link,
+  main a.text-link.mono,
+  main .block-height a.explorer-link { padding-block: 4px; min-width: 24px; }
+  .pool-table-head button { min-height: 24px; }
+}
+@media (max-width: 760px) {
+  main .full-tx-row.full-tx-row.full-tx-row > a.tx-block { min-height: 32px; }
+  /* An NFT number can be a single digit. */
+  main :is(.transfer-nft, .transfer-record-nft, .activity-amount) .nft-transfer-id { min-width: 24px; }
+}

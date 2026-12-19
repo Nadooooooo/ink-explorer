@@ -31,6 +31,8 @@ export function useLedgerPage(options:Options) {
   const scoped=state.key===key?state:emptyLedgerPage(key);
   const data=scoped.visible;
   return {data,error:data?.items.length?'':scoped.error,indexError:scoped.error,indexPending:scoped.pending,
+    // Rows can come from the node stream while the first indexed page is on its way.
+    indexArriving:scoped.pending&&!scoped.indexed&&!scoped.error,
     hasUpdates:!!scoped.candidate,
     retry:()=>{if(!scoped.pending)setAttempt(value=>value+1);},
     accept:()=>setState(previous=>updateLedgerPage(previous,{type:'accept'},latest.current))};

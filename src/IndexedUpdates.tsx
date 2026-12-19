@@ -1,9 +1,13 @@
 import {useContext,useEffect,useRef,useState} from 'react';
-import {RefreshCw} from 'lucide-react';
+import {RefreshCw,RefreshCwOff} from 'lucide-react';
 import {requestJson,explorerRequestTimeout} from './api-request';
 import {API} from './network';
 import {createIndexedObserver,type IndexedUpdateState} from './indexed-updates';
 import {IndexedHeadContext} from './IndexedHeadContext';
+import {RollingPendingContext} from './RollingCount';
+
+// The records stay readable; only their automatic refresh is down.
+export function UpdatesUnavailable({t}:{t:(key:string)=>string}){return <span className="data-unavailable" role="img" aria-label={t('Updates unavailable')} title={t('Updates unavailable')}><RefreshCwOff size={18} aria-hidden="true"/></span>;}
 
 type Snapshot={items:any[];next_page_params?:unknown};
 function useIndexedUpdates<T extends Snapshot>({scope,path,value,normalize,enabled}:{scope:string;path:string;value?:T;normalize:(value:any)=>T;enabled:boolean}){
@@ -34,7 +38,7 @@ function useIndexedUpdates<T extends Snapshot>({scope,path,value,normalize,enabl
   return {available:enabled&&!!state.candidate,unavailable:enabled&&(!latest.current.head||state.unavailable),take:()=>observer.current?.take()};
 }
 export function IndexedUpdates<T extends Snapshot>(props:{scope:string;path:string;value?:T;normalize:(value:any)=>T;enabled:boolean;onApply:(value:T)=>void;t:(key:string)=>string}){
-  const updates=useIndexedUpdates(props),{t}=props;
+  const updates=useIndexedUpdates(props),{t}=props,reconnecting=useContext(RollingPendingContext);
   // The reserved slot prevents an arriving update from moving the pagination.
-  return <span className="indexed-update-slot">{updates.unavailable?<span className="data-unavailable" title={t('Updates unavailable')}>N/A</span>:updates.available?<button type="button" className="indexed-update-button" onClick={e=>{const value=updates.take();if(!value)return;const section=e.currentTarget.closest<HTMLElement>('.data-ledger,.directory-page');props.onApply(value);requestAnimationFrame(()=>{if(!section?.isConnected)return;const target=section.querySelector<HTMLElement>('.ledger-scroll,.user-operation-ledger,.contract-grid')||section;if(!target.hasAttribute('tabindex'))target.tabIndex=-1;target.focus({preventScroll:true});});}} aria-label={t('Show updates')} title={t('Show updates')}><RefreshCw size={19} aria-hidden="true"/></button>:null}</span>;
+  return <span className="indexed-update-slot">{updates.unavailable&&!reconnecting?<UpdatesUnavailable t={t}/>:updates.available?<button type="button" className="indexed-update-button" onClick={e=>{const value=updates.take();if(!value)return;const section=e.currentTarget.closest<HTMLElement>('.data-ledger,.directory-page');props.onApply(value);requestAnimationFrame(()=>{if(!section?.isConnected)return;const target=section.querySelector<HTMLElement>('.ledger-scroll,.user-operation-ledger,.contract-grid')||section;if(!target.hasAttribute('tabindex'))target.tabIndex=-1;target.focus({preventScroll:true});});}} aria-label={t('Show updates')} title={t('Show updates')}><RefreshCw size={19} aria-hidden="true"/></button>:null}</span>;
 }

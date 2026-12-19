@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 const base=process.env.BASE_URL||'http://127.0.0.1:4316',out=process.env.HOLDER_OUTPUT||'reports/holder-snapshots/browser',baseline=process.env.HOLDER_BASELINE==='1',results=[];
 const token='0x'+'a'.repeat(40),otherToken='0x'+'b'.repeat(40),a='0x'+'1'.repeat(40),b='0x'+'2'.repeat(40),c='0x'+'3'.repeat(40);
 await mkdir(out,{recursive:true});
@@ -8,7 +8,7 @@ for(const engine of(process.env.HOLDER_ENGINES||'chromium,firefox,webkit').split
  const browser=await({chromium,firefox,webkit})[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:engine==='firefox'&&process.env.HOLDER_FONT_MIN?{firefoxUserPrefs:{'font.minimum-size.x-western':Number(process.env.HOLDER_FONT_MIN)}}:{});
  try{for(const prefix of baseline?['']:['','/testnet'])for(const[width,locale]of baseline?[[390,'en']]:process.env.HOLDER_FONT_MIN?[[320,'fr']]:[[320,'en'],[768,'ar'],[1440,'fr']]){
   const context=await browser.newContext({viewport:{width,height:1000},colorScheme:width===320?'dark':'light'}),page=await context.newPage(),errors=[],held=[],queries=[];
-  const row={engine,prefix,width,locale,passed:false};let now=Date.now(),mode='fresh',version=1,decimals='18',quantity='1000000000000000000',profileFailure=false;
+  const row={engine,prefix,width,locale,passed:false};const unavailableText=JSON.parse(await readFile('src/locales/'+locale+'.json','utf8')).unavailable;let now=Date.now(),mode='fresh',version=1,decimals='18',quantity='1000000000000000000',profileFailure=false;
   page.setDefaultTimeout(12000);page.on('pageerror',error=>errors.push(error.message));
   const headers=(profile=false)=>!profile&&mode==='undated'?{}:{date:new Date(now).toUTCString(),'x-ink-data-status':!profile&&mode==='stale'?'stale':'fresh','x-ink-data-fetched-at':new Date(now-(profile?0:({old:180000,aging:85000,flight:20000}[mode]||0))).toISOString()};
   const data=url=>{
@@ -32,8 +32,8 @@ for(const engine of(process.env.HOLDER_ENGINES||'chromium,firefox,webkit').split
   const tick=async ms=>{now+=ms;await page.clock.fastForward(ms);await page.waitForTimeout(100);};
   const values=()=>page.locator('.holder-row > strong > bdi').allTextContents();
   const identities=()=>page.locator('.holder-identity .copyable a').evaluateAll(es=>es.map(e=>e.getAttribute('href')));
-  const ready=()=>page.waitForFunction(()=>document.querySelector('.holder-row > strong > bdi')?.textContent&&!['N/A','—'].includes(document.querySelector('.holder-row > strong > bdi').textContent));
-  const unavailable=()=>page.waitForFunction(()=>[...document.querySelectorAll('.holder-row > strong > bdi')].length>0&&[...document.querySelectorAll('.holder-row > strong > bdi')].every(el=>el.textContent==='N/A'));
+  const ready=()=>page.waitForFunction(()=>document.querySelector('.holder-row > strong > bdi')?.textContent&&!['N/A','—',''].includes(document.querySelector('.holder-row > strong > bdi').textContent));
+  const unavailable=()=>page.waitForFunction(()=>[...document.querySelectorAll('.holder-row > strong > bdi')].length>0&&[...document.querySelectorAll('.holder-row > strong > bdi')].every(el=>['N/A',''].includes(el.textContent)));
   const refresh=async()=>{mode='fresh';await page.locator('.holder-refresh-button').click();await ready();};
   const choose=async value=>{const select=page.locator('.section-picker select');if(await select.isVisible())await select.selectOption(value);else await page.locator('.section-navigation .tabs').getByRole('button',{name:await select.locator(`option[value="${value}"]`).textContent(),exact:true}).click();};
   const hidden=async value=>page.evaluate(value=>{if(value)Object.defineProperty(document,'hidden',{configurable:true,value:true});else delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));},value);
@@ -44,7 +44,7 @@ for(const engine of(process.env.HOLDER_ENGINES||'chromium,firefox,webkit').split
     const initial=await identities(),initialValues=await values();await page.locator('.holder-identity .copyable a').first().focus();
     version=2;quantity='2000000000000000000';await tick(60001);await page.locator('.holder-refresh-button.has-updates').waitFor();assert.deepEqual(await identities(),initial);assert.deepEqual(await values(),initialValues);
     assert.equal(await page.locator('.holder-identity .copyable a').first().evaluate(el=>document.activeElement===el),true);
-    const before=queries.length;await tick(30001);await unavailable();assert.equal(queries.length,before);assert.deepEqual(await page.locator('.holder-row > strong').evaluateAll(es=>es.map(e=>e.title)),['N/A','N/A']);
+    const before=queries.length;await tick(30001);await unavailable();assert.equal(queries.length,before);assert.deepEqual(await page.locator('.holder-row > strong').evaluateAll(es=>es.map(e=>e.title)),['','']);
     await refresh();assert.equal(queries.length,before);assert.notDeepEqual(await identities(),initial);
     await tick(60001);await ready();assert.equal(await page.locator('.holder-refresh-button.has-updates').count(),0,'Identical fresh pages revalidate automatically');
     for(const invalid of ['error','stale','old','undated','duplicate','bad-address','bad-cursor','wrong-chain','wrong-token']){
@@ -71,7 +71,7 @@ for(const engine of(process.env.HOLDER_ENGINES||'chromium,firefox,webkit').split
     await page.evaluate(({prefix,token,locale})=>{history.pushState({},'',prefix+'/token/'+token+'?tab=holders&lang='+locale);dispatchEvent(new PopStateEvent('popstate'));},{prefix,token:otherToken,locale});
     await page.waitForFunction(()=>document.querySelector('.token-id h1')?.textContent==='Token B');await ready();assert(!queries.at(-1).includes('?'));
     await cancelled.fulfill({headers:headers(),json:data(new URL(base+cursor))}).catch(()=>{});await page.waitForTimeout(100);assert.equal(await page.locator('.token-id h1').textContent(),'Token B');
-    mode='empty';await tick(60001);await page.locator('.holder-refresh-button.has-updates').waitFor();await page.locator('.holder-refresh-button').click();await page.locator('.holder-activity .empty').waitFor();await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('.holder-activity .empty')?.textContent==='N/A');await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('.holder-activity .empty')?.textContent!=='N/A');
+    mode='empty';await tick(60001);await page.locator('.holder-refresh-button.has-updates').waitFor();await page.locator('.holder-refresh-button').click();await page.locator('.holder-activity .empty').waitFor();await context.setOffline(true);await page.waitForFunction(text=>document.querySelector('.holder-activity .empty')?.textContent===text,unavailableText);await context.setOffline(false);await page.waitForFunction(text=>document.querySelector('.holder-activity .empty')?.textContent!==text,unavailableText);
     await choose('transfers');await page.locator('.token-activity .empty').waitFor();const suspended=queries.length;await tick(60001);assert.equal(queries.length,suspended,'Holder polling stops when another section is selected');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
    }

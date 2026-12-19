@@ -1,3 +1,4 @@
+import './fixture-freshness.mjs';
 import assert from 'node:assert/strict';
 import {chromium, firefox, webkit} from 'playwright-core';
 import {WebSocketServer} from 'ws';

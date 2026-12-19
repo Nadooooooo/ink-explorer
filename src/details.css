@@ -1,5 +1,4 @@
 /* Entity pages put identifiers, balances and activity before decoration. */
-main:has(> .detail-header), main:has(> .address-page) { min-height: 0; }
 .detail-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -54,7 +53,7 @@ main:has(> .detail-header), main:has(> .address-page) { min-height: 0; }
   gap: 8px 14px;
   min-height: 0;
   padding: 14px 16px;
-  border-right: 0;
+  border-inline-end: 0;
 }
 .definitions .definition dt { margin: 0; font-size: 12px; line-height: 1.6; letter-spacing: 0; text-transform: none; }
 .definitions .definition dd { font-size: 14px; line-height: 1.6; min-width: 0; }

@@ -79,6 +79,9 @@
 /* Preserve the spoken labels while giving narrow phones a stable one-line toolbar. */
 @media(max-width:420px) {
   .ledger-catalogue > .token-list-controls { grid-template-columns:minmax(0,1fr) 44px auto; gap:8px; }
+}
+/* Same words as the transfer list beside it, down to the same width. */
+@media(max-width:359px) {
   .ledger-catalogue > .token-list-controls .ledger-count-full,
   .ledger-catalogue > .token-list-controls .cursor-page-full {
     position:absolute; width:1px; height:1px; padding:0; margin:-1px;
@@ -115,12 +118,12 @@
 
 /* Keep the exact fee and ETH unit together in compact activity cards. */
 @media(max-width:760px) {
-  .home-activity-panel .compact-tx-row .tx-value { display:contents; }
-  .home-activity-panel .compact-tx-row .tx-value > strong {
+  .home-activity-panel :is(.compact-tx-row,.home-tx-placeholder) .tx-value { display:contents; }
+  .home-activity-panel :is(.compact-tx-row,.home-tx-placeholder) .tx-value > strong {
     grid-column:2; grid-row:1; align-self:center; text-align:end;
   }
-  .home-activity-panel .compact-tx-row .flow { grid-row:2; }
-  .home-activity-panel .compact-tx-row .tx-fee {
+  .home-activity-panel :is(.compact-tx-row,.home-tx-placeholder) .flow { grid-row:2; }
+  .home-activity-panel :is(.compact-tx-row,.home-tx-placeholder) .tx-fee {
     grid-column:1 / -1; grid-row:3; justify-self:end;
     max-width:100%; margin:0; white-space:nowrap; overflow-wrap:normal;
   }

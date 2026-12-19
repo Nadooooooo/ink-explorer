@@ -37,7 +37,8 @@ export function parentMatches(row,filters,status,{methodFiltered=false}={}) {
 }
 export function normalizeParent(row) {
   return {...row,status:parentStatus(row.status),
-    transaction_types:row.transaction_types || [row.type],fee:typeof row.fee === "object" ? row.fee : row.fee != null ? {value:String(row.fee),type:"actual"} : null};
+    // A record without a type has an empty list, never an empty name.
+    transaction_types:(row.transaction_types || [row.type]).filter(type=>typeof type === "string" && type),fee:typeof row.fee === "object" ? row.fee : row.fee != null ? {value:String(row.fee),type:"actual"} : null};
 }
 export function decodeTransactionCursor(value) {
   if (!value) return {next:{},last:null};
@@ -46,6 +47,7 @@ export function decodeTransactionCursor(value) {
   if (!parsed || !parsed.next || typeof parsed.next!=="object" || Array.isArray(parsed.next)) throw new Error("Invalid cursor");
   for(const [key,value] of Object.entries(parsed.next)) if(!cursorKeys.has(key) || value!=null && !/^\d{1,18}$/.test(String(value))) throw new Error("Invalid cursor");
   if(parsed.last!=null && !/^0x[\da-f]{64}$/i.test(parsed.last))throw new Error("Invalid cursor");
+  if(parsed.source!=null && (parsed.source!=='node' || !['block_number','transaction_index'].every(key=>/^\d{1,15}$/.test(String(parsed.next[key])))))throw new Error("Invalid cursor");
   return parsed;
 }
 export function eventCursorAfter(row) {
@@ -54,7 +56,25 @@ export function eventCursorAfter(row) {
   if(Object.values(next).some(value=>value!=null && !/^\d{1,18}$/.test(String(value))))return null;
   return next;
 }
-export async function queryTransactions(params,{get}) {
+const encode=value=>({cursor:Buffer.from(JSON.stringify(value)).toString("base64url")});
+// An empty page that still has a cursor says how far back it looked, so the reader
+// knows where a rare search stands. A node cursor at the top of a block means that
+// block has not been read yet.
+const reach=(items,next)=>{
+  if(items.length||!next||!/^\d{1,15}$/.test(String(next.block_number)))return {};
+  return {searched_to_block:Number(next.block_number)+(Number(next.transaction_index)>=999999?1:0)};
+};
+// `node` reads one transaction of the local chain and `walk` its blocks. Both
+// are optional: without them the index alone serves the same question.
+// The index's own meaning of each type: a native transfer moves value, a call
+// reaches an address with code, and a creation has no recipient.
+function matchesType(row,type,hasCode) {
+  const to=address(row.to);
+  if(type === "CONTRACT_CREATION")return !to;
+  if(type === "COIN_TRANSFER")return /^[1-9]\d*$/.test(row.value);
+  return type === "CONTRACT_INTERACTION" && Boolean(to) && (row.to.is_contract ?? hasCode(to));
+}
+export async function queryTransactions(params,{get,node,walk,hasCode=()=>true,softDeadline=Infinity}) {
   const filters=activityFilters(params),status=params.get("status") || "";
   const allowed=new Set([...Object.keys(filters),"cursor","status"]);
   for(const key of params.keys())if(!allowed.has(key))throw new Error("Unsupported transaction parameter");
@@ -68,13 +88,27 @@ export async function queryTransactions(params,{get}) {
   // Token types represent emitted transfer events. Reverted parent calls have
   // no persisted transfer logs, so advancing an event cursor cannot match one.
   if(tokenMode && status==="failed")return {items:[],next_page_params:null};
+  // Blocks are a direct address for a result and for a date, also within one
+  // type or method. The index answers faster for one account. A cursor of the
+  // walk stays with the walk, and an index cursor with the index.
+  const narrowed=Boolean(filters.transaction_types || filters.methods);
+  const account=Boolean(filters.from_address_hashes_to_include || filters.to_address_hashes_to_include);
+  const accept=narrowed ? async row=>(!filters.transaction_types || await matchesType(row,filters.transaction_types,hasCode)) && parentMatches(row,{methods:filters.methods},"") : undefined;
+  if(walk && !tokenMode && !account && (status==="failed" || filters.age_to || filters.age_from && !narrowed) && (cursor.source==='node' || !Object.keys(cursor.next).length)) {
+    const before=cursor.source?{block_number:Number(cursor.next.block_number),transaction_index:Number(cursor.next.transaction_index)}:null;
+    const result=await walk({status,before,from:filters.age_from,to:filters.age_to,accept,softDeadline:Number.isFinite(softDeadline) ? softDeadline : 0}).catch(error=>{if(/timed out|busy/.test(error.message))throw error;return null;});
+    if(result){const found=result.items.map(normalizeParent).filter(row=>parentMatches(row,filters,status,{methodFiltered:narrowed}));return {items:found,next_page_params:result.next?encode({next:result.next,last:null,source:'node'}):null,...reach(found,result.next),source:result.source};}
+    // The index reads a position only when every part of it is named.
+    if(before)cursor.next=Object.fromEntries(eventCursorKeys.map(key=>[key,before[key]??null]));
+  }
   const upstreamFilters={...filters,transaction_types:filters.transaction_types || rootTypes};
   if(tokenMode)for(const key of ["from_address_hashes_to_include","to_address_hashes_to_include","address_relation","methods"])delete upstreamFilters[key];
   const seen=new Set(cursor.last ? [cursor.last.toLowerCase()] : []),items=[];
   let next=cursor.next,last=cursor.last,parentReads=0;
-  const finish=()=>({items,next_page_params:next ? {cursor:Buffer.from(JSON.stringify({next,last})).toString("base64url")} : null});
+  const finish=()=>({items,next_page_params:next ? encode({next,last}) : null,...reach(items,next)});
   // A bounded scan preserves a resumable cursor even for sparse filters.
-  for(let page=0;page<3;page++) {
+  // An empty page sends the reader on for nothing, so the scan goes further then.
+  for(let page=0;page<(items.length ? 3 : 8) && (page<3 || Date.now()<softDeadline);page++) {
     const data=await get(`/advanced-filters?${activityQuery(upstreamFilters,next)}`);
     if(!Array.isArray(data?.items))throw new Error("Invalid transaction source response");
     const candidates=data.items.flatMap((row,sourceIndex)=>{
@@ -86,19 +120,32 @@ export async function queryTransactions(params,{get}) {
     // Resolve independent parents in small batches. Preserve the source order
     // (and therefore its pagination boundary), regardless of response timing.
     // Wait for the entire batch before advancing or reporting a source failure.
+    const local=new Map();
+    if(tokenMode && node) {
+      const rows=candidates.slice(0,25-parentReads);
+      for(let offset=0;offset<rows.length;offset+=8)await Promise.all(rows.slice(offset,offset+8).map(async({row})=>{
+        const answer=await node(row).catch(()=>null);
+        if(answer?.hash?.toLowerCase()!==row.hash.toLowerCase())return;
+        // The node gives no type names: this transaction carries the event that led here.
+        const kind=answer.created_contract ? "contract_creation" : answer.raw_input==="0x" ? "coin_transfer" : "contract_call";
+        local.set(row.hash.toLowerCase(),{...answer,transaction_types:answer.transaction_types?.length ? answer.transaction_types : [kind,"token_transfer"]});
+      }));
+    }
     const batchSize=tokenMode ? 2 : candidates.length || 1;
     for(let offset=0;offset<candidates.length;) {
       const batch=candidates.slice(offset,offset+Math.min(batchSize,tokenMode ? Math.max(1,25-parentReads) : batchSize));
       offset+=batch.length;
       const results=await Promise.allSettled(batch.map(async ({row})=>{
-        const source=tokenMode ? await get(`/transactions/${row.hash}`) : row;
+        const source=tokenMode ? local.get(row.hash.toLowerCase()) ?? await get(`/transactions/${row.hash}`) : row;
         if(!source || typeof source!=='object' || Array.isArray(source) || typeof source.hash!=='string' || source.hash.toLowerCase()!==row.hash.toLowerCase())throw new Error('Invalid transaction source response');
         return normalizeParent(source);
       }));
       const failure=results.find(result=>result.status==='rejected');if(failure)throw failure.reason;
       for(const result of results) {
         const parent=result.value;
-        if(parentMatches(parent,filters,status,{methodFiltered:!tokenMode}))items.push(parent);
+        if(parentMatches(parent,filters,status,{methodFiltered:!tokenMode})) {
+          const {raw_input,...listed}=parent;items.push(local.has(parent.hash.toLowerCase())?listed:parent);
+        }
         last=parent.hash;
         if(tokenMode)parentReads++;
       }

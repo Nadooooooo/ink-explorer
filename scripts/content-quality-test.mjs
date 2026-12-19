@@ -51,7 +51,8 @@ for (const viewport of viewports) {
   await page.setViewport({ width: viewport.width, height: viewport.height, deviceScaleFactor: 1, isMobile: viewport.name === "mobile", hasTouch: viewport.name === "mobile" });
   for (const route of routes) {
     const response = await page.goto(`${base}${route}`, { waitUntil: "networkidle0", timeout: 30_000 });
-    if (!response?.ok()) failures.push(`${viewport.name} ${route}: HTTP ${response?.status()}`);
+    // 304 is the cached document confirmed by the server.
+    if (!response?.ok() && response?.status() !== 304) failures.push(`${viewport.name} ${route}: HTTP ${response?.status()}`);
     const audit = await page.evaluate((developerPage) => {
       const visible = element => {
         const style = getComputedStyle(element);
@@ -65,7 +66,9 @@ for (const viewport of viewports) {
       });
       const gaps = blocks.slice(1).map((block, index) => Math.max(0, block.top - blocks[index].bottom));
       const mainRect = main.getBoundingClientRect();
-      const tailGap = blocks.length ? Math.max(0, mainRect.bottom + scrollY - blocks.at(-1).bottom) : 0;
+      // A short page still fills the window, so that the footer never moves while it loads.
+      const fillsWindow = mainRect.height <= (parseFloat(getComputedStyle(main).minHeight) || 0) + 1;
+      const tailGap = blocks.length && !fillsWindow ? Math.max(0, mainRect.bottom + scrollY - blocks.at(-1).bottom) : 0;
       const unnamed = [...document.querySelectorAll("button,a,input,select,summary")]
         .filter(visible)
         .filter(element => !(element.getAttribute("aria-label") || element.textContent?.trim() || element.getAttribute("title") || element.getAttribute("placeholder")))

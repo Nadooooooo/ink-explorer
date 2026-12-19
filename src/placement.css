@@ -116,3 +116,32 @@
   .activity-ledger-page .ledger-viewport :is(.tx-primary,.block-height,.ledger-columns > span:first-child) { position:relative; inset-inline-start:auto; }
   .activity-ledger-page .ledger-viewport :is(.tx-primary,.block-height,.ledger-columns > span:first-child)::after { display:none; }
 }
+
+@media (max-width:760px) {
+  /* An odd last figure takes the full row instead of leaving a hole. */
+  :where(.pool-hero) ~ .address-summary .metric:last-child:nth-child(odd) { grid-column:1 / -1; }
+}
+/* A pool without its own contract has three figures and two tokens: share the
+   row between the cards that exist instead of leaving an empty column. */
+@media (min-width:761px) {
+  :where(.pool-hero) ~ .address-summary { grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); }
+  .pool-detail-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+}
+
+/* Directional icons follow the reading direction. Zero specificity, so a
+   component that already turns its own icon keeps the last word. */
+:where([dir="rtl"]) :where(.lucide-arrow-right,.lucide-chevron-right,.lucide-chevron-left,.lucide-chevrons-left,.lucide-chevrons-right) { transform:scaleX(-1); }
+
+/* An amount stays whole; its label wraps instead. */
+.pool-detail-grid dd { flex:0 0 auto; white-space:nowrap; }
+.pool-detail-grid dt { min-width:0; overflow-wrap:anywhere; }
+@media (min-width:761px) { .token-detail-header .token-price { max-width:none; } }
+
+/* A long pool identifier shortens before it pushes the action out of the card. */
+.pool-hero > div:first-child { min-width:0; }
+@media (min-width:761px) and (max-width:1179px) {
+  /* Four figures make two pairs rather than three and one. */
+  .stats-counters.stats-essential article,.usage-page .stats-counters article { flex-basis:calc(50% - 8px); }
+  /* Side by side cards keep the period and the value on the same lines. */
+  .statistics-page .stats-chart-card .stat-chart-heading h2 { flex:1 0 100%; }
+}

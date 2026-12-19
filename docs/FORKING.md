@@ -26,12 +26,14 @@ For other ports, match the main worker's `INK_TESTNET_PORT` to the Sepolia worke
 | `INK_GATEWAY_PORT`, `INK_GATEWAY_UPSTREAM` | Loopback port and fixed worker URL for the optional standalone API gateway. |
 | `INK_ORIGIN_TOKEN` | Private value checked by the gateway. Configure the site or edge proxy with the same value. |
 | `INK_SITE_ORIGIN_TOKEN_FILE` | Private file containing the gateway credential for the Node site server. Defaults to `runtime/origin-token` inside its checkout. |
+| `INK_SITE_USAGE_FILE` | Totals shown on `/usage`, written every ten seconds and when the Node site server stops. Defaults to `runtime/usage.json`. |
+| `INK_SITE_SERVICES_FILE` | Optional list of your own services with a separate allowance on the public RPC: `[{"name":"…","addresses":["192.0.2.1"],"rpc":{"methodsPerMinute":12000,"batch":100,"concurrentRequests":12}}]`. Defaults to `runtime/services.json`; without it every caller has the public limits. |
 | `INK_SITE_GATEWAY` | Gateway used by the Node site renderer. The supplied renderer validates its fixed loopback origin, `http://127.0.0.1:4195`. |
 | `INK_SITE_PUBLIC_URL`, `INK_SITE_PORT`, `INK_SITE_PREVIEW_HOSTS` | Public HTTPS origin, local site port (default 4197) and optional comma-separated preview hostnames. |
 | `INK_SITE_VERSION` | Optional deployment identifier returned in `x-ink-version`. The Node site derives its default from the prepared artifact manifest. |
 | `INK_ROLLING_DATA_DIR`, `ROLLING_DATA_DIR` | Set the API reader and the collector, respectively, to the same persistent directory when using rolling metrics. |
 | `BLOCKSCOUT_API`, `BLOCKSCOUT_STATS_API`, `CONTRACT_INFO_API` | Network-specific sources for indexed history, statistics and pool metadata. |
-| `BLOCKSCOUT_LOGS_API` | Optional network-specific logs endpoint. Defaults to `/api` on the configured Blockscout API origin. |
+| `BLOCKSCOUT_LOGS_API` | Optional network-specific logs endpoint. Defaults to `/api` on the configured Blockscout API origin. Its own query parameters, such as an API key, are kept. |
 | `INK_RPC`, `INK_RPC_WS`, `INK_OP_NODE_RPC` | Optional local execution HTTP, execution WebSocket and OP Node endpoints. |
 | `INK_PUBLIC_RPC` | Network-specific public fallback for supported reads and simulations. |
 | `INK_METRICS_URL`, `INK_NODE_DATA_DIR`, `INK_L1_FAILOVER_STATUS` | Optional local metrics, disk usage path and L1 relay readiness. |

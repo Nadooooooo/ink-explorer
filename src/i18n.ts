@@ -9,10 +9,12 @@
 import { developerCopy } from "./developer-copy";
 import { homeGuideCopy } from "./home-guide-copy";
 import { walletCopy } from "./wallet-copy";
+import { usageCopy } from "./usage-copy";
 import { pageCopy } from "./page-copy";
 import { dynamicCopy } from "./dynamic-copy";
 import { activityCopy } from "./activity-copy";
 import { explorerCopy } from "./explorer-copy";
+import { recordCopy } from "./explorer-record-copy";
 import { redesignExtraCopy } from "./redesign-extra-copy";
 import { redesignCopy } from "./redesign-copy";
 import { statisticsCopy, statisticsAliases } from "./statistics-copy";
@@ -46,6 +48,7 @@ export const localeNames: Record<Locale, string> = {
 type Messages = Record<string, string>;
 
 const en: Messages = {
+  "token transfer": "Token transfer",
   liveIndex: "Live",
   homeDescription:
     "Search Ink blocks, transactions, addresses, tokens and contracts. Chain head and finality are checked against this node.",
@@ -159,7 +162,7 @@ const en: Messages = {
   returnHome: "Return to the chain",
   blocksTitle: "Ink blocks",
   txTitle: "Ink transactions",
-  tokenTitle: "Ink tokens",
+  tokenTitle: "Jetons Ink",
   contractTitle: "Verified Ink contracts",
   analyticsTitle: "Ink network analytics",
   poolsTitle: "Ink liquidity pools",
@@ -811,7 +814,7 @@ const translations: Record<Exclude<Locale, "en">, Messages> = {
     networkLoad: "Carga da rede",
     medianGas: "Gas mediano",
     blocksIntro:
-      "Blocos mais recentes da Ink, com transações, gas, tamanho e taxas.",
+      "Blocos mais recentes da Ink, com transações, gás, tamanho e taxas.",
     txIntro:
       "Transações confirmadas mais recentes, transferências de tokens e chamadas internas.",
     tokenDirectory: "Tokens e coleções NFT encontrados na {network}.",
@@ -1026,7 +1029,7 @@ const translations: Record<Exclude<Locale, "en">, Messages> = {
     networkLoad: "ネットワーク負荷",
     medianGas: "Gas 中央値",
     blocksIntro:
-      "取引数、Gas 使用量、サイズ、手数料を含む最新の Ink ブロック。",
+      "取引数、ガス使用量、サイズ、手数料を含む最新の Ink ブロック。",
     txIntro: "最新の承認済み取引、トークン転送、内部呼び出し。",
     tokenDirectory: "{network} 上のトークンと NFT コレクション。",
     contractDirectory:
@@ -1449,7 +1452,7 @@ const gasEstimateLabel: Record<Locale, string> = {
   fr: "Estimation du gas",
   ar: "تقدير الغاز",
   bn: "গ্যাসের অনুমান",
-  pt: "Estimativa de gas",
+  pt: "Estimativa de gás",
   ru: "Оценка gas",
   ja: "Gas 推定値",
 };
@@ -1458,7 +1461,7 @@ const homeCopy: Record<Locale, Messages> = {
   en: {
     networkStatus: "Network and live status", primaryNavigation: "Primary navigation", testnetLabel: "Testnet", chainHead: "HEAD", waitingChainHead: "WAITING FOR CHAIN HEAD",
     latestNodeBlock: "LATEST BLOCK", nodeBehind: "LOCAL NODE HEAD · BEHIND", nodeSyncing: "LOCAL NODE HEAD · SYNCING", nodeWaiting: "LOCAL NODE HEAD · WAITING",
-    safe: "Safe", finalized: "Finalized", live: "LIVE", retryShort: "RETRY", block: "block", fee: "Fee", feeIndexing: "Fee indexing",
+    safe: "Safe", finalized: "Finalized", live: "LIVE", retryShort: "RETRY", block: "Block", fee: "Fee", feeIndexing: "Fee indexing",
     gasUsed: "Gas used", size: "Size", fees: "Fees", blocksToFinality: "{count} blocks to finality", inLastDay: "{count} in the last day",
     indexedAccounts: "indexed accounts", gasCapacity: "of current gas capacity", weiReference: "{count} wei reference",
     publicIndexSyncing: "Public index estimate · local node syncing", last30Days: "LAST 30 DAYS", dailyTransactions: "Daily transactions",
@@ -1491,7 +1494,7 @@ const homeCopy: Record<Locale, Messages> = {
   es: {
     networkStatus: "Red y estado en directo", primaryNavigation: "Navegación principal", testnetLabel: "Red de pruebas", chainHead: "CABECERA", waitingChainHead: "ESPERANDO LA CABECERA DE LA CADENA",
     latestNodeBlock: "ÚLTIMO BLOQUE", nodeBehind: "CABECERA DEL NODO LOCAL · ATRASADA", nodeSyncing: "CABECERA DEL NODO LOCAL · SINCRONIZANDO", nodeWaiting: "CABECERA DEL NODO LOCAL · EN ESPERA",
-    safe: "Seguro", finalized: "Finalizado", live: "EN DIRECTO", retryShort: "REINTENTAR", block: "bloque", fee: "Comisión", feeIndexing: "Indexando comisión",
+    safe: "Seguro", finalized: "Finalizado", live: "EN DIRECTO", retryShort: "REINTENTAR", block: "Bloque", fee: "Comisión", feeIndexing: "Indexando comisión",
     gasUsed: "Gas utilizado", size: "Tamaño", fees: "Comisiones", blocksToFinality: "{count} bloques hasta la finalidad", inLastDay: "{count} en el último día",
     indexedAccounts: "cuentas indexadas", gasCapacity: "de la capacidad de gas actual", weiReference: "referencia de {count} wei",
     publicIndexSyncing: "Estimación del índice público · nodo local sincronizando", last30Days: "ÚLTIMOS 30 DÍAS", dailyTransactions: "Transacciones diarias",
@@ -1502,7 +1505,7 @@ const homeCopy: Record<Locale, Messages> = {
   fr: {
     networkStatus: "Réseau et état en direct", primaryNavigation: "Navigation principale", testnetLabel: "Réseau de test", chainHead: "TÊTE", waitingChainHead: "EN ATTENTE DE LA TÊTE DE CHAÎNE",
     latestNodeBlock: "DERNIER BLOC", nodeBehind: "TÊTE DU NŒUD LOCAL · EN RETARD", nodeSyncing: "TÊTE DU NŒUD LOCAL · SYNCHRONISATION", nodeWaiting: "TÊTE DU NŒUD LOCAL · EN ATTENTE",
-    safe: "Sécurisé", finalized: "Finalisé", live: "EN DIRECT", retryShort: "RÉESSAYER", block: "bloc", fee: "Frais", feeIndexing: "Indexation des frais",
+    safe: "Sécurisé", finalized: "Finalisé", live: "EN DIRECT", retryShort: "RÉESSAYER", block: "Bloc", fee: "Frais", feeIndexing: "Indexation des frais",
     gasUsed: "Gas utilisé", size: "Taille", fees: "Frais", blocksToFinality: "{count} blocs avant finalisation", inLastDay: "{count} sur les dernières 24 h",
     indexedAccounts: "comptes indexés", gasCapacity: "de la capacité de gas actuelle", weiReference: "référence de {count} wei",
     publicIndexSyncing: "Estimation de l’index public · nœud local en synchronisation", last30Days: "30 DERNIERS JOURS", dailyTransactions: "Transactions quotidiennes",
@@ -1535,9 +1538,9 @@ const homeCopy: Record<Locale, Messages> = {
   pt: {
     networkStatus: "Rede e estado em tempo real", primaryNavigation: "Navegação principal", testnetLabel: "Rede de testes", chainHead: "CABEÇA", waitingChainHead: "AGUARDANDO A CABEÇA DA CADEIA",
     latestNodeBlock: "BLOCO MAIS RECENTE", nodeBehind: "CABEÇA DO NÓ LOCAL · ATRASADA", nodeSyncing: "CABEÇA DO NÓ LOCAL · SINCRONIZANDO", nodeWaiting: "CABEÇA DO NÓ LOCAL · AGUARDANDO",
-    safe: "Seguro", finalized: "Finalizado", live: "AO VIVO", retryShort: "TENTAR NOVAMENTE", block: "bloco", fee: "Taxa", feeIndexing: "Indexando taxa",
-    gasUsed: "Gas utilizado", size: "Tamanho", fees: "Taxas", blocksToFinality: "{count} blocos até a finalização", inLastDay: "{count} no último dia",
-    indexedAccounts: "contas indexadas", gasCapacity: "da capacidade atual de gas", weiReference: "referência de {count} wei",
+    safe: "Seguro", finalized: "Finalizado", live: "AO VIVO", retryShort: "TENTAR NOVAMENTE", block: "Bloco", fee: "Taxa", feeIndexing: "Indexando taxa",
+    gasUsed: "Gás utilizado", size: "Tamanho", fees: "Taxas", blocksToFinality: "{count} blocos até a finalização", inLastDay: "{count} no último dia",
+    indexedAccounts: "contas indexadas", gasCapacity: "da capacidade atual de gás", weiReference: "referência de {count} wei",
     publicIndexSyncing: "Estimativa do índice público · nó local sincronizando", last30Days: "ÚLTIMOS 30 DIAS", dailyTransactions: "Transações diárias",
     viewAnalytics: "Ver análises", transactionsPerDay: "transações / dia", previous7Days: "7 dias / 7 dias anteriores",
     dailyTransactionsChart: "Transações diárias da Ink nos últimos 30 dias", latestBlocksTransactions: "Blocos e transações mais recentes",
@@ -1546,7 +1549,7 @@ const homeCopy: Record<Locale, Messages> = {
   ru: {
     networkStatus: "Сеть и состояние в реальном времени", primaryNavigation: "Основная навигация", testnetLabel: "Тестовая сеть", chainHead: "ВЕРШИНА", waitingChainHead: "ОЖИДАНИЕ ВЕРШИНЫ ЦЕПОЧКИ",
     latestNodeBlock: "ПОСЛЕДНИЙ БЛОК", nodeBehind: "ЛОКАЛЬНЫЙ УЗЕЛ · ОТСТАЁТ", nodeSyncing: "ЛОКАЛЬНЫЙ УЗЕЛ · СИНХРОНИЗАЦИЯ", nodeWaiting: "ЛОКАЛЬНЫЙ УЗЕЛ · ОЖИДАНИЕ",
-    safe: "Безопасный", finalized: "Финализирован", live: "ОНЛАЙН", retryShort: "ПОВТОРИТЬ", block: "блок", fee: "Комиссия", feeIndexing: "Индексация комиссии",
+    safe: "Безопасный", finalized: "Финализирован", live: "ОНЛАЙН", retryShort: "ПОВТОРИТЬ", block: "Блок", fee: "Комиссия", feeIndexing: "Индексация комиссии",
     gasUsed: "Использовано газа", size: "Размер", fees: "Комиссии", blocksToFinality: "До финализации {count} блоков", inLastDay: "{count} за последние сутки",
     indexedAccounts: "проиндексированных аккаунтов", gasCapacity: "от текущей ёмкости газа", weiReference: "эталонное значение: {count} wei",
     publicIndexSyncing: "Оценка публичного индекса · локальный узел синхронизируется", last30Days: "ПОСЛЕДНИЕ 30 ДНЕЙ", dailyTransactions: "Транзакции по дням",
@@ -1559,7 +1562,7 @@ const homeCopy: Record<Locale, Messages> = {
     latestNodeBlock: "最新ブロック", nodeBehind: "ローカルノードの先頭 · 遅延", nodeSyncing: "ローカルノードの先頭 · 同期中", nodeWaiting: "ローカルノードの先頭 · 待機中",
     safe: "安全", finalized: "確定済み", live: "ライブ", retryShort: "再試行", block: "ブロック", fee: "手数料", feeIndexing: "手数料を索引中",
     gasUsed: "使用 Gas", size: "サイズ", fees: "手数料", blocksToFinality: "確定まであと {count} ブロック", inLastDay: "過去 1 日で {count} 件",
-    indexedAccounts: "索引済みアカウント", gasCapacity: "現在の Gas 容量に対する割合", weiReference: "参考値 {count} wei",
+    indexedAccounts: "索引済みアカウント", gasCapacity: "現在のガス容量に対する割合", weiReference: "参考値 {count} wei",
     publicIndexSyncing: "公開インデックスの推定値 · ローカルノードは同期中", last30Days: "過去 30 日", dailyTransactions: "日別トランザクション",
     viewAnalytics: "分析を見る", transactionsPerDay: "トランザクション / 日", previous7Days: "直近 7 日 / 前の 7 日",
     dailyTransactionsChart: "過去 30 日の Ink の日別トランザクション", latestBlocksTransactions: "最新のブロックとトランザクション",
@@ -1643,10 +1646,10 @@ const listCopy: Record<Locale, Messages> = {
     searchResult: "Resultado da pesquisa", noSearchResults: "Nenhum resultado para esta pesquisa.", inkBlocks: "BLOCOS DA INK", inkTransactions: "TRANSAÇÕES DA INK",
     allTransactions: "Todas as transações", shown: "{count} exibidos", loadingRecords: "Carregando registros", liveHead: "Ao vivo · cabeça #{number}",
     blockKind: "BLOCO", transactionKind: "TRANSAÇÃO", produced: "Produzido {age} · {date}", blockHash: "Hash do bloco",
-    gasLimit: "Limite de gas", baseFee: "Taxa base", totalFees: "Taxas totais", parentBlock: "Bloco pai",
+    gasLimit: "Limite de gás", baseFee: "Taxa base", totalFees: "Taxas totais", parentBlock: "Bloco pai",
     transactionsInBlock: "Transações neste bloco", total: "{count} no total", blockEmpty: "Este bloco não tem transações.",
     transactionHash: "Hash da transação", timestamp: "Data e hora", from: "De", to: "Para", value: "Valor",
-    transactionFee: "Taxa da transação", gasPrice: "Preço do gas", method: "Método", nonce: "Nonce", confirmations: "{count} confirmações",
+    transactionFee: "Taxa da transação", gasPrice: "Preço do gás", method: "Método", nonce: "Nonce", confirmations: "{count} confirmações",
   },
   ru: {
     searchDescription: "Ищите адреса, контракты, токены, блоки и транзакции в Ink.", resultsFor: "Результаты для «{query}»",
@@ -1868,7 +1871,7 @@ const contractCopy: Record<Locale, Messages> = {
     argumentNumber: "Argumento {number}", outputNumber: "Saída {number}", connectWalletOn: "Conecte uma carteira à rede {network}",
     invalidEthValue: "O valor em ETH deve ser um decimal não negativo com no máximo 18 casas decimais", invalidCaller: "Endereço do chamador inválido",
     callNoReturn: "Chamada concluída sem valores de retorno.",
-    simulationSucceeded: "Simulação bem-sucedida. Gas estimado: {gas}. Revise a transação abaixo e confirme na carteira.",
+    simulationSucceeded: "Simulação bem-sucedida. Gás estimado: {gas}. Revise a transação abaixo e confirme na carteira.",
     walletChangedSimulate: "A conta ou rede da carteira mudou. Simule novamente.", invalidTxHash: "A carteira retornou um hash de transação inválido",
     callerOptional: "Endereço do chamador (opcional)", ethToSend: "ETH a enviar", working: "Processando…", query: "Consultar", simulateTransaction: "Simular transação",
     waitingWallet: "Aguardando resposta da carteira…", readFrom: "Dados lidos de", localNode: "nó local",
@@ -1922,7 +1925,7 @@ const contractCopy: Record<Locale, Messages> = {
     argumentNumber: "引数 {number}", outputNumber: "出力 {number}", connectWalletOn: "{network} のウォレットに接続してください",
     invalidEthValue: "ETH の値は 0 以上で、小数点以下 18 桁以内にしてください", invalidCaller: "呼び出し元アドレスが無効です",
     callNoReturn: "呼び出しは成功しましたが、戻り値はありません。",
-    simulationSucceeded: "シミュレーションに成功しました。推定 Gas：{gas}。以下の内容を確認し、ウォレットで承認してください。",
+    simulationSucceeded: "シミュレーションに成功しました。推定ガス：{gas}。以下の内容を確認し、ウォレットで承認してください。",
     walletChangedSimulate: "ウォレットのアカウントまたはネットワークが変わりました。再度シミュレーションしてください。", invalidTxHash: "ウォレットから無効なトランザクションハッシュが返されました",
     callerOptional: "呼び出し元アドレス（任意）", ethToSend: "送信する ETH", working: "処理中…", query: "照会", simulateTransaction: "トランザクションをシミュレーション",
     waitingWallet: "ウォレットの応答を待っています…", readFrom: "読み取り元：", localNode: "ローカルノード",
@@ -2174,6 +2177,8 @@ export function message(locale: Locale, key: string): string {
   if (key === "blockFeesNote") return blockFeeNotes[locale];
   if (key in freshnessCopy[locale]) return freshnessCopy[locale][key];
   if (key in walletCopy[locale]) return walletCopy[locale][key];
+  if (key in usageCopy[locale]) return usageCopy[locale][key];
+  if (key in (recordCopy[locale] || {})) return recordCopy[locale][key];
   if (key in (explorerCopy[locale] || {})) return explorerCopy[locale][key];
   if (key in (explorerCopy.en || {})) return explorerCopy.en[key];
   if (key in activityCopy[locale]) return activityCopy[locale][key];
@@ -2218,7 +2223,7 @@ export function seoMessages(locale: Locale) {
 // resolved strings into one chunk per locale. Both consume identical wording.
 export function catalogueKeys(): string[] {
   const tables=[en,pageAliases,contractEnglish,statisticsAliases,...Object.values(developerCopy)];
-  for(const locale of locales)tables.push(...[translations[locale as Exclude<Locale,"en">],transactionFollowCopy[locale],ledgerHistoryCopy[locale],redesignExtraCopy[locale],redesignCopy[locale],blockIndexingCopy[locale],restoredPageCopy[locale],poolRefreshCopy[locale],freshnessCopy[locale],walletCopy[locale],explorerCopy[locale],activityCopy[locale],mobileCopy[locale],chartCopy[locale],chromeCopy[locale],homeCopy[locale],listCopy[locale],contractCopy[locale],dynamicCopy[locale],pageCopy[locale],poolFilterCopy[locale],progressCopy[locale]].filter(Boolean));
+  for(const locale of locales)tables.push(...[translations[locale as Exclude<Locale,"en">],transactionFollowCopy[locale],ledgerHistoryCopy[locale],redesignExtraCopy[locale],redesignCopy[locale],blockIndexingCopy[locale],restoredPageCopy[locale],poolRefreshCopy[locale],freshnessCopy[locale],walletCopy[locale],usageCopy[locale],recordCopy[locale],explorerCopy[locale],activityCopy[locale],mobileCopy[locale],chartCopy[locale],chromeCopy[locale],homeCopy[locale],listCopy[locale],contractCopy[locale],dynamicCopy[locale],pageCopy[locale],poolFilterCopy[locale],progressCopy[locale]].filter(Boolean));
   tables.push(...Object.values(statisticsCopy));
   return [...new Set([...tables.flatMap(table=>Object.keys(table)),"reconnecting","blockFeesNote","independent","medianGas"])];
 }

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
-import {readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {statisticsSources} from './fixture-live.mjs';
 registerHooks({resolve(s,c,next){try{return next(s,c)}catch(error){if(s.startsWith('.')&&!/\.[a-z]+$/.test(s))return next(s+'.ts',c);throw error;}}});
 const {message,locales,catalogueKeys}=await import('../src/i18n.ts');
 const {statisticsCopy}=await import('../src/statistics-copy.ts');
-const sources=JSON.parse(await readFile('reports/stat-copy/sources.json','utf8'));
-const keys=new Set(JSON.parse(await readFile('reports/stat-copy/source-keys.json','utf8')));
+const sources=await statisticsSources((process.env.BASE_URL||'http://127.0.0.1:4310'));
+// Every title and description the index serves today, on both networks.
+const keys=new Set();
 for(const source of Object.values(sources)){
  for(const counter of source.counters.counters)for(const k of ['title','description'])keys.add(counter[k]);
  for(const section of source.lines.sections){keys.add(section.title);for(const chart of section.charts)for(const k of ['title','description'])keys.add(chart[k]);}
@@ -14,7 +16,7 @@ const allowed={fr:['Gas','Transactions'],zh:['Gas'],es:['Gas','Tokens'],pt:['Tok
 const report={sourceKeys:keys.size,authoredKeys:Object.keys(statisticsCopy.en).length,locales:[],duplicates:[]};
 // Catch duplicate keys before Object.fromEntries could silently discard a row.
 const source=await readFile('src/statistics-copy.ts','utf8');
-const authored=[...source.matchAll(/^\['([^']+)',/gm)].map(match=>match[1]);
+const authored=[...source.matchAll(/^\[(?:'((?:[^'\\]|\\.)+)'|"([^"]+)"),/gm)].map(match=>match[1]??match[2]);
 assert.equal(authored.length,Object.keys(statisticsCopy.en).length);
 assert.equal(new Set(authored).size,authored.length,'Duplicate source phrase');
 for(const locale of locales){
@@ -27,4 +29,4 @@ for(const locale of locales){
  assert.equal(message(locale,'A future upstream definition'), 'A future upstream definition');
  report.locales.push({locale,keys:keys.size,passed:true});
 }
-report.passed=true;await writeFile('reports/stat-copy/catalogue-validation.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
+report.passed=true;await mkdir('reports/stat-copy',{recursive:true});await writeFile('reports/stat-copy/catalogue-validation.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));

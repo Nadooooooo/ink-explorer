@@ -36,7 +36,7 @@ for(const engine of (process.env.CHART_LAYOUT_ENGINES||'chromium,firefox,webkit'
     for(const tick of geometry.y)assert(tick.left>=0 && tick.right<geometry.plot.left && tick.top>=geometry.plot.top-1 && tick.bottom<=geometry.plot.bottom+1,'Y labels fit next to the plot');
     for(let index=0;index<geometry.x.length;index++){const tick=geometry.x[index];assert(tick.left>=-1 && tick.right<=profile.width+1);if(index)assert(tick.left>=geometry.x[index-1].right,'Date labels do not collide');}
     assert.equal(new Set(geometry.y.map(tick=>tick.text)).size,geometry.y.length,'Axis labels distinguish tick values');
-    const valueLines=await page.locator('.stat-chart-value').evaluate(element=>{const range=document.createRange();range.selectNodeContents(element);return [...range.getClientRects()].map(rect=>rect.top)});
+    const valueLines=await page.locator('.stat-chart-value').evaluate(element=>{const range=document.createRange();range.selectNodeContents(element);return [...range.getClientRects()].filter(rect=>rect.width>0).map(rect=>rect.top)});
     assert(valueLines.every(top=>Math.abs(top-valueLines[0])<1),'Current value and unit stay together on one line');
     const startDate=new Date(Date.now()-(values.length-1)*86400000).toISOString().slice(0,10);
     const firstTitle=await page.locator('.chart-x-axis span').first().getAttribute('title');

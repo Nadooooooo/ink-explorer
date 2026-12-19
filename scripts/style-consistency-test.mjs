@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
+import { collectColours, inPalette } from './ink-palette.mjs';
 import { nftContract, nftInstance, sampleNftHolder } from './public-nft-fixture.mjs';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:4188';
 const output = process.env.STYLE_REVIEW_DIR || 'screenshots/style-review';
 const widths = (process.env.STYLE_WIDTHS || '320,390,768,1440,1920').split(',').map(Number);
+// The dark theme repeats every page on one phone and one desktop width.
+const darkWidths = (process.env.STYLE_DARK_WIDTHS ?? '390,1440').split(',').filter(Boolean).map(Number);
 const failures = [], results = [], negativeControls = [];
 await mkdir(output, { recursive: true });
 const api = path => fetch(base + path).then(response => response.json());
@@ -13,10 +16,13 @@ const [overview, tokens, pools] = await Promise.all([api('/api/overview'), api('
 const nftHolder = await sampleNftHolder(base);
 const routes = [
   ['home', '/'], ['blocks', '/blocks'], ['transactions', '/txs'], ['filtered-activity','/txs?activity=filtered'], ['tokens', '/tokens'], ['pools', '/pools'],
-  ['contracts', '/contracts'], ['analytics', '/analytics'], ['advanced', '/advanced'], ['developers', '/developers'], ['network', '/network'], ['search', '/search?q=WETH'],
+  ['contracts', '/contracts'], ['analytics', '/analytics'], ['advanced', '/advanced'], ['developers', '/developers'], ['network', '/network'], ['usage', '/usage'], ['search', '/search?q=WETH'],
   ['block', `/block/${overview.blocks[0].height}`], ['transaction', `/tx/${overview.transactions[0].hash}`],
   ['address', `/address/${overview.transactions[0].from.hash}`], ['token', `/token/${tokens.items[0].address_hash}`], ['pool', `/pools/${pools.items[0].pool_id}`],
   ['nft', `/token/${nftContract}/instance/${nftInstance}`], ['not-found', '/missing-page'],
+  ['internal-txs', '/internal-txs'], ['deposits', '/deposits'], ['withdrawals', '/withdrawals'], ['batches', '/batches'], ['dispute-games', '/dispute-games'], ['ops', '/ops'],
+  ['accounts', '/accounts'], ['name-services', '/name-services'], ['token-transfers', '/token-transfers'], ['gas-tracker', '/gas-tracker'], ['apps', '/apps'], ['app', '/apps/ecosystem-nado'],
+  ['app-legacy', '/apps/across-protocol'], ['contract-verification', '/contract-verification'], ['public-tags', '/public-tags/submit'], ['approvals', '/approvals'],
   ['contract-source', '/address/0x4200000000000000000000000000000000000006', 'Contract source'],
   ['nft-collection', `/address/${nftHolder}`, 'NFTs'],
   ['transaction-input', `/tx/${overview.transactions[0].hash}`, 'Input data'],
@@ -32,7 +38,12 @@ function collectStyleAudit() {
       if (scope) probe.style.setProperty(token, getComputedStyle(scope).getPropertyValue(token));
       return getComputedStyle(probe)[property];
     };
-    probe.style.fontFamily = '"Ink Language Names Devanagari", "Ink Language Names Bengali", "Plus Jakarta Sans Variable", Arial, sans-serif';
+    // Two builds exist: the distributable one, and an operator's private one
+    // with their own licensed Satoshi. Each has exactly one picker font stack.
+    const privateFont = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').includes('Satoshi');
+    probe.style.fontFamily = privateFont
+      ? '"Ink Number Space", "Ink Language Names Devanagari", "Ink Language Names Bengali", "Satoshi", "Plus Jakarta Sans Variable", "Noto Sans Devanagari Variable", "Noto Sans Bengali Variable", Arial, sans-serif'
+      : '"Ink Language Names Devanagari", "Ink Language Names Bengali", "Plus Jakarta Sans Variable", Arial, sans-serif';
     const languageFontContract = getComputedStyle(probe).fontFamily;
     const visible = el => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
     const families = [
@@ -46,14 +57,14 @@ function collectStyleAudit() {
       ['selectors', '.language-picker select,.pool-filter-grid select,.pool-pagination select,.chart-range select,.section-picker select', { fontFamily: '--font-ui' }],
       ['mobile-sections', '.section-picker select', { borderTopLeftRadius: '--radius-control', borderTopColor: '--line', backgroundColor: '--surface-muted' }],
       ['code', '.code-panel pre,.contract-source pre,.raw-metadata pre,.nft-json pre', { backgroundColor: '--surface-code', color: '--text-on-dark', fontFamily: '--font-mono' }],
-      ['errors', '.error-state', { borderTopLeftRadius: '--radius-panel' }],
+      ['errors', '.error-state:not(.table-shell *, .data-ledger *)', { borderTopLeftRadius: '--radius-panel' }],
       ['cached-data', '.data-freshness', { backgroundColor: '--surface-warning', borderTopColor: '--border-warning', color: '--text-warning', borderTopLeftRadius: '--radius-card' }],
       ['empty-chart', '.chart-empty', { backgroundColor: '--surface-muted', borderTopLeftRadius: '--radius-inset' }],
       ['copy-buttons', '.copy-button', { borderTopLeftRadius: '--radius-inset' }],
       ['loading', '.loading', { borderTopLeftRadius: '--radius-panel', backgroundColor: '--surface-panel' }],
       ['selected-segment', '.period-switch button.active', { backgroundColor: '--action-fill', backgroundImage: 'none', borderTopLeftRadius: '--radius-inset' }],
       ['segmented', '.tabs,.period-switch', { borderTopLeftRadius: '--radius-control', backgroundColor: '--surface-muted' }],
-      ['status', '.status', { borderTopLeftRadius: '--radius-pill', fontFamily: '--font-mono' }],
+      ['status', '.status', { borderTopLeftRadius: '--radius-pill', fontFamily: '--font-ui' }],
     ];
     for (const [family, selector, properties] of families) {
       const elements = [...document.querySelectorAll(selector)].filter(visible);
@@ -85,7 +96,7 @@ function collectStyleAudit() {
           if (property === 'backgroundColor' && el.matches('.stats-chart-card .stat-chart')) contract = 'transparent';
           if (property === 'borderTopLeftRadius' && innerWidth <= 760 && el.matches('.header-search-field .global-search')) contract = '16px';
           if (property === 'borderTopLeftRadius' && el.matches('.ledger-top-pagination > button')) contract = '10px';
-          if (el.matches('.nft-json') && property === 'borderTopLeftRadius') contract = '--radius-card';
+          if (el.matches('.nft-json,.nft-instance-page .nft-detail') && property === 'borderTopLeftRadius') contract = '--radius-card';
           if (el.matches('.nft-json pre') && property === 'backgroundColor') contract = '--surface-muted';
           if (el.matches('.nft-json pre') && property === 'color') contract = '--ink';
           const target = expected(property, contract, languageSelect ? el.closest('.language-picker') : undefined);
@@ -102,12 +113,13 @@ function collectStyleAudit() {
     }
     const nativeButtons = [...document.querySelectorAll('main button,main a.explorer-link')].filter(visible).filter(el => ['outset', 'inset'].includes(getComputedStyle(el).borderTopStyle)).map(el => el.outerHTML.slice(0, 160));
     const fonts = [...document.querySelectorAll('main button,main a.explorer-link,main input,main select')].filter(visible).filter(el => !/Plus Jakarta Sans|DM Mono/.test(getComputedStyle(el).fontFamily)).map(el => ({ selector: el.tagName + '.' + el.className, font: getComputedStyle(el).fontFamily }));
-    const headings = [...document.querySelectorAll('main h1:not(.mono),main h2:not(.mono),main h3:not(.mono)')].filter(visible).filter(el => !getComputedStyle(el).fontFamily.includes('Plus Jakarta Sans')).map(el => el.textContent);
+    const headings = [...document.querySelectorAll('main h1:not(.mono),main h2:not(.mono),main h3:not(.mono)')].filter(visible).filter(el => !getComputedStyle(el).fontFamily.includes(privateFont ? 'Satoshi' : 'Plus Jakarta Sans')).map(el => el.textContent);
     const overflow = document.documentElement.scrollWidth - innerWidth;
     probe.remove();
     return { checks, counts, fonts, headings, nativeButtons, overflow, languagePickerFonts };
 }
 async function chooseSection(page, label) {
+  await page.waitForSelector('.section-picker select');
   const pickerVisible = await page.$eval('.section-picker select', el => el.getClientRects().length > 0);
   if (pickerVisible) {
     const key = await page.$$eval('.section-picker option', (options, label) => options.find(option => option.textContent.trim().toLowerCase() === label.toLowerCase())?.value, label);
@@ -147,13 +159,15 @@ async function verifyLanguageFontGuards(page) {
   }
   if (!utilityVisible) await page.keyboard.press('Escape');
 }
-async function inspect(page, name, width) {
+async function inspect(page, name, width, theme = 'light') {
   const audit = await page.evaluate(collectStyleAudit);
+  const offPalette = Object.entries(await page.evaluate(collectColours)).filter(([key]) => !inPalette(key.split(' ')[0], theme));
+  if (offPalette.length) failures.push(`${name} ${width}px ${theme}: outside the Ink palette ${JSON.stringify(offPalette.slice(0, 8))}`);
   for (const check of audit.checks) failures.push(`${name} ${width}px: ${JSON.stringify(check)}`);
   if (audit.fonts.length || audit.headings.length || audit.nativeButtons.length || audit.overflow > 1) failures.push(`${name} ${width}px: font or overflow ${JSON.stringify(audit)}`);
-  const proof = `after-${name}-${width}.png`;
+  const proof = `after-${name}-${width}${theme === 'dark' ? '-dark' : ''}.png`;
   if (width === 390 || width === 1440) await page.screenshot({ path: `${output}/${proof}`, fullPage: true });
-  results.push({ name, width, ...audit, proof: width === 390 || width === 1440 ? proof : null });
+  results.push({ name, width, theme, offPalette, ...audit, proof: width === 390 || width === 1440 ? proof : null });
 }
 try {
   for (const width of widths) {
@@ -166,7 +180,7 @@ try {
         await page.waitForFunction(() => !document.querySelector('.address-activity .loading,.code-panel .loading'));
         await new Promise(resolve => setTimeout(resolve, 500));
       }
-      if (name === 'nft') { await chooseSection(page, 'Metadata'); await page.waitForSelector('.nft-json pre'); }
+      if (name === 'nft') { await chooseSection(page, 'Metadata'); await page.waitForSelector('.nft-json pre'); await new Promise(resolve => setTimeout(resolve, 250)); }
       await inspect(page, name, width);
       if (name === 'home' && width === widths[0]) await verifyLanguageFontGuards(page);
     }
@@ -242,9 +256,26 @@ try {
     await page.close();
     console.log(`Style families checked at ${width}px.`);
   }
+  for (const width of darkWidths) {
+    const page = await browser.newPage();
+    await page.setViewport({ width, height: width < 500 ? 844 : 1000, isMobile: width < 500, hasTouch: width < 500 });
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+    for (const [name, route, tab] of routes) {
+      await page.goto(base + route, { waitUntil: 'networkidle0', timeout: 30000 });
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', `${name} follows the dark preference`);
+      if (tab) {
+        await chooseSection(page, tab);
+        await page.waitForFunction(() => !document.querySelector('.address-activity .loading,.code-panel .loading'));
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      await inspect(page, name, width, 'dark');
+    }
+    await page.close();
+    console.log(`Dark theme checked at ${width}px.`);
+  }
 } finally {
   await browser.close();
   await writeFile(`${output}/results.json`, JSON.stringify({ recordedAt: new Date().toISOString(), routes, results, failures, negativeControls }, null, 2));
 }
 assert.deepEqual(failures, [], failures.slice(0, 40).join('\n'));
-console.log(`Style consistency test passed (${routes.length} route states + selected/loading/error/empty/empty-chart states × ${widths.length} formats; tokens, typography, hover, focus and visual proofs).`);
+console.log(`Style consistency test passed (${routes.length} route states + selected/loading/error/empty/empty-chart states × ${widths.length} formats, ${routes.length} dark states × ${darkWidths.length} formats; Ink palette, tokens, typography, hover, focus and visual proofs).`);

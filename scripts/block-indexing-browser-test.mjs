@@ -168,7 +168,8 @@ async function run(browser, engine, prefix, scenario, profile = profiles[1]) {
       if (kind === 'transactions') assert.equal(await page.locator('.detail-header h1').count(), 1, 'A transaction outage retains the real block');
       const originalUrl = page.url();
       const initialRequests = count(kind); await advance(6500);
-      assert.equal(count(kind), initialRequests, 'Real errors do not silently enter the indexing retry loop');
+      assert.equal(count(kind), initialRequests + 1, 'A refusal is read again once after five seconds, not at the pace of an unfinished index');
+      assert.equal(await page.locator('.block-indexing').count(), 0, 'A second refusal is not relabelled either');
       blockMode = txMode = 'ready'; await resourceError(page, kind).getByRole('button').click(); await healthy();
       assert.equal(await marker(), identity, 'Retry stays in the same document');
       assert.equal(new URL(page.url()).pathname, new URL(originalUrl).pathname, 'Retry retains the current block route');

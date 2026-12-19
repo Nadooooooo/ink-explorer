@@ -3,3 +3,6 @@
 .chart-axis-unavailable,.chart-value-mask { visibility:hidden; }
 .chart-value-cell { position:relative; display:block; }
 .chart-value-unavailable { position:absolute; inset-block-start:0; inset-inline-start:0; }
+/* The reduced-motion reset gives every element a 0.01ms transition. On a path it
+   would animate the geometry itself and let a resized curve leave its card. */
+.sparkline,.sparkline * { transition:none!important; }

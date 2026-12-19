@@ -31,7 +31,11 @@ import { searchQuery } from "./search-query.mjs";
 import { validPoolPath } from "./pool-path.mjs";
 import { acceptsBlockIndexing, proveBlockIndexing, acceptsTransactionIndexing, proveTransactionIndexing, UpstreamHttpError } from "./block-indexing.mjs";
 import {createTransactionCore,firstTransactionResponse} from './transaction-core.mjs';
+import {createReceiptArchive,createTransactionWalk} from './transaction-walk.mjs';
 import {dappsResponse} from './dapps-response.mjs';
+import {createChainFacts} from './chain-facts.mjs';
+import {fillTokenLogos} from './token-logos.mjs';
+import {createStateBalances} from './state-balances.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -58,16 +62,22 @@ const configuredPublicUrl = process.env.PUBLIC_URL?.replace(/\/$/, "");
 const browserOrigin = process.env.EXPLORER_BROWSER_ORIGIN?.trim().replace(/\/$/, "");
 const rpcUrl = process.env.INK_RPC || `http://127.0.0.1:${testnet ? 8645 : 8545}`;
 const currentTransaction=createTransactionCore({chainId,localUrl:rpcUrl});
+const chainFacts=createChainFacts({localUrl:rpcUrl});
+// The address book describes mainnet contracts only.
+const withLogos=value=>testnet?value:fillTokenLogos(value);
+const stateBalances=createStateBalances({localUrl:rpcUrl});
 const currentAddressBalance=createCurrentAddressBalance({chainId,rpc:(method,params,signal)=>rpc(rpcUrl,method,params,signal)});
 const opNodeRpc = process.env.INK_OP_NODE_RPC || `http://127.0.0.1:${testnet ? 9645 : 9545}`;
 const metricsUrl = process.env.INK_METRICS_URL || `http://127.0.0.1:${testnet ? 9101 : 9001}/metrics`;
 const nodeDataDir = process.env.INK_NODE_DATA_DIR?.trim();
+const receiptArchive=createReceiptArchive({url:process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com")});
 const contractRpc = createContractRpc({ localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   browserOrigin });
 const approvals = createApprovals({ localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   logsUrl: process.env.BLOCKSCOUT_LOGS_API || new URL("/api", explorerApi).href,
+  filtersUrl: `${explorerApi.replace(/\/$/, "")}/advanced-filters`,
   browserOrigin, send: json });
 const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json});
 const communityTags = communityTagStore(path.join(root,"data","community-tags",String(chainId)));
@@ -257,8 +267,14 @@ async function fetchJsonUncached(url, timeout, previous, updatedGasOracle = fals
       }
       if(bulkParent)parentRequestGate.observe(response.headers,response.status);
       if (response.ok) {
-        const value = await response.json();
-        return { at: Date.now(), value };
+        try {
+          const value = await response.json();
+          return { at: Date.now(), value };
+        } catch (error) {
+          // Headers arrived, then the body stopped or was cut.
+          if (previous && Date.now() - previous.at < 24 * 60 * 60 * 1000) return { ...previous, stale: true };
+          throw error;
+        }
       }
       // The public index can briefly rate-limit or return gateway errors while
       // catching up. Retry only transient statuses; permanent 4xx responses
@@ -438,7 +454,9 @@ const liveState = {
   blocks: [],
   utilization: null,
 };
-const liveWss = new WebSocketServer({ noServer: true, handleProtocols: protocols => protocols.has("ink-explorer.delta.v1") ? "ink-explorer.delta.v1" : false });
+// Visitors only ever send the word "ping": a long message or an endless queue of
+// answers has no use here and must not reach the memory of the server.
+const liveWss = new WebSocketServer({ noServer: true, maxPayload: 1024, autoPong: false, handleProtocols: protocols => protocols.has("ink-explorer.delta.v1") ? "ink-explorer.delta.v1" : false });
 const transactionQueryBudget = { active:0, requests:0, reset:Date.now()+60000 };
 
 function rpcBlock(block) {
@@ -553,6 +571,25 @@ const nodeSubscription = subscribeHeads({ url:process.env.INK_RPC_WS || `ws://12
   onTransport: value => { liveTransport=value; },
   onHead: header => { void receiveHead(header).catch(()=>{}); },
 });
+// A filter by type asks about the same few contracts in every block.
+const knownCode=new Map();
+async function hasCode(address) {
+  const key=address.toLowerCase(),known=knownCode.get(key);
+  if(known?.until>Date.now())return known.value;
+  const value=(await rpc(rpcUrl,"eth_getCode",[key,"latest"])).length>2;
+  if(knownCode.size>=5000)knownCode.clear();
+  knownCode.set(key,{value,until:Date.now()+600000});
+  return value;
+}
+// Rows read from the node carry bare addresses: add the names already known here,
+// and ask the node itself whether a recipient holds code.
+async function namedTransactions(items) {
+  if(items.every(item=>item.to?.is_contract!=null||item.created_contract||!item.to))return items;
+  const rows=liveIdentities.apply({transactions:items}).transactions;
+  const unknown=[...new Set(rows.filter(item=>item.to&&item.to.is_contract==null).map(item=>item.to.hash))];
+  const code=new Map(await Promise.all(unknown.map(async hash=>[hash,await rpc(rpcUrl,"eth_getCode",[hash,"latest"]).catch(()=>null)])));
+  return rows.map(item=>typeof code.get(item.to?.hash)==='string'?{...item,to:{...item.to,is_contract:code.get(item.to.hash).length>2}}:item);
+}
 async function sampleLive() {
   if (liveSampling) return;
   liveSampling = true;
@@ -579,11 +616,22 @@ async function sampleLive() {
 
 liveWss.on("connection", (socket) => {
   socket.isAlive = true;
+  // A malformed frame closes its own connection. Without a listener it would
+  // end the whole process, and with it every other visitor's page.
+  socket.on("error", () => socket.terminate());
+  // A client that asks without reading the answers is let go, as a slow one.
+  const answers = () => {
+    if (socket.readyState !== WebSocket.OPEN) return false;
+    if (socket.bufferedAmount <= 1024 * 1024) return true;
+    socket.terminate();
+    return false;
+  };
+  socket.on("ping", (data) => { if (answers()) socket.pong(data); });
   socket.on("pong", () => {
     socket.isAlive = true;
   });
   socket.on("message", (payload) => {
-    if (String(payload) === "ping" && socket.readyState === WebSocket.OPEN) {
+    if (String(payload) === "ping" && answers()) {
       socket.send(
         JSON.stringify({ type: "pong", sentAt: new Date().toISOString() }),
       );
@@ -625,7 +673,7 @@ function allowedExplorerPath(suffix) {
     new RegExp(`^smart-contracts/${address}$`),
     /^smart-contracts\/verification\/config$/,
     new RegExp(
-      `^tokens/${address}(?:/(?:transfers|holders|instances(?:/[a-zA-Z0-9_.-]{1,160}(?:/(?:transfers|transfers-count))?)?))?$`,
+      `^tokens/${address}(?:/(?:transfers|holders|counters|instances(?:/[a-zA-Z0-9_.-]{1,160}(?:/(?:transfers|transfers-count))?)?))?$`,
     ),
     /^optimism\/(?:deposits|withdrawals|games|batches)(?:\/(?:count|\d+))?$/,
     /^(?:blocks|transactions)\/optimism-batch\/\d+$/,
@@ -830,13 +878,24 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       transactionQueryBudget.active++;transactionQueryBudget.requests++;
       const deadline=Date.now()+45000;
       try {
-        const result=await queryTransactions(url.searchParams,{get:path=>{
+        const read=async path=>{
           if(res.destroyed || Date.now()>=deadline)throw new Error("Transaction search timed out");
-          return fetchJson(`${explorerApi}${path}`,Math.min(45000,deadline-Date.now()),false,false,path.startsWith('/transactions/'));
+          const value=await fetchJson(`${explorerApi}${path}`,Math.min(45000,deadline-Date.now()),false,false,path.startsWith('/transactions/'));
+          if(Array.isArray(value?.items))liveIdentities.seed(value.items);
+          return value;
+        };
+        const {source="indexed",...result}=await queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,walk:createTransactionWalk({rpc:(method,params)=>rpc(rpcUrl,method,params),get:read,history:receiptArchive}),get:read,node:async row=>{
+          // The event names the method; everything else is the node's own record.
+          const value=await currentTransaction(row.hash);
+          if(!value)return null;
+          const {is_pending_update:_pending,_ink_node_observation:_observation,...parent}=value;
+          return {...parent,method:row.method||parent.method,transaction_index:parent.position};
         }});
-        return json(res,200,{...result,meta:{chainId,source:"indexed",scope:"parent-transactions",sampledAt:new Date().toISOString()}},{"cache-control":"no-store"});
+        result.items=await namedTransactions(result.items);
+        return json(res,200,{...result,meta:{chainId,source,scope:"parent-transactions",sampledAt:new Date().toISOString()}},{"cache-control":"no-store"});
       } catch(error) {
         if(error instanceof ParentSourceBusyError)return json(res,429,{error:error.message},{'retry-after':String(error.retryAfter)});
+        if(error?.name==='AbortError' || error?.name==='TimeoutError' || /search timed out/.test(error.message))return json(res,504,{error:"Transaction search timed out"});
         if(/Invalid cursor|Invalid status|Unsupported transaction|Use token|Invalid activity|selector|address|date|amount|relation/.test(error.message))return json(res,400,{error:error.message});
         throw error;
       } finally {transactionQueryBudget.active--;}
@@ -858,6 +917,9 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         // Never disguise an old filtered page as a successful current query.
         const loadIndexed = () => cached(detailedStats ? `${upstream}#updated-gas-oracle` : upstream, 5000, async () => {
           const value = await fetchJson(upstream, suffix === "advanced-filters" ? 65000 : 12000, suffix !== "advanced-filters", detailedStats);
+          withLogos(await chainFacts.tokenSymbols(value));
+          const changes=/^transactions\/(0x[\da-f]{64})\/state-changes$/i.exec(suffix);
+          if(changes)return stateBalances(value,changes[1]);
           if (!profilePath || !value || typeof value !== 'object') return value;
           const verified = await verifyAddressBalance(value, {chainId,currentBalance:currentAddressBalance,
             rpc:(method, params, signal) => rpc(rpcUrl, method, params, signal),
@@ -944,7 +1006,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
           // Pool market values are refreshed by the UI every ten seconds.
           // Expire slightly earlier so each scheduled request can reach the
           // upstream service while still collapsing concurrent browser hits.
-          await cached(upstream, 8000, () => fetchJson(upstream)),
+          await cached(upstream, 8000, async () => withLogos(await chainFacts.poolFees(await fetchJson(upstream)))),
         );
       } catch (error) {
         // A pool check is a type probe used by every contract page; "not a
@@ -961,7 +1023,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       return json(
         res,
         200,
-        await fetchJson(`${explorerApi}/search?${query}`),
+        withLogos(await chainFacts.tokenSymbols(await fetchJson(`${explorerApi}/search?${query}`))),
       );
     }
     if (url.pathname.startsWith("/api/"))
@@ -989,6 +1051,10 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
     if (!(await staticFile(url.pathname, req, res, url)))
       json(res, 404, { error: "Not found" });
   } catch (error) {
+    // The index answered: this record does not exist. That is not an outage.
+    if (error instanceof UpstreamHttpError && error.status === 404) return json(res, 404, { error: "Not found" });
+    // The index refused the request itself: trying again would not help.
+    if (error instanceof UpstreamHttpError && error.status === 422) return json(res, 400, { error: "Invalid parameters or cursor." });
     json(res, 502, {
       error: error instanceof Error ? error.message : "Upstream unavailable",
     });

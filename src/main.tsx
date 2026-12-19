@@ -4,7 +4,9 @@ import {flushSync} from "react-dom";
 import App from "./App";
 import {afterStartupComposition,captureStartupSearch} from "./startup-search";
 import {loadLocale,isLocale} from "./i18n-browser";
-import {savedLanguage} from "./browser-preferences";
+import {announceLanguage,savedLanguage} from "./browser-preferences";
+import {isEcosystemPath,loadEcosystem} from "./ecosystem-catalogue";
+import {preparePage} from "./page-files";
 import "@fontsource-variable/plus-jakarta-sans/index.css";
 import "@fontsource/dm-mono/400.css";
 import "@fontsource/dm-mono/500.css";
@@ -34,8 +36,13 @@ import "./api-code-mobile.css";
 import "./home-guide.css";
 import "./rolling-count.css";
 import "./initial-page.css";
+import "./usage.css";
+import "./record-details.css";
+import "./touch-comfort.css";
 
-const requested=[new URLSearchParams(location.search).get("lang"),savedLanguage(),navigator.language?.split("-")[0]].find(isLocale) || "en";
+const saved=savedLanguage();
+if(isLocale(saved))announceLanguage(saved);
+const requested=[new URLSearchParams(location.search).get("lang"),saved,navigator.language?.split("-")[0]].find(isLocale) || "en";
 const render=()=>{
   // The saved/browser language can differ from the server document language.
   // Set its direction before the first React paint, not after layout effects.
@@ -50,4 +57,7 @@ const render=()=>{
     delete root.dataset.startupReady;
   });
 };
-loadLocale(requested).then(render).catch(()=>{document.documentElement.dataset.localeFallback="true";render();});
+// The directory is the only page whose content ships as a separate file: its first paint already has it.
+const directory=isEcosystemPath()?loadEcosystem(requested).catch(()=>{}):undefined;
+// Until the code of this page is here the document keeps its own placeholder, for two seconds at most.
+Promise.all([loadLocale(requested),directory,preparePage(location.href,2000)]).then(render).catch(()=>{document.documentElement.dataset.localeFallback="true";render();});

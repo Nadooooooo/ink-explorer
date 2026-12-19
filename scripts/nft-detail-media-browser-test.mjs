@@ -22,7 +22,7 @@ function Fixture(){const [source,setSource]=useState(new URL(location.href).sear
 createRoot(document.getElementById('fixture')).render(React.createElement(Fixture));`;
 const server=await createServer({root,configFile:false,cacheDir:resolve(output,'.vite'),plugins:[react(),{
   name:'nft-media-component-fixture',
-  resolveId(id){if(id==='/__nft-media-entry.jsx')return entry;},
+  resolveId(id){if(id==='/__nft-media-entry.jsx'||id===entry)return entry;},
   load(id){if(id===entry)return entrySource;},
   configureServer(server){server.middlewares.use(async(req,res,next)=>{
     if(!/^\/(?:testnet\/)?__nft-media-fixture(?:\?|$)/.test(req.url||''))return next();

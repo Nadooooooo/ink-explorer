@@ -30,6 +30,19 @@ export function searchResultDestination(item: SearchResult): string {
   if (typeof item.address_hash === "string" && ADDRESS.test(item.address_hash)) {
     return `/${item.type === "token" ? "token" : "address"}/${item.address_hash}`;
   }
+  const operation = item.user_operation_hash;
+  if (typeof operation === "string" && HASH.test(operation)) return `/op/${operation}`;
+  // A name without an address on this network still has its own record.
+  const domain = item.ens_info as { name?: unknown; protocol?: { id?: unknown } } | undefined;
+  if (typeof domain?.name === "string" && domain.name)
+    return `/name-services/domains/${encodeURIComponent(domain.name)}?protocol_id=${encodeURIComponent(String(domain.protocol?.id || "ens"))}`;
+  return "";
+}
+
+export function searchResultTitle(item: SearchResult): string {
+  const named = (value: unknown) => (value && typeof value === "object" ? (value as { name?: unknown }).name : undefined);
+  if (item.type === "block" && item.block_number != null) return `#${item.block_number}`;
+  for (const value of [item.name, named(item.ens_info), named(item.metadata), named(item.address), item.symbol]) if (typeof value === "string" && value.trim()) return value;
   return "";
 }
 

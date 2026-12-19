@@ -1,5 +1,8 @@
 export const explorerCopy: Record<string, Record<string, string>> = {
   es: {
+    slow: "Prioridad baja",
+    average: "Estándar",
+    fast: "Prioridad alta",
     "Ink ecosystem": "Ecosistema de Ink",
     "Browse DeFi, bridges, wallets and tools in the official Ink app directory. Find applications and links for Ink Mainnet.": "Explora aplicaciones DeFi, puentes, monederos y herramientas en el directorio oficial de Ink. Encuentra aplicaciones y enlaces para Ink Mainnet.",
     "Official Ink directory": "Directorio oficial de Ink",
@@ -50,6 +53,9 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     "Send request": "Enviar solicitud",
   },
   pt: {
+    slow: "Prioridade baixa",
+    average: "Padrão",
+    fast: "Prioridade alta",
     "Ink ecosystem": "Ecossistema Ink",
     "Browse DeFi, bridges, wallets and tools in the official Ink app directory. Find applications and links for Ink Mainnet.": "Explore aplicações DeFi, pontes, carteiras e ferramentas no diretório oficial da Ink. Encontre aplicações e ligações para Ink Mainnet.",
     "Official Ink directory": "Diretório oficial da Ink",
@@ -100,6 +106,9 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     "Send request": "Enviar pedido",
   },
   zh: {
+    slow: "低优先级",
+    average: "标准",
+    fast: "高优先级",
     "Ink ecosystem": "Ink 生态系统",
     "Browse DeFi, bridges, wallets and tools in the official Ink app directory. Find applications and links for Ink Mainnet.": "在 Ink 官方应用目录中浏览 DeFi 应用、跨链桥、钱包和工具，查找适用于 Ink Mainnet 的应用和链接。",
     "Official Ink directory": "Ink 官方应用目录",
@@ -150,6 +159,9 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     "Send request": "发送申请",
   },
   ja: {
+    slow: "低優先度",
+    average: "標準",
+    fast: "高優先度",
     "Ink ecosystem": "Ink エコシステム",
     "Browse DeFi, bridges, wallets and tools in the official Ink app directory. Find applications and links for Ink Mainnet.": "Ink 公式アプリディレクトリで DeFi、ブリッジ、ウォレット、ツールを閲覧し、Ink Mainnet に対応するアプリやリンクを探せます。",
     "Official Ink directory": "Ink 公式アプリディレクトリ",
@@ -200,6 +212,9 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     "Send request": "申請を送信",
   },
   ru: {
+    slow: "Низкий приоритет",
+    average: "Стандартный",
+    fast: "Высокий приоритет",
     "Ink ecosystem": "Экосистема Ink",
     "Browse DeFi, bridges, wallets and tools in the official Ink app directory. Find applications and links for Ink Mainnet.": "В официальном каталоге Ink собраны приложения DeFi, мосты, кошельки и другие инструменты. Найдите приложения и ссылки для Ink Mainnet.",
     "Official Ink directory": "Официальный каталог Ink",
@@ -250,6 +265,9 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     "Send request": "Отправить заявку",
   },
   ar: {
+    slow: "أولوية منخفضة",
+    average: "قياسية",
+    fast: "أولوية عالية",
     "Ink ecosystem": "منظومة Ink",
     "Browse DeFi, bridges, wallets and tools in the official Ink app directory. Find applications and links for Ink Mainnet.": "تصفّح تطبيقات التمويل اللامركزي والجسور والمحافظ والأدوات في دليل Ink الرسمي. اعثر على تطبيقات شبكة Ink Mainnet وروابطها.",
     "Official Ink directory": "دليل تطبيقات Ink الرسمي",
@@ -300,6 +318,9 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     "Send request": "إرسال الطلب",
   },
   hi: {
+    slow: "कम प्राथमिकता",
+    average: "मानक",
+    fast: "उच्च प्राथमिकता",
     "Ink ecosystem": "Ink इकोसिस्टम",
     "Browse DeFi, bridges, wallets and tools in the official Ink app directory. Find applications and links for Ink Mainnet.": "Ink की आधिकारिक ऐप डायरेक्टरी में DeFi ऐप, ब्रिज, वॉलेट और टूल देखें। Ink Mainnet के लिए ऐप और उनके लिंक खोजें।",
     "Official Ink directory": "Ink की आधिकारिक ऐप डायरेक्टरी",
@@ -350,6 +371,9 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     "Send request": "अनुरोध भेजें",
   },
   bn: {
+    slow: "কম অগ্রাধিকার",
+    average: "মানক",
+    fast: "উচ্চ অগ্রাধিকার",
     "Ink ecosystem": "Ink ইকোসিস্টেম",
     "Browse DeFi, bridges, wallets and tools in the official Ink app directory. Find applications and links for Ink Mainnet.": "Ink-এর অফিসিয়াল অ্যাপ তালিকায় DeFi অ্যাপ, ব্রিজ, ওয়ালেট ও টুল দেখুন। Ink Mainnet-এর অ্যাপ ও সেগুলোর লিঙ্ক খুঁজে নিন।",
     "Official Ink directory": "Ink-এর অফিসিয়াল অ্যাপ তালিকা",
@@ -471,7 +495,7 @@ export const explorerCopy: Record<string, Record<string, string>> = {
       "Seuls les journaux correspondant à l’exécution de cette opération sont affichés.",
     "No matching records on this page; continue to the next page.":
       "Aucun résultat correspondant sur cette page ; consultez la suivante.",
-    "Explorer tools": "Outils de l’explorer",
+    "Explorer tools": "Outils de l’explorateur",
     "Top accounts": "Principaux comptes",
     "Internal transactions": "Transactions internes",
     "Token transfers": "Transferts de jetons",
@@ -597,7 +621,7 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     "Standard input exceeds 2 MiB":
       "Les données de compilation dépassent 2 Mio",
     "Proposals are reviewed by this explorer’s operators before public display. Contact details are kept in the private review queue.":
-      "Les propositions sont examinées par les opérateurs de cet explorer avant publication. Vos coordonnées restent dans la file privée de modération.",
+      "Les propositions sont examinées par les opérateurs de cet explorateur avant publication. Vos coordonnées restent dans la file privée de modération.",
     "Your name": "Votre nom",
     Email: "E-mail",
     "Company name": "Nom de l’entreprise",

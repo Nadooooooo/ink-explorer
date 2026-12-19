@@ -1,0 +1,212 @@
+{
+  "block": {
+    "base_fee_per_gas": "301",
+    "burnt_fees": "182852985",
+    "burnt_fees_percentage": 0.6165652115872371,
+    "difficulty": "0",
+    "gas_limit": "30000000",
+    "gas_target_percentage": -87.8503,
+    "gas_used": "607485",
+    "gas_used_percentage": 2.02495,
+    "hash": "0x6c1497ca0aa18834b12f90b08af880c4ffa9647723e56ecffb61f9f22d94f502",
+    "height": 58777304,
+    "internal_transactions_count": null,
+    "is_pending_update": false,
+    "miner": {
+      "ens_domain_name": null,
+      "hash": "0x4200000000000000000000000000000000000011",
+      "implementations": [
+        {
+          "address_hash": "0xb178cdAa8336f25624A63C049EdB5AF7ca36C2dA",
+          "name": "SequencerFeeVault"
+        }
+      ],
+      "is_contract": true,
+      "is_scam": false,
+      "is_verified": true,
+      "metadata": null,
+      "name": "Proxy",
+      "private_tags": [],
+      "proxy_type": "eip1967",
+      "public_tags": [],
+      "reputation": "ok",
+      "watchlist_names": []
+    },
+    "nonce": "0x0000000000000000",
+    "parent_hash": "0x1eb191aec8ba885ca776e70ae1197fbc8529f6437ec1dfb4b9adbd615a57e66a",
+    "priority_fee": "29487776825",
+    "rewards": [
+      {
+        "reward": "29473861595",
+        "type": "validator"
+      }
+    ],
+    "size": 4248,
+    "timestamp": "2026-10-17T22:21:55.000000Z",
+    "total_difficulty": null,
+    "transaction_fees": "29656714580",
+    "transactions_count": 4,
+    "type": "block",
+    "uncles_hashes": [],
+    "withdrawals_count": null
+  },
+  "tx": {
+    "priority_fee": null,
+    "raw_input": "0x3db6be2b00001148000c5f4f0000000000000003000000006ad3f4b3000000000190033800000000000000000000000000000000000000000000000000000000048266c20000000000000000000000000000000000000000000000000000000000316eb74d1abb73fa96bb360eb3a895931c322c819bb903c252249decd826ad22b8eb330000000000000000000000006db6161fc5662450e801398bad62dd9921216b980000000000000000000000000190",
+    "is_pending_update": false,
+    "result": "success",
+    "hash": "0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f",
+    "max_fee_per_gas": null,
+    "revert_reason": null,
+    "confirmation_duration": [
+      0,
+      1000
+    ],
+    "transaction_burnt_fee": null,
+    "type": 126,
+    "token_transfers_overflow": null,
+    "confirmations": 7,
+    "position": 0,
+    "max_priority_fee_per_gas": null,
+    "transaction_tag": null,
+    "created_contract": null,
+    "value": "0",
+    "from": {
+      "ens_domain_name": null,
+      "hash": "0xDeaDDEaDDeAdDeAdDEAdDEaddeAddEAdDEAd0001",
+      "implementations": [],
+      "is_contract": false,
+      "is_scam": false,
+      "is_verified": null,
+      "metadata": null,
+      "name": null,
+      "private_tags": [],
+      "proxy_type": null,
+      "public_tags": [],
+      "reputation": "ok",
+      "watchlist_names": []
+    },
+    "gas_used": "46230",
+    "status": "ok",
+    "to": {
+      "ens_domain_name": null,
+      "hash": "0x4200000000000000000000000000000000000015",
+      "implementations": [
+        {
+          "address_hash": "0x6a97C5D55A21265326150Efe12FC30Fb21cbff56",
+          "name": "L1Block"
+        }
+      ],
+      "is_contract": true,
+      "is_scam": false,
+      "is_verified": true,
+      "metadata": null,
+      "name": "Proxy",
+      "private_tags": [],
+      "proxy_type": "eip1967",
+      "public_tags": [],
+      "reputation": "ok",
+      "watchlist_names": []
+    },
+    "authorization_list": [],
+    "method": "setL1BlockValuesJovian",
+    "fee": {
+      "type": "actual",
+      "value": "0"
+    },
+    "gas_limit": "1000000",
+    "gas_price": "0",
+    "decoded_input": {
+      "method_call": "setL1BlockValuesJovian()",
+      "method_id": "3db6be2b",
+      "parameters": []
+    },
+    "fhe_operations_count": 0,
+    "token_transfers": null,
+    "base_fee_per_gas": "301",
+    "timestamp": "2026-10-17T22:21:55.000000Z",
+    "nonce": 58777334,
+    "historic_exchange_rate": null,
+    "transaction_types": [
+      "contract_call",
+      "op_stack_l1_attributes_transaction"
+    ],
+    "exchange_rate": "2385.5",
+    "block_number": 58777304,
+    "has_error_in_internal_transactions": false
+  },
+  "results": [
+    {
+      "site": "ours",
+      "kind": "block",
+      "width": 390,
+      "url": "https://inkexplorer.xyz/block/0x6c1497ca0aa18834b12f90b08af880c4ffa9647723e56ecffb61f9f22d94f502",
+      "text": "Skip to content\nETH\n$2,386\n0.001 Gwei\nNetwork\nInk Mainnet\nInk Sepolia\nEXPLORER\nBLOCK\n#58,777,304\nCONFIRMED\n\nProduced 18 sec. ago · 10/17/2026, 10:21:55 PM\n\nBlock hash\n0x6c1497ca0aa18834b12f90b08af880c4ffa9647723e56ecffb61f9f22d94f502\nTransactions\n4\nGas used\n607,485 (2.02%)\nGas limit\n30,000,000\nBase fee\n301 wei\nL2 fees\n0.00000002965671458 ETH\nSize\n4 KB\nParent block\n0x1eb191aec8ba885ca776e70ae1197fbc8529f6437ec1dfb4b9adbd615a57e66a\nTransactions in this block\n4 total\nContract interaction\n0x54cf6…f491f\n18 sec. ago\nsetL1BlockValuesJovian\nblock\n58,777,304\nFrom\n0xDeaDD…d0001\nTo\nL1Block\n0 ETH\nFee 0 ETH\ntoken transfer\n0x7860c…a30c2\n18 sec. ago\nsafeTransferFrom\nblock\n58,777,304\nFrom\n0x67F27…99AD2\nTo\nUnits\n0 ETH\nFee 0.000000011 ETH\nContract interaction\n0xd401d…bd791\n18 sec. ago\n0x00000000\nblock\n58,777,304\nFrom\n0x73fD2…8E0BF\nTo\n0x5416f…Cfc92\n0 ETH\nFee 0.000000024 ETH\nContract interaction\n0x46ae3…134a9\n18 sec. ago\n0x00000000\nblock\n58,777,304\nFrom\n0xC4459…5F794\nTo\n0x5416f…Cfc92\n0 ETH\nFee 0.000000007 ETH\nEXPLORER\n\nAn open source explorer for the Ink community.\n\nEXPLORE\nBlocks\nTransactions\nPools\nAnalytics\nExplorer tools\nBUILD\nDeveloper access\nInk documentation",
+      "overflow": false,
+      "captured": true
+    },
+    {
+      "site": "ours",
+      "kind": "transaction",
+      "width": 390,
+      "url": "https://inkexplorer.xyz/tx/0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f",
+      "text": "Skip to content\nETH\n$2,386\n0.001 Gwei\nNetwork\nInk Mainnet\nInk Sepolia\nEXPLORER\nTRANSACTION\n0x54cf62fbee02…1497b87f491f\nSUCCESS\n\n0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f\n\nSection\nOverview\nToken transfers\nAsset flows\nUser operations\nInternal calls\nLogs\nState changes\nRaw trace\nInput data\nL2 fees\nTransaction hash\n0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f\nblock\n58,777,304 · 12 confirmations\nTimestamp\n10/17/2026, 10:21:55 PM (20 sec. ago)\nFrom\n0xDeaDDEaDDeAdDeAdDEAdDEaddeAddEAdDEAd0001\nTo\nL1Block\nValue\n0 ETH\nTransaction fee\n0 ETH\nGas used\n46,230 / 1,000,000\nGas price\n0 wei\nMethod\nSETL1BLOCKVALUESJOVIAN\nNonce\n58,777,334\nEXPLORER\n\nAn open source explorer for the Ink community.\n\nEXPLORE\nBlocks\nTransactions\nPools\nAnalytics\nExplorer tools\nBUILD\nDeveloper access\nInk documentation",
+      "overflow": false,
+      "captured": true
+    },
+    {
+      "site": "reference",
+      "kind": "block",
+      "width": 390,
+      "url": "https://explorer.inkonchain.com/block/0x6c1497ca0aa18834b12f90b08af880c4ffa9647723e56ecffb61f9f22d94f502",
+      "text": "Chains\n|\nETH $2,385.50\nDeFi\nLog in\n\nLaunch your own fully functioning blockchain explorer in minutes. Deploy now\n\nBlock #58777304\nMiner\nSequencerFeeVault\nDetails\nTransactions\nInternal txns\nBlock height\n58777304\nSize\n4,248\nTimestamp\n25s ago\n|\nLocal\nUTC\nUnix\nOct 17 2026 22:21:55 (+00:00 UTC)\nTransactions\n4 txns in this block\nMiner\nSequencerFeeVault\nGas used\n607,485\n2.02%\n|\n-87.85%\nGas limit\n30,000,000\nBase fee per gas\n0.000000000000000301\n ETH\n(\n0.000000301\n Gwei)\nBurnt fees\n0.000000000182852985\n ETH\n0.62%\nPriority fee / Tip\n0.000000029487776825\n ETH\nView details\nMade with\n\nScan, inspect, and analyze EVM based blockchains with Blockscout, a blockchain explorer for Ethereum networks.\n\nBackend: v11.3.3\n\nFrontend: v2.12.0\n\nCopyright © Blockscout Limited 2023-2026\n\nThis site is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.\nContribute\nPRO API\nAutoscout\nDocs\nX\nDiscord\nAll chains",
+      "overflow": false,
+      "captured": true
+    },
+    {
+      "site": "reference",
+      "kind": "transaction",
+      "width": 390,
+      "url": "https://explorer.inkonchain.com/tx/0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f",
+      "text": "Chains\n|\nETH $2,385.50\nDeFi\nLog in\n\nLaunch your own fully functioning blockchain explorer in minutes. Deploy now\n\nTransaction details\nDetails\nAsset Flows\nToken transfers\nUser operations\nInternal txns\nLogs\nState\nRaw trace\nTransaction hash\n0x54cf62fbee0284d55ecfcb9a65d50b9...491f\nStatus and method\nSuccess\nsetL1BlockValuesJovian\nBlock\n58777304\n|\n17 Block confirmations\nTimestamp\n28s ago\n|\nLocal\nUTC\nUnix\nOct 17 2026 22:21:55 (+00:00 UTC)\nConfirmed within <= 1 secs\nFrom\n0xDeaDDEaDDeAdDeAdDEAdDEad...0001\nInteracted with contract\nL1Block\nValue\n0\n ETH\n(\n$0\n)\nTransaction fee\n0\n ETH\n(\n$0\n)\nGas price\n0\n ETH\n(\n0\n Gwei)\nGas usage & limit by txn\n46,230\n|\n1,000,000\n4.62%\nGas fees (Gwei)\nBase: \n0.0000003\nL1 gas used by txn\n\n1,821\n\nL1 gas price\n0.00000000007565485\n ETH\n(\n0.07565485\n Gwei)\nL1 fee\n0\n ETH\n(\n$0\n)\nL1 fee scalar\n\n0\n\nView details\nMade with\n\nScan, inspect, and analyze EVM based blockchains with Blockscout, a blockchain explorer for Ethereum networks.\n\nBackend: v11.3.3\n\nFrontend: v2.12.0\n\nCopyright © Blockscout Limited 2023-2026\n\nThis site is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.\nContribute\nPRO API\nAutoscout\nDocs\nX\nDiscord\nAll chains",
+      "overflow": false,
+      "captured": true
+    },
+    {
+      "site": "ours",
+      "kind": "block",
+      "width": 1440,
+      "url": "https://inkexplorer.xyz/block/0x6c1497ca0aa18834b12f90b08af880c4ffa9647723e56ecffb61f9f22d94f502",
+      "text": "Skip to content\nETH\n$2,386\n0.001 Gwei\nNetwork\nInk Mainnet\nInk Sepolia\nLanguage\nEnglish\n中文\nहिन्दी\nEspañol\nFrançais\nالعربية\nবাংলা\nPortuguês\nРусский\n日本語\nAppearance\nSystem theme\nLight theme\nDark theme\nEXPLORER\nBlockchain\nTokens\nCharts & stats\nDapps\nAPI\nBLOCK\n#58,777,304\nCONFIRMED\n\nProduced 30 sec. ago · 10/17/2026, 10:21:55 PM\n\nBlock hash\n0x6c1497ca0aa18834b12f90b08af880c4ffa9647723e56ecffb61f9f22d94f502\nTransactions\n4\nGas used\n607,485 (2.02%)\nGas limit\n30,000,000\nBase fee\n301 wei\nL2 fees\n0.00000002965671458 ETH\nSize\n4 KB\nParent block\n0x1eb191aec8ba885ca776e70ae1197fbc8529f6437ec1dfb4b9adbd615a57e66a\nTransactions in this block\n4 total\nContract interaction\n0x54cf6…f491f\n31 sec. ago\nsetL1BlockValuesJovian\n58,777,304\n0xDeaDD…d0001\nL1Block\n0 ETH\n0 ETH\ntoken transfer\n0x7860c…a30c2\n31 sec. ago\nsafeTransferFrom\n58,777,304\n0x67F27…99AD2\nUnits\n0 ETH\n0.000000011 ETH\nContract interaction\n0xd401d…bd791\n31 sec. ago\n0x00000000\n58,777,304\n0x73fD2…8E0BF\n0x5416f…Cfc92\n0 ETH\n0.000000024 ETH\nContract interaction\n0x46ae3…134a9\n31 sec. ago\n0x00000000\n58,777,304\n0xC4459…5F794\n0x5416f…Cfc92\n0 ETH\n0.000000007 ETH\nEXPLORER\n\nAn open source explorer for the Ink community.\n\nEXPLORE\nBlocks\nTransactions\nPools\nAnalytics\nExplorer tools\nBUILD\nDeveloper access\nInk documentation",
+      "overflow": false,
+      "captured": true
+    },
+    {
+      "site": "ours",
+      "kind": "transaction",
+      "width": 1440,
+      "url": "https://inkexplorer.xyz/tx/0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f",
+      "text": "Skip to content\nETH\nN/A\n0.001 Gwei\nNetwork\nInk Mainnet\nInk Sepolia\nLanguage\nEnglish\n中文\nहिन्दी\nEspañol\nFrançais\nالعربية\nবাংলা\nPortuguês\nРусский\n日本語\nAppearance\nSystem theme\nLight theme\nDark theme\nEXPLORER\nBlockchain\nTokens\nCharts & stats\nDapps\nAPI\nTRANSACTION\n0x54cf62fbee02…1497b87f491f\nSUCCESS\n\n0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f\n\nOverview\nToken transfers\nAsset flows\nUser operations\nInternal calls\nLogs\nState changes\nRaw trace\nInput data\nL2 fees\nTransaction hash\n0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f\nblock\n58,777,304 · 12 confirmations\nTimestamp\n10/17/2026, 10:21:55 PM (32 sec. ago)\nFrom\n0xDeaDDEaDDeAdDeAdDEAdDEaddeAddEAdDEAd0001\nTo\nL1Block\nValue\n0 ETH\nTransaction fee\n0 ETH\nGas used\n46,230 / 1,000,000\nGas price\n0 wei\nMethod\nSETL1BLOCKVALUESJOVIAN\nNonce\n58,777,334\nEXPLORER\n\nAn open source explorer for the Ink community.\n\nEXPLORE\nBlocks\nTransactions\nPools\nAnalytics\nExplorer tools\nBUILD\nDeveloper access\nInk documentation",
+      "overflow": false,
+      "captured": true
+    },
+    {
+      "site": "reference",
+      "kind": "block",
+      "width": 1440,
+      "url": "https://explorer.inkonchain.com/block/0x6c1497ca0aa18834b12f90b08af880c4ffa9647723e56ecffb61f9f22d94f502",
+      "text": "Chains\n|\nETH $2,385.50\n|\nGas \n< $0.01\nBlockscout DeFi\n\nBlockchain\n\nTokens\n\nDapps\n\nCharts & stats\n\nAPI\n\nOther\n\nLaunch your own fully functioning blockchain explorer in minutes. Deploy now\n\n/\nMerits\nLog in\nBlock #58777304\nMiner\nSequencerFeeVault\nDetails\nTransactions\nInternal txns\nBlock height\n58777304\nSize\n4,248\nTimestamp\n36s ago\n|\nLocal\nUTC\nUnix\nOct 17 2026 22:21:55 (+00:00 UTC)\nTransactions\n4 txns in this block\nMiner\nSequencerFeeVault\nGas used\n607,485\n2.02%\n|\n-87.85%\nGas limit\n30,000,000\nBase fee per gas\n0.000000000000000301\n ETH\n(\n0.000000301\n Gwei)\nBurnt fees\n0.000000000182852985\n ETH\n0.62%\nPriority fee / Tip\n0.000000029487776825\n ETH\nView details\nMade with\n\nScan, inspect, and analyze EVM based blockchains with Blockscout, a blockchain explorer for Ethereum networks.\n\nBackend: v11.3.3\n\nFrontend: v2.12.0\n\nCopyright © Blockscout Limited 2023-2026\n\nThis site is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.\nContribute\nPRO API\nAutoscout\nDocs\nX\nDiscord\nAll chains",
+      "overflow": false,
+      "captured": true
+    },
+    {
+      "site": "reference",
+      "kind": "transaction",
+      "width": 1440,
+      "url": "https://explorer.inkonchain.com/tx/0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f",
+      "text": "Chains\n|\nETH $2,385.50\n|\nGas \n< $0.01\nBlockscout DeFi\n\nBlockchain\n\nTokens\n\nDapps\n\nCharts & stats\n\nAPI\n\nOther\n\nLaunch your own fully functioning blockchain explorer in minutes. Deploy now\n\n/\nMerits\nLog in\nTransaction details\nCalled function 'setL1BlockValuesJovian' on contract \nL1Block\nby\nDetails\nAsset Flows\nToken transfers\nUser operations\nInternal txns\nLogs\nState\nRaw trace\nTransaction hash\n0x54cf62fbee0284d55ecfcb9a65d50b90f19f658978b8f2966c1a1497b87f491f\nStatus and method\nSuccess\nsetL1BlockValuesJovian\nBlock\n58777304\n|\n29 Block confirmations\nTimestamp\n42s ago\n|\nLocal\nUTC\nUnix\nOct 17 2026 22:21:55 (+00:00 UTC)\n|\nConfirmed within <= 1 secs\nFrom\n0xDeaDDEaDDeAdDeAdDEAdDEaddeAddEAdDEAd0001\nInteracted with contract\nL1Block\nValue\n0\n ETH\n(\n$0\n)\nTransaction fee\n0\n ETH\n(\n$0\n)\nGas price\n0\n ETH\n(\n0\n Gwei)\nGas usage & limit by txn\n46,230\n|\n1,000,000\n4.62%\nGas fees (Gwei)\nBase: \n0.0000003\nL1 gas used by txn\n\n1,821\n\nL1 gas price\n0.00000000007565485\n ETH\n(\n0.07565485\n Gwei)\nL1 fee\n0\n ETH\n(\n$0\n)\nL1 fee scalar\n\n0\n\nView details\nMade with\n\nScan, inspect, and analyze EVM based blockchains with Blockscout, a blockchain explorer for Ethereum networks.\n\nBackend: v11.3.3\n\nFrontend: v2.12.0\n\nCopyright © Blockscout Limited 2023-2026\n\nThis site is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.\nContribute\nPRO API\nAutoscout\nDocs\nX\nDiscord\nAll chains",
+      "overflow": false,
+      "captured": true
+    }
+  ]
+}

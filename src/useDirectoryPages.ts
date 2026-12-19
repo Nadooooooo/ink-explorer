@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useCursorPages } from './CursorPagination';
 import { tokenCursorQuery } from './token-data';
+import { readUntilAnswered } from './recovery.ts';
 
 type Row = Record<string, any>;
 type Directory = { items: Row[]; next_page_params?: Record<string, unknown> | null };
@@ -24,7 +25,7 @@ export function useDirectoryPages(path: string, get: (path: string, signal?: Abo
   useEffect(() => {
     const controller = new AbortController();
     setState({ key });
-    get(key, controller.signal).then(directoryResponse).then(data => {
+    readUntilAnswered(() => get(key, controller.signal).then(directoryResponse), controller.signal, error => setState({ key, error: error.message })).then(data => {
       if (!controller.signal.aborted) setState({ key, data });
     }).catch(error => {
       if (!controller.signal.aborted) setState({ key, error: error instanceof Error ? error.message : 'invalidApiResponse' });

@@ -1,6 +1,7 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import {readFileSync} from "node:fs";
+import {existsSync, readFileSync} from "node:fs";
+import {dirname, relative, resolve, sep} from "node:path";
 import {createHash} from "node:crypto";
 import {themeBootstrapHash} from "./server/theme-bootstrap-policy.mjs";
 import {replaceStartupShell} from "./server/startup-shell.mjs";
@@ -15,8 +16,37 @@ function embedThemeBootstrap(html:string) {
   return replaceStartupShell(html.replace(external,`<script data-theme-bootstrap>${script}</script>`));
 }
 
+// Ink's brand kit names Satoshi. Its licence (ITF FFL) allows self-hosting on
+// the licensee's own site but forbids redistribution, so the font is never part
+// of this repository. An operator who holds their own official copy points
+// INK_PRIVATE_FONT_DIR at the directory containing the unmodified
+// Satoshi-Variable.woff2; other builds keep the distributable Plus Jakarta Sans.
+const privateFontDir=process.env.INK_PRIVATE_FONT_DIR;
+const brandFontStack='"Ink Number Space", "Ink Language Names Devanagari", "Ink Language Names Bengali", "Satoshi", "Plus Jakarta Sans Variable", "Noto Sans Devanagari Variable", "Noto Sans Bengali Variable", Arial, sans-serif';
+function privateBrandFont():Plugin|null {
+  if(!privateFontDir)return null;
+  const font=resolve(privateFontDir,"Satoshi-Variable.woff2");
+  if(!existsSync(font))throw new Error(`INK_PRIVATE_FONT_DIR has no Satoshi-Variable.woff2: ${privateFontDir}`);
+  if(!relative(import.meta.dirname,font).startsWith(".."))throw new Error("Keep the licensed font outside the repository");
+  const fromRoot=relative(import.meta.dirname,font).split(sep).join("/");
+  return {
+    name:"private-brand-font", enforce:"pre",
+    transform(code,id) {
+      if(!id.endsWith("/src/fonts.css"))return;
+      const url=relative(dirname(id),font).split(sep).join("/");
+      // Higher specificity than the :root and picker stacks set later in the cascade.
+      return `@font-face{font-family:"Satoshi";font-style:normal;font-weight:300 900;font-display:swap;src:url("${url}") format("woff2")}\n${code}\nhtml:root,html .language-picker{--font-ui:${brandFontStack}}\n`;
+    },
+    transformIndexHtml:{order:"pre",handler(html) {
+      const jakarta=/<link rel="preload" href="\/node_modules\/@fontsource-variable\/plus-jakarta-sans\/files\/plus-jakarta-sans-latin-wght-normal\.woff2"[^>]*>/;
+      if(!jakarta.test(html))throw new Error("Primary font preload is missing");
+      return html.replace(jakarta,`<link rel="preload" href="${fromRoot}" as="font" type="font/woff2" crossorigin />`);
+    }},
+  };
+}
+
 export default defineConfig({
-  plugins: [{name:"early-theme",transformIndexHtml:{order:"pre",handler:embedThemeBootstrap}}, {
+  plugins: [privateBrandFont(), {name:"early-theme",transformIndexHtml:{order:"pre",handler:embedThemeBootstrap}}, {
     name: "explorer-tool-script-hints",
     apply: "build",
     transformIndexHtml: {

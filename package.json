@@ -48,7 +48,7 @@
     "cache:nfts": "node scripts/cache-nfts.mjs",
     "test:mobile": "node scripts/mobile-usability-test.mjs",
     "test:drawer": "node scripts/drawer-focus-test.mjs",
-    "test:data": "node --experimental-strip-types --test scripts/explorer-data-test.mjs scripts/api-request-test.mjs scripts/address-balance-test.mjs scripts/chain-statistics-test.mjs scripts/statistics-data-test.mjs",
+    "test:data": "node --experimental-strip-types --test scripts/explorer-data-test.mjs scripts/api-request-test.mjs scripts/address-balance-test.mjs scripts/chain-statistics-test.mjs scripts/statistics-data-test.mjs scripts/state-balances-test.mjs scripts/index-progress-test.mjs scripts/chain-facts-test.mjs scripts/token-logos-test.mjs scripts/compression-test.mjs scripts/approvals-fallback-test.mjs scripts/transaction-walk-test.mjs scripts/recovery-test.mjs",
     "test:integrity": "node scripts/explorer-integrity-test.mjs",
     "test:release": "node scripts/release-test.mjs",
     "test:post-deploy": "node scripts/post-deploy-test.mjs",
@@ -68,12 +68,19 @@
     "test:wallet-discovery": "node --experimental-strip-types --test scripts/wallet-discovery-test.mjs",
     "test:wallet-discovery-browser": "node scripts/wallet-discovery-browser-test.mjs",
     "test:platform": "node scripts/platform-resilience-test.mjs && node scripts/profile-copy-focus-test.mjs",
+    "test:page-files": "node scripts/page-files-browser-test.mjs",
+    "test:source-recovery": "node scripts/source-recovery-browser-test.mjs",
+    "test:filter-continue": "node scripts/filter-continue-browser-test.mjs",
+    "test:filter-render": "node scripts/filter-render-browser-test.mjs",
+    "test:live-socket": "node scripts/live-socket-safety-test.mjs",
+    "test:record-crawl": "node scripts/record-crawl-browser-test.mjs",
     "test:navigation": "node scripts/explorer-link-memo-test.mjs && node scripts/navigation-links-test.mjs",
-    "test:seo": "node --test scripts/page-seo-test.mjs scripts/cloudflare-worker-test.mjs scripts/release-gate-test.mjs scripts/compatibility-test.mjs",
+    "test:seo": "node --test scripts/page-seo-test.mjs scripts/cloudflare-worker-test.mjs scripts/release-gate-test.mjs scripts/compatibility-test.mjs scripts/visitor-language-test.mjs",
     "test:seo-browser": "node scripts/page-seo-browser-test.mjs",
     "test:rpc-live": "node scripts/public-rpc-live-test.mjs",
     "test:api-connections": "node scripts/api-connections-browser-test.mjs",
     "test:rpc": "node --test scripts/public-rpc-test.mjs",
+    "test:usage": "node --test scripts/usage-stats-test.mjs",
     "test:seo-parity": "node scripts/page-seo-parity-test.mjs",
     "test:search": "node --experimental-strip-types --test scripts/search-test.mjs",
     "test:search-browser": "node scripts/search-browser-test.mjs",
@@ -113,7 +120,8 @@
     "test:nft-thumbnails": "node scripts/nft-thumbnail-browser-test.mjs",
     "test:nft-artwork": "node scripts/nft-artwork-browser-test.mjs",
     "test:nft-detail-media": "node scripts/nft-detail-media-browser-test.mjs",
-    "test:transaction-summary": "node scripts/transaction-summary-stability-test.mjs"
+    "test:transaction-summary": "node scripts/transaction-summary-stability-test.mjs",
+    "test:touch-devices": "node scripts/touch-devices-live-test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-bengali": "5.3.0",
@@ -130,7 +138,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "undici": "7.30.2",
-    "ws": "8.21.3"
+    "ws": "8.23.3"
   },
   "devDependencies": {
     "@foundry-rs/anvil": "1.7.1",
@@ -151,7 +159,7 @@
     "solc": {
       "tmp": "0.2.7"
     },
-    "ws": "8.21.3",
+    "ws": "8.23.3",
     "decode-uri-component": "0.5.1",
     "viem": "2.57.2",
     "zod": "4.6.7",

@@ -35,7 +35,10 @@ test('both networks and ten languages serve the real home in the first HTML with
     assert(html.includes(homeGuideCopy[row.language][1].replace('{network}', prefix ? 'Ink Sepolia' : 'Ink Mainnet')));
     assert(html.includes(`action="${prefix}/search"`));
     assert.match(html, /name="q"/);
-    assert(!html.includes('class="tx-row'));
+    // Waiting rows hold the place of the first transactions; none may name a record.
+    const waitingRows = [...html.matchAll(/<div class="tx-row[^>]*>/g)].map(match => match[0]);
+    assert(waitingRows.every(tag => tag.includes('home-tx-placeholder') && tag.includes('aria-hidden="true"')));
+    assert.doesNotMatch(html, /href="[^"]*\/tx\/0x/);
     assert(!html.includes('class="block-row"'));
     assert(!html.includes('localhost'));
     assert(!html.includes('127.0.0.1'));

@@ -1,4 +1,5 @@
 import {isIP} from 'node:net';
+import {readFile} from 'node:fs/promises';
 import {nodeReadiness} from './node-readiness.mjs';
 import {developerEndpoints,publicRpcMethods,publicRpcLimits as limits} from '../src/rpc-policy.ts';
 
@@ -52,17 +53,18 @@ export function validatePublicRpc(method,params){
  return p;
 }
 
-export function createPublicRpc({localUrl,chainId,origin,basePath='',fetcher=fetch,now=Date.now,policy={},trustProxy=false}){
- const cap={...limits,...policy},urls=developerEndpoints(origin,basePath),rates=new Map();let active=0,globalRate={until:0,count:0},readiness=null,observedAt=0,check=null;
- const descriptor={service:'Ink Explorer',network:chainId===57073?'Ink Mainnet':'Ink Sepolia',chainId,transport:'HTTPS JSON-RPC 2.0',url:urls.rpc,readOnly:true,methods:[...publicRpcMethods],limits:cap,documentation:urls.documentation};
+export function createPublicRpc({localUrl,chainId,origin,basePath='',fetcher=fetch,now=Date.now,policy={},trustProxy=false,allowances=new Map(),onCalls=()=>{}}){
+ const own=new Map([...new Set(allowances.values())].map(service=>[service,{active:0,until:0,count:0}]));
+ const common={...limits,...policy},urls=developerEndpoints(origin,basePath),rates=new Map();let active=0,globalRate={until:0,count:0},readiness=null,observedAt=0,check=null;
+ const descriptor={service:'Ink Explorer',network:chainId===57073?'Ink Mainnet':'Ink Sepolia',chainId,transport:'HTTPS JSON-RPC 2.0',url:urls.rpc,readOnly:true,methods:[...publicRpcMethods],limits:common,documentation:urls.documentation};
  const upstream=async(method,params,signal)=>{
   let response;
   try{
    response=await fetcher(localUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(8000)]):AbortSignal.timeout(5000)});
    if(!response.ok)throw fault(-32002,'RPC temporarily unavailable');
-   if(Number(response.headers.get('content-length'))>cap.responseBytes){await response.body?.cancel();throw fault(-32005,'RPC response exceeds the public size limit');}
+   if(Number(response.headers.get('content-length'))>common.responseBytes){await response.body?.cancel();throw fault(-32005,'RPC response exceeds the public size limit');}
    let bytes=0;const chunks=[];
-   for await(const chunk of response.body){bytes+=chunk.length;if(bytes>cap.responseBytes)throw fault(-32005,'RPC response exceeds the public size limit');chunks.push(chunk);}
+   for await(const chunk of response.body){bytes+=chunk.length;if(bytes>common.responseBytes)throw fault(-32005,'RPC response exceeds the public size limit');chunks.push(chunk);}
    const j=JSON.parse(Buffer.concat(chunks).toString());
    if(j.jsonrpc!=='2.0'||j.id!==1||('result'in j)===('error'in j))throw fault(-32002,'Invalid RPC upstream response');
    if(j.error){if(!Number.isInteger(j.error.code)||typeof j.error.message!=='string')throw fault(-32002,'Invalid RPC upstream error');throw fault(j.error.code,j.error.message,j.error.data);}
@@ -89,7 +91,7 @@ export function createPublicRpc({localUrl,chainId,origin,basePath='',fetcher=fet
     const f=params[0],resolved=new Map();
     const height=async value=>{value??='latest';if(qty(value))return BigInt(value);if(value==='earliest')return 0n;if(!resolved.has(value)){const block=await upstream('eth_getBlockByNumber',[value,false],signal);if(!block?.number||!qty(block.number))throw fault(-32002,'RPC block unavailable');resolved.set(value,BigInt(block.number));}return resolved.get(value);};
     const from=await height(f.fromBlock),to=await height(f.toBlock);
-    if(to<from||to-from+1n>BigInt(cap.logBlocks))throw fault(-32602,`Log ranges may include at most ${cap.logBlocks} blocks`);
+    if(to<from||to-from+1n>BigInt(common.logBlocks))throw fault(-32602,`Log ranges may include at most ${common.logBlocks} blocks`);
     params=[{...f,fromBlock:'0x'+from.toString(16),toBlock:'0x'+to.toString(16)}];
    }
    const result=request.method==='web3_clientVersion'?'InkExplorer/1.0.0':request.method==='net_version'?String(chainId):await upstream(request.method,params,signal);
@@ -102,8 +104,12 @@ export function createPublicRpc({localUrl,chainId,origin,basePath='',fetcher=fet
   if(req.method==='GET'||req.method==='HEAD')return send(200,descriptor);
   if(req.method!=='POST')return send(405,{error:'Use POST for JSON-RPC'},{allow:'GET, HEAD, POST, OPTIONS'});
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return send(415,{jsonrpc:'2.0',id:null,error:{code:-32600,message:'Use Content-Type: application/json'}});
+  const proxy=trustProxy&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+  const ip=proxy&&isIP(req.headers['cf-connecting-ip']||'')?req.headers['cf-connecting-ip']:req.socket.remoteAddress;
+  // One of our own services has an allowance of its own: it neither uses up nor waits for the public one.
+  const service=allowances.get(ip),cap=service?{...common,...service.rpc}:common;
   if(Number(req.headers['content-length'])>cap.bodyBytes)return send(413,{jsonrpc:'2.0',id:null,error:{code:-32600,message:'RPC request too large'}},{connection:'close'});
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),cap.timeoutMs),aborted=()=>controller.abort();req.once('aborted',aborted);res.once('close',aborted);let acquired=false;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),cap.timeoutMs),aborted=()=>controller.abort();req.once('aborted',aborted);res.once('close',aborted);let acquired=false,ownAcquired=false;
   try{
    const raw=await new Promise((resolve,reject)=>{
     const chunks=[];let size=0;
@@ -120,11 +126,18 @@ export function createPublicRpc({localUrl,chainId,origin,basePath='',fetcher=fet
    if(batch&&!requests.length)return send(400,{jsonrpc:'2.0',id:null,error:{code:-32600,message:'Invalid Request'}});
    if(requests.length>cap.batch)return send(400,{jsonrpc:'2.0',id:null,error:{code:-32600,message:`Batch exceeds ${cap.batch} requests`}});
    const timestamp=now();for(const [key,v]of rates)if(v.until<=timestamp)rates.delete(key);
-   const proxy=trustProxy&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-   const ip=proxy&&isIP(req.headers['cf-connecting-ip']||'')?req.headers['cf-connecting-ip']:req.socket.remoteAddress;
+   const names=requests.map(item=>validRequest(item)?item.method:''),tooMany=until=>send(429,requests.some(x=>!validRequest(x)||'id'in x)?{jsonrpc:'2.0',id:null,error:{code:-32005,message:'RPC rate limit exceeded'}}:undefined,{'retry-after':String(Math.max(1,Math.ceil((until-timestamp)/1000)))});
+   if(service){
+    const used=own.get(service);if(used.until<=timestamp)Object.assign(used,{until:timestamp+60000,count:0});
+    if(used.active>=cap.concurrentRequests)return tooMany(timestamp+1000);
+    if(used.count+requests.length>cap.methodsPerMinute)return tooMany(used.until);
+    used.count+=requests.length;used.active++;ownAcquired=true;
+   }else{
    const rate=rates.get(ip)||{until:timestamp+60000,count:0};if(globalRate.until<=timestamp)globalRate={until:timestamp+60000,count:0};
-   if(active>=cap.concurrentRequests||rates.size>=1024&&!rates.has(ip)||rate.count+requests.length>cap.methodsPerMinute||globalRate.count+requests.length>cap.globalMethodsPerMinute)return send(429,requests.some(x=>!validRequest(x)||'id'in x)?{jsonrpc:'2.0',id:null,error:{code:-32005,message:'RPC rate limit exceeded'}}:undefined,{'retry-after':String(Math.max(1,Math.ceil((rate.until-timestamp)/1000)))});
+   if(active>=cap.concurrentRequests||rates.size>=1024&&!rates.has(ip)||rate.count+requests.length>cap.methodsPerMinute||globalRate.count+requests.length>cap.globalMethodsPerMinute)return tooMany(rate.until);
    rate.count+=requests.length;rates.set(ip,rate);globalRate.count+=requests.length;active++;acquired=true;
+   }
+   onCalls(names,req);
    const responses=[];let responseBytes=2;
    for(const request of requests){
     const response=await execute(request,controller.signal);
@@ -140,8 +153,19 @@ export function createPublicRpc({localUrl,chainId,origin,basePath='',fetcher=fet
    if(!responses.length)return send(204);
    return send(200,batch?responses:responses[0]);
   }catch(e){return send(e.status||503,{jsonrpc:'2.0',id:null,error:{code:e.status===413?-32600:-32002,message:e.status===413?'RPC request too large':'RPC temporarily unavailable'}},{'retry-after':'1',connection:'close'});}
-  finally{clearTimeout(timer);req.off('aborted',aborted);res.off('close',aborted);if(acquired)active--;}
+  finally{clearTimeout(timer);req.off('aborted',aborted);res.off('close',aborted);if(acquired)active--;if(ownAcquired)own.get(service).active--;}
  };
+}
+
+/** Our own services by network address. The file stays on the server; without it every caller is an ordinary one. */
+export async function readServices(file){
+ let list;try{list=JSON.parse(await readFile(file,'utf8'));}catch(error){if(error.code==='ENOENT')return new Map();throw error;}
+ const allowed=['batch','bodyBytes','responseBytes','methodsPerMinute','concurrentRequests'],result=new Map();
+ for(const {name,addresses,rpc={}} of list){
+  if(typeof name!=='string'||!Array.isArray(addresses)||addresses.some(address=>!isIP(address))||Object.entries(rpc).some(([key,value])=>!allowed.includes(key)||!Number.isSafeInteger(value)||value<1))throw Error('Invalid service allowance');
+  const service={name,rpc};for(const address of addresses)result.set(address,service);
+ }
+ return result;
 }
 
 export function apiDiscovery(origin,basePath=''){

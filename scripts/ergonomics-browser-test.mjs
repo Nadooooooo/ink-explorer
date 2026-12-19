@@ -1,3 +1,4 @@
+import './fixture-freshness.mjs';
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit}from'playwright-core';
 import{mkdir,writeFile}from'node:fs/promises';
@@ -10,7 +11,8 @@ for(const engine of(process.env.ERGONOMICS_ENGINES||'chromium,firefox,webkit').s
   const overlap=async(a,b)=>page.evaluate(([a,b])=>{const x=document.querySelector(a).getBoundingClientRect(),y=document.querySelector(b).getBoundingClientRect();return Math.min(x.right,y.right)-Math.max(x.left,y.left)>1&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1;},[a,b]);
   try{
    await page.goto(base+prefix+'/?lang='+locale,{waitUntil:'domcontentloaded'});await page.locator('.compact-tx-row').first().waitFor();await page.evaluate(()=>document.fonts.ready);
-   assert.equal(await overlap('.utilization-metric .info-button','.utilization-gauge'),false,'Gauge and help target overlap');
+   // The invisible touch area of the help button reaches over the gauge, which takes no touch.
+   for(const part of ['.info-visible-label','.info-symbol'])assert.equal(await overlap('.utilization-metric '+part,'.utilization-gauge'),false,'Gauge and help overlap');
    assert(await page.locator('.utilization-gauge').evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('.metric').getBoundingClientRect();return a.top>=b.top&&a.left>=b.left&&a.right<=b.right&&a.bottom<=b.bottom;}),'Gauge clipped');
    row.firstTransactionY=await page.locator('.compact-tx-row').first().evaluate(el=>el.getBoundingClientRect().top+scrollY);
    if(width<900){
@@ -18,8 +20,8 @@ for(const engine of(process.env.ERGONOMICS_ENGINES||'chromium,firefox,webkit').s
     const tx=page.locator('#home-tab-transactions'),blocks=page.locator('#home-tab-blocks');
     await tx.focus();await page.keyboard.press('ArrowRight');assert.equal(await blocks.getAttribute('aria-selected'),'true');await page.locator('#home-feed-blocks .compact-block-row').first().waitFor();assert.equal(await page.locator('#home-feed-transactions').isVisible(),false);
     await page.keyboard.press('Home');assert.equal(await tx.getAttribute('aria-selected'),'true');
-    await blocks.click();await page.setViewportSize({width:1000,height:900});await page.waitForFunction(()=>!document.querySelector('.home-feed-tabs'));assert(await page.locator('#home-feed-blocks').isVisible());assert(await page.locator('#home-feed-transactions').isVisible());
-    await page.setViewportSize({width,height:900});await page.waitForFunction(()=>!!document.querySelector('.home-feed-tabs'));assert.equal(await blocks.getAttribute('aria-selected'),'true');await tx.click();
+    await blocks.click();await page.setViewportSize({width:1000,height:900});await page.locator('.home-feed-tabs').waitFor({state:'hidden'});assert(await page.locator('#home-feed-blocks').isVisible());assert(await page.locator('#home-feed-transactions').isVisible());
+    await page.setViewportSize({width,height:900});await page.locator('.home-feed-tabs').waitFor();assert.equal(await blocks.getAttribute('aria-selected'),'true');await tx.click();
    }else{assert.equal(await page.getByRole('tab').count(),0);assert(await page.locator('#home-feed-blocks').isVisible());}
    await checkBounds();await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:`${out}/${engine}-${prefix?'sepolia':'mainnet'}-${width}-home.png`});
    if(width<1180){await page.locator('.drawer-trigger').click();await page.locator('.drawer-category').first().click();assert.equal(await page.locator('.drawer-links .nav-section-start').count(),2);assert(await page.locator('main').evaluate(el=>el.inert));await page.screenshot({path:`${out}/${engine}-${prefix?'sepolia':'mainnet'}-${width}-menu.png`});await page.keyboard.press('Escape');assert(await page.locator('.drawer-trigger').evaluate(el=>document.activeElement===el));}

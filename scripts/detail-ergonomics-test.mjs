@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
+import {ignoreDocumentRecord} from './fixture-live.mjs';
 const base=process.env.BASE_URL||'http://127.0.0.1:4310',out=process.env.DETAIL_OUTPUT||'reports/detail-ergonomics/browser';await mkdir(out,{recursive:true});
 const axe=await readFile('node_modules/axe-core/axe.min.js','utf8'),results=[];
 const hash=n=>'0x'+n.toString(16).padStart(64,'0'),wallet='0x'+'a'.repeat(40),contract='0x4200000000000000000000000000000000000011',timestamp='2026-10-17T22:21:55Z';
@@ -12,6 +13,7 @@ for(const[engine,launcher]of Object.entries({chromium,firefox,webkit})){
   const chainId=prefix?763373:57073,context=await browser.newContext({viewport:{width,height:1000},colorScheme:width===320?'light':'dark',bypassCSP:true}),page=await context.newPage(),row={engine,prefix,width,passed:false},errors=[],requests=[];
   page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));let socket,sequence=0,canonical=block.hash,window=true,pending=true;
   const frame=()=>({type:'snapshot',protocol:'ink-observer.live.v1',sequence:++sequence,sentAt:new Date().toISOString(),network:{chainId,expectedChainId:chainId,head:102,online:true,synced:true,stale:false,safeBlock:100,finalizedBlock:100},block:{...block,height:102,hash:hash(102)},blocks:window?[{...block,hash:canonical}]:[],transactions:[]});
+  await ignoreDocumentRecord(context);
   await context.route('**/api/live/config',r=>r.fulfill({json:{url:base.replace(/^http/,'ws')+prefix+'/api/live'}}));await context.route('**/api/live/snapshot',r=>r.fulfill({json:frame()}));await context.routeWebSocket(/\/api\/live$/,ws=>{socket=ws;ws.send(JSON.stringify(frame()));});
   await context.route(/\/api\/explorer\/blocks\/[^/?]+(?:\/transactions)?(?:\?|$)/,r=>{
    const url=new URL(r.request().url());requests.push(url.pathname+url.search);

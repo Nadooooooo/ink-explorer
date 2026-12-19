@@ -28,8 +28,12 @@ for(const prefix of ['','/testnet'])for(const type of Object.keys(types)){
   await writeFile(`${output}/${chainId}-${type}-${page}-api.json`,JSON.stringify(result,null,2));
   const incoming=decode(previous.cursor),outgoing=result.next_page_params?decode(result.next_page_params.cursor):null,events=[];
   let cursor=incoming.next,sourcePages=0,reached=false;
-  for(let i=0;i<3;i++){
-   const records=await get(source+'/advanced-filters?'+new URLSearchParams({...filters,...Object.fromEntries(Object.entries(cursor).map(([k,v])=>[k,String(v)]))}));sourcePages++;assert(Array.isArray(records.items));assert(records.items.every(x=>x.token?.type===type));events.push(...records.items);cursor=records.next_page_params;
+  for(let i=0;i<12;i++){ // One answer reads at most 12 pages of the source.
+   const records=await get(source+'/advanced-filters?'+new URLSearchParams({...filters,...Object.fromEntries(Object.entries(cursor).map(([k,v])=>[k,String(v)]))}));sourcePages++;assert(Array.isArray(records.items));assert(records.items.every(x=>x.token?.type===type));
+   // An answer may stop in the middle of a source page: its cursor is then the last event read.
+   const place=event=>[event.block_number,event.transaction_index,event.token_transfer_index].join(),end=outgoing?records.items.findIndex(event=>place(event)===place(outgoing.next)):-1;
+   if(end>=0){events.push(...records.items.slice(0,end+1));reached=true;break;}
+   events.push(...records.items);cursor=records.next_page_params;
    if(outgoing?key(cursor)===key(outgoing.next):!cursor){reached=true;break;}
   }
   assert(reached,'Returned cursor must identify exactly the consumed source range');

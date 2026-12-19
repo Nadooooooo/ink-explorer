@@ -47,3 +47,10 @@ test('profile documents share the client source-age boundary without changing bl
 test('profile routes do not accept NFT paths, bad identifiers, or traversal',()=>{
  for(const path of ['/address/123','/token/'+id+'/instance/1','/token/0x'+'a'.repeat(64),'/address/../'+id])assert.equal(recordRoute(path),null);
 });
+
+test('A collection arrives without a price, units or a market cap',()=>{
+ for(const type of ['ERC-721','ERC-1155','ERC-404']){
+  const rows=recordOverview({schema:1,kind:'token',id,chainId:57073,issuedAt:Date.now(),sourceAt:at(),phase:'ready',data:{address_hash:id,name:'Collection',symbol:'NFT',type,decimals:null,total_supply:'4750997',holders_count:'124508',exchange_rate:null}},'en',x=>x).rows;
+  assert.deepEqual(rows.map(row=>row.label),['Contract','Token','Type','Holders','Total supply']);assert.equal(rows.at(-1).value,'4,750,997');
+ }
+});

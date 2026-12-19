@@ -109,20 +109,6 @@
   overflow: visible;
   overflow-wrap: anywhere;
 }
-.explorer-gas-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-block: 16px;
-}
-.explorer-gas-grid h2 {
-  font-size: 16px;
-  margin-top: 0;
-}
-.explorer-gas-grid .metric > strong {
-  font-size: 24px;
-  overflow-wrap: anywhere;
-}
 .explorer-select {
   display: grid;
   gap: 6px;
@@ -159,10 +145,10 @@
   min-width: 0;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-control);
   color: var(--ink);
-  background: var(--surface-panel);
+  background: var(--surface-field);
   font-size: 16px;
 }
 .explorer-search :is(button, a:where(.explorer-link)) {
@@ -280,11 +266,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   line-height: 1.7;
 }
 .explorer-check input {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
 }
 .explorer-form-grid {
@@ -318,7 +305,6 @@
   }
   .explorer-record-facts,
   .explorer-detail,
-  .explorer-gas-grid,
   .explorer-app-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -398,6 +384,7 @@
 
 .explorer-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block: 12px; color: var(--muted); font-size: 13px; }
 .explorer-count .text-link { min-height: 44px; }
+.explorer-form > .primary-action { justify-content: center; font-size: 14px; }
 .explorer-form :is(button, a:where(.explorer-link)):not(.primary-action):not(.text-link) { min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-muted); color: var(--purple-deep); font: 500 14px var(--font-ui); cursor: pointer; }
 @media (max-width: 760px) {
   .explorer-record-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }

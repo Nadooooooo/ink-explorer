@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright-core';
 import { mkdir, writeFile } from 'node:fs/promises';
 
+import {ignoreDocumentRecord} from './fixture-live.mjs';
 const base = process.env.BASE_URL || 'http://127.0.0.1:4188';
 const output = process.env.READABILITY_DIR || 'reports/address-readability';
 const address = `0x${'1'.repeat(40)}`, implementation = `0x${'2'.repeat(40)}`, creator = `0x${'3'.repeat(40)}`;
@@ -19,6 +20,7 @@ for (const [engine, browserType] of [['chromium', chromium], ['firefox', firefox
       if (engine === 'chromium') for (const locale of ['en', 'zh', 'hi', 'es', 'bn', 'pt', 'ru', 'ja']) views.push([320, locale]);
       for (const [width, locale] of views) {
         const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width < 500 });
+        await ignoreDocumentRecord(context);
         await context.routeWebSocket(/\/api\/live$/, socket => socket.close());
         await context.route('**/api/live/snapshot', route => route.fulfill({headers:{'x-ink-data-status':'fresh','x-ink-data-fetched-at':new Date().toISOString(),'date':new Date().toUTCString()}, status: 503, json: { error: 'Live data disabled for deterministic fixtures' } }));
         const page = await context.newPage(), errors = [];

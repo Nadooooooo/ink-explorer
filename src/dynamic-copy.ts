@@ -3,7 +3,7 @@ export const dynamicCopy: Record<string, Record<string, string>> = {
   fr: {
     "Attribute {number}": "Attribut {number}",
     "{label}. Tap or drag to inspect values; use arrow keys when focused.": "{label}. Touchez ou faites glisser pour explorer les valeurs ; utilisez les flèches du clavier lorsque le graphique est sélectionné.",
-    " · {delta}% vs prior": " · {delta} % par rapport à la période précédente", " · partial": " · partiel",
+    " · {delta}% vs prior": " · {delta} % par rapport à la période précédente", " · partial": " · partiel",
     "No {type} recorded for this transaction.": "Aucune donnée « {type} » enregistrée pour cette transaction.",
     "{count} calls": "{count} appels", "{count} token transfers": "{count} transferts de jetons",
     "updated at #{block}": "mis à jour au bloc #{block}", "No {type} indexed for this address.": "Aucune donnée « {type} » indexée pour cette adresse.",
@@ -27,12 +27,12 @@ export const dynamicCopy: Record<string, Record<string, string>> = {
     "{count} on Ink block topic": "{count} sur le canal des blocs Ink", "{count} in routing table": "{count} dans la table de routage",
     "Last block {count} seconds ago": "Dernier bloc il y a {count} secondes",
     "{ready}/{total} upstreams ready": "{ready}/{total} sources en amont prêtes",
-    "used of {total}": "utilisés sur {total}", "{percent}% used": "{percent} % utilisés",
+    "used of {total}": "utilisés sur {total}", "{percent}% used": "{percent} % utilisés",
   },
   es: {
     "Attribute {number}": "Atributo {number}",
     "{label}. Tap or drag to inspect values; use arrow keys when focused.": "{label}. Toca o arrastra para ver los valores; usa las flechas del teclado cuando el gráfico tenga el foco.",
-    " · {delta}% vs prior": " · {delta} % frente al período anterior", " · partial": " · parcial",
+    " · {delta}% vs prior": " · {delta} % frente al período anterior", " · partial": " · parcial",
     "No {type} recorded for this transaction.": "No hay datos de «{type}» registrados para esta transacción.",
     "{count} calls": "{count} llamadas", "{count} token transfers": "{count} transferencias de tokens",
     "updated at #{block}": "actualizado en el bloque #{block}", "No {type} indexed for this address.": "No hay datos de «{type}» indexados para esta dirección.",
@@ -56,7 +56,7 @@ export const dynamicCopy: Record<string, Record<string, string>> = {
     "{count} on Ink block topic": "{count} en el canal de bloques de Ink", "{count} in routing table": "{count} en la tabla de enrutamiento",
     "Last block {count} seconds ago": "Último bloque hace {count} segundos",
     "{ready}/{total} upstreams ready": "{ready}/{total} servidores de origen listos",
-    "used of {total}": "utilizados de {total}", "{percent}% used": "{percent} % utilizado",
+    "used of {total}": "utilizados de {total}", "{percent}% used": "{percent} % utilizado",
   },
   pt: {
     "Attribute {number}": "Atributo {number}",

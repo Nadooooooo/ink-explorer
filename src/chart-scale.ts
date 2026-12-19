@@ -14,7 +14,8 @@ export function chartScale(values:readonly number[]) {
 
 export function chartTickLabels(ticks:readonly number[],locale:string,multiplier=1) {
   const values=ticks.map(value=>value*multiplier),max=Math.max(...values.map(Math.abs));
-  const notation=max>0 && (max<.001||max>=1e6)?'scientific':'standard';
+  // Millions and billions read as "1.5M"; only extreme values need powers of ten.
+  const notation=max>0 && (max<.001||max>=1e15)?'scientific':max>=1e6?'compact':'standard';
   // A narrow range around a large number must not produce identical labels.
   for(let precision=3;precision<=17;precision++){
     const formatter=new Intl.NumberFormat(locale,{notation,maximumSignificantDigits:precision});

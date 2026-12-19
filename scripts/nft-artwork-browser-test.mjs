@@ -22,7 +22,7 @@ function Fixture(){const {ref,name,source}=useNftArtwork(item);return React.crea
 createRoot(document.getElementById('root')).render(React.createElement(Fixture));`;
 const server=await createServer({root,configFile:false,cacheDir:resolve(output,'.vite'),plugins:[react(),{
   name:'nft-artwork-component-fixture',
-  resolveId(id){if(id==='/__nft-artwork-entry.jsx')return entry;},
+  resolveId(id){if(id==='/__nft-artwork-entry.jsx'||id===entry)return entry;},
   load(id){if(id===entry)return entrySource;},
   configureServer(server){server.middlewares.use(async(req,res,next)=>{
     if(!/^\/(?:testnet\/)?__nft-artwork-fixture(?:\?|$)/.test(req.url||''))return next();

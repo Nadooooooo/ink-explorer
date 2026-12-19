@@ -41,3 +41,10 @@ test('malformed initial observations fail closed instead of throwing',()=>{
  for(const path of ['/block/../x','/tx/1','/TX/1','/block/99999999999999999999','/address/'+h])assert.equal(recordRoute(path),null);
  assert.deepEqual(recordRoute('/BLOCK/100'),{kind:'block',id:'100'});assert.deepEqual(recordRoute('/TX/'+h),{kind:'transaction',id:h});
 });
+test('a record that did not arrive in time is shown as being read, not as an outage',async()=>{
+ const stalled=async(url,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+ for(const [path,language,expected] of [['/block/100','fr','Lecture de la chaîne'],['/tx/'+h,'en','Reading the chain']]){
+  const v=await loadRecordArrival({pathname:path},env,{timeout:30,fetcher:stalled});assert.equal(v.phase,'unavailable');
+  const html=renderRecordArrival(v,language);assert.match(html,new RegExp(`<div class="loading" role="status"><i></i><span>${expected}</span></div>`),'the same reading state the page shows next');assert.doesNotMatch(html.replace(/<[^>]*>/g," "),/unavailable|indisponible/i,"no outage in the visible text");
+ }
+});

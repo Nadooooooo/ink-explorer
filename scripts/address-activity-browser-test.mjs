@@ -38,7 +38,7 @@ for(const[engine,launcher]of Object.entries({chromium,firefox,webkit}).filter(([
   const check=name=>{row.checks.push({name,passed:true});console.log(JSON.stringify({engine,chainId,check:name}));};
   try{
    await page.clock.install({time:new Date(now)});await page.goto(base+prefix+'/address/'+address+'?tab=transactions&lang='+locale,{waitUntil:'domcontentloaded'});await first(h(1000));now=await page.evaluate(()=>Date.now()+1000);await page.clock.pauseAt(new Date(now));
-   assert(activityReads>=1);assert(!(await hashes()).includes(h(9000)));assert.equal(await page.locator('.address-pagination button').isEnabled(),false);check('Canonical relevant rows precede delayed index metadata; no foreign rows or invented cursor');
+   assert(activityReads>=1);assert(!(await hashes()).includes(h(9000)));assert.equal(await page.locator('.address-pagination button').count(),0);await page.locator('.address-transactions .ledger-skeleton').waitFor();check('Canonical relevant rows precede delayed index metadata; no foreign rows or invented cursor');
    emit(1001);await first(h(1001));assert.equal(documents,1);check('New relevant transaction appears without reloading');
    await links().first().focus();emit(1002);await page.waitForFunction(()=>document.querySelector('[data-live-head]')?.dataset.liveHead==='1002');assert.equal((await hashes())[0],h(1001));
    indexMode='good';release();await page.getByText('Known target',{exact:true}).first().waitFor();assert.equal((await hashes())[0],h(1001));await page.locator('.address-activity-actions button').click();await page.mouse.move(1,1);await first(h(1002));assert((await hashes()).includes(h(852)));assert.equal((await hashes()).length,52);check('Reading holds row order; accepting retains indexed tail and metadata');
