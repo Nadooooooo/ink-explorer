@@ -10,7 +10,8 @@ try{for(const prefix of['','/testnet'])for(const width of[390,1440])for(const pa
   await page.goto(base+prefix+'/'+path+'?lang=fr',{waitUntil:'domcontentloaded'});const res=await response;assert.equal(res.status(),200);assert.equal(res.headers()['x-ink-data-status'],'fresh');const data=await res.json();row.fetchedAt=res.headers()['x-ink-data-fetched-at'];
   if(path==='stats'){
    await page.locator('.stats-essential[aria-busy="false"]').waitFor();assert.equal(await page.locator('.counter-source-state').count(),0);row.compared=0;
-   for(const counter of data.counters){if(counter.id==='totalBlocks')continue;const card=page.locator('[data-counter="'+counter.id+'"]');assert.equal(await card.locator('strong').getAttribute('title'),String(counter.value));row.compared++;}
+   for(const counter of data.counters){// These two follow the chain itself, block by block, and not the hourly index.
+    if(['totalBlocks','newTxns24h'].includes(counter.id))continue;const card=page.locator('[data-counter="'+counter.id+'"]');assert.equal(await card.locator('strong').getAttribute('title'),String(counter.value));row.compared++;}
    await page.locator('.stats-totals summary').click();
    await page.waitForFunction(()=>{const head=document.querySelector('[data-live-head]')?.getAttribute('data-live-head');return !!head&&Number(document.querySelector('[data-counter="totalBlocks"] strong')?.getAttribute('title'))===Number(head)+1;});
    row.canonical=await page.evaluate(()=>({head:document.querySelector('[data-live-head]')?.getAttribute('data-live-head'),count:document.querySelector('[data-counter="totalBlocks"] strong')?.getAttribute('title')}));

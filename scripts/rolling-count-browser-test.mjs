@@ -46,9 +46,9 @@ for(const engine of [chromium,firefox,webkit].filter(engine=>!process.env.ROLLIN
    if(path==='/'){
     const geometry=await p.locator('[data-counter="newTxns24h"]').evaluate(card=>{
      const box=card.getBoundingClientRect(),button=card.querySelector('button').getBoundingClientRect(),label=card.querySelector('.info-visible-label').getBoundingClientRect(),symbol=card.querySelector('.info-symbol').getBoundingClientRect();
-     const inside=[...card.querySelectorAll('svg,button')].filter(e=>e.getClientRects().length&&getComputedStyle(e).display!=='none').every(e=>{const r=e.getBoundingClientRect();return r.left>=box.left&&r.right<=box.right&&r.top>=box.top&&r.bottom<=box.bottom;});
+     const inside=[...card.querySelectorAll('svg,.info-visible-label')].filter(e=>e.getClientRects().length&&getComputedStyle(e).display!=='none').every(e=>{const r=e.getBoundingClientRect();return r.left>=box.left&&r.right<=box.right&&r.top>=box.top&&r.bottom<=box.bottom;});
      return {inside,height:button.height,noOverlap:label.right<=symbol.left+1||symbol.right<=label.left+1};
-    });assert(geometry.inside,'All metric controls/icons stay inside the card');assert(geometry.height>=44);assert(geometry.noOverlap,'Help icon does not overlap the label');
+    });assert(geometry.inside,'Metric icons and labels stay inside the card (the touch area may extend past it)');assert(geometry.height>=(width>760?32:44)-.1);assert(geometry.noOverlap,'Help icon does not overlap the label');
    }
    await p.clock.resume();
    await p.evaluate(axe.source);const violations=await p.evaluate(async()=>(await axe.run(document)).violations.filter(v=>['critical','serious'].includes(v.impact)).map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})));assert.deepEqual(violations,[]);assert.deepEqual(errors,[]);

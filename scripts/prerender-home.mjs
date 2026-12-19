@@ -25,7 +25,7 @@ try {
       await page.locator('.site-footer').waitFor();
       await page.waitForFunction(lang => document.documentElement.lang === lang, language);
       assert.deepEqual(errors, []);
-      assert.equal(await page.locator('.tx-row,.block-row:not(.home-block-placeholder)').count(), 0, 'No chain observations may enter the build');
+      assert.equal(await page.locator('.tx-row:not(.home-tx-placeholder),.block-row:not(.home-block-placeholder)').count(), 0, 'No chain observations may enter the build');
       const html = await page.locator('#root').evaluate(root => {
         root.querySelector('main')?.setAttribute('aria-busy', 'true');
         // innerHTML does not serialize live select/input properties. Preserve

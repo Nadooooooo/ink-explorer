@@ -27,7 +27,7 @@ try{for(const prefix of ['','/testnet'])for(const scenario of ['duplicate','cycl
   await p.goto(base+prefix+'/pools'+(scenario==='navigation'?'/'+id(1):'')+'?lang=en&sort=liquidity');
   if(['cycle','invalid','wrong-chain','missing-date'].includes(scenario)){
    await p.getByRole('alert').waitFor();assert.equal(await p.locator('.pool-row').count(),0);
-   assert.equal(await p.locator('.pool-result-bar strong').innerText(),'N/A pools');
+   assert.equal(await p.locator('.pool-result-bar strong').innerText(),'Data temporarily unavailable');
    if(scenario==='cycle')assert(calls<=3,'Repeated cursors should stop promptly');
    mode='fresh';await p.getByRole('button',{name:'Retry',exact:true}).click();
    await p.locator('.pool-row').waitFor();assert.equal(await p.locator('.pool-result-bar strong').innerText(),'1 pools');
@@ -45,14 +45,14 @@ try{for(const prefix of ['','/testnet'])for(const scenario of ['duplicate','cycl
    await p.waitForTimeout(100);assert.equal(await p.locator('.pool-hero').count(),0);
    await held[1].fulfill({headers,json:market(2,'50000')});await p.locator('.pool-hero').waitFor();
    assert.match(await p.locator('h1').innerText(),/AAA2/);
-   assert.equal(await p.locator('.address-summary .metric > strong').first().innerText(),'$50,000');
+   assert.equal(await p.locator('.address-summary .metric > strong').first().innerText(),'$50,000.00');
   }else{
    await p.locator('.pool-row').first().waitFor();assert.equal(await p.locator('.pool-row').count(),3);
    assert.equal(await p.locator('.pool-result-bar strong').innerText(),'3 pools');
    assert.equal(await p.locator('.pool-row').first().getAttribute('data-pool-id'),id(1));
    if(scenario==='mixed-age'){
     now+=6001;await p.clock.fastForward(6001);
-    await p.waitForFunction(()=>document.querySelector('.pool-result-bar strong')?.textContent==='N/A pools');
+    await p.waitForFunction(()=>document.querySelector('.pool-result-bar strong')?.textContent==='—');
     assert((await p.locator('.pool-row > strong').allInnerTexts()).every(t=>t==='N/A'));
    }
   }

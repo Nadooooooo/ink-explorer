@@ -22,7 +22,7 @@ try {
     else await page.getByRole('button', { name: 'Assets', exact: true }).click();
     await page.locator('.asset-row').last().waitFor();
     assert.equal(await page.locator('.asset-row').count(), 5);
-    assert.match(await page.locator('.asset-row').first().textContent(), /Unknown asset.*No price data/);
+    assert.match(await page.locator('.asset-row').first().textContent(), /0x42000…00006.*No price data/);
     assert.match(await page.locator('.asset-row').nth(1).textContent(), /Priced fixture.*\$6/);
     assert.match(await page.locator('.asset-row').nth(2).textContent(), /Tiny balance.*< 0\.000001/);
     assert.equal(await page.locator('.asset-row').nth(2).locator('strong[title]').getAttribute('title'), '0.000000000000000001');

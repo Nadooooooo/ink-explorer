@@ -1,8 +1,11 @@
+import './fixture-freshness.mjs';
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {statisticsSources} from './fixture-live.mjs';
 const base=process.env.BASE_URL||'http://127.0.0.1:4310',out=process.env.STAT_COPY_OUTPUT||'reports/stat-copy/browser';
-const sources=JSON.parse(await readFile('reports/stat-copy/sources.json','utf8')),axe=await readFile('node_modules/axe-core/axe.min.js','utf8'),results=[];
+const sources=await statisticsSources(base),axe=await readFile('node_modules/axe-core/axe.min.js','utf8'),results=[];
+const day=ago=>new Date(Date.now()-ago*86400000).toISOString().slice(0,10);
 const engines=(process.env.STAT_COPY_ENGINES||'chromium,firefox,webkit').split(',');
 await mkdir(out,{recursive:true});
 for(const engine of engines){const browser=await({chromium,firefox,webkit})[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{});
@@ -18,7 +21,7 @@ for(const engine of engines){const browser=await({chromium,firefox,webkit})[engi
    if(path==='/api/live/snapshot')return route.fulfill({status:503,json:{error:'Fixture offline'}});
    if(path==='/api/stats/counters')return route.fulfill({headers:{'x-ink-data-status':'fresh','x-ink-data-fetched-at':new Date().toISOString()},json:source.counters});
    if(path==='/api/stats/lines')return route.fulfill({json:source.lines});
-   if(path.startsWith('/api/stats/lines/'))return route.fulfill({json:{chart:[{date:'2026-10-17',value:'1'},{date:'2026-10-18',value:path.endsWith('/networkUtilization')?'0.08':'2'}]}});
+   if(path.startsWith('/api/stats/lines/'))return route.fulfill({json:{chart:[{date:day(2),value:'1'},{date:day(1),value:path.endsWith('/networkUtilization')?'0.08':'2'}]}});
    if(path==='/api/explorer/stats')return route.fulfill({headers:{'x-ink-data-status':'fresh','x-ink-data-fetched-at':new Date().toISOString()},json:{coin_price:'2405.77',gas_price_updated_at:new Date().toISOString(),gas_prices:{slow:{price:0.005,time:1000},average:{price:0.006,time:1000},fast:{price:0.007,time:1000}}}});
    return route.fulfill({json:{items:[],next_page_params:null}});
   });
@@ -41,7 +44,7 @@ for(const engine of engines){const browser=await({chromium,firefox,webkit})[engi
    await page.keyboard.press('Escape');await panel.waitFor({state:'hidden'});assert(await trigger.evaluate(e=>document.activeElement===e));row.helpCount++;
   };
   try{
-   await page.goto(base+prefix+'/stats?lang='+locale,{waitUntil:'domcontentloaded'});await page.locator('.stats-counters[aria-busy="false"]').waitFor();await page.locator('.stats-counters article:not(.counter-skeleton)').nth(17).waitFor();await page.evaluate(()=>document.fonts.ready);
+   await page.goto(base+prefix+'/stats?lang='+locale,{waitUntil:'domcontentloaded'});await page.locator('.stats-essential[aria-busy="false"]').waitFor();await page.locator('.stats-totals > summary').click();await page.locator('.stats-counters article:not(.counter-skeleton)').nth(17).waitFor();await page.evaluate(()=>document.fonts.ready);
    assert.equal(await page.locator('html').getAttribute('lang'),locale);
    assert.equal(await page.locator('.stats-gas-link').getAttribute('aria-label'),t('Gas tracker'));
    if(width<=460){
@@ -51,7 +54,8 @@ for(const engine of engines){const browser=await({chromium,firefox,webkit})[engi
     });assert(row.filters[1].y>=row.filters[0].y+44,'Phone filters must have separate full-width rows');assert(row.filters.every(f=>f.textWidth<=f.available),'Default filter selection is truncated');
    }
    await page.screenshot({path:`${out}/${engine}-${locale}-${prefix?'sepolia':'mainnet'}-${width}-stats.png`});
-   for(const counter of source.counters.counters){const card=page.locator('.stats-counters article').filter({has:page.getByRole('button',{name:t(counter.title),exact:true})});assert.equal(await card.locator('strong').getAttribute('title'),counter.value);await help(card.locator('.info-button'),counter.description,counter.id==='totalAccountAbstractionWallets'?'counter-help':undefined);}
+   // The two counters fed by the node itself have their own wording, and no figure here: the stream is cut.
+   for(const counter of source.counters.counters.filter(counter=>!['totalBlocks','newTxns24h'].includes(counter.id))){const card=page.locator('.stats-counters article').filter({has:page.getByRole('button',{name:t(counter.title),exact:true})});assert.equal(await card.locator('strong').getAttribute('title'),counter.value);await help(card.locator('.info-button'),counter.description,counter.id==='totalAccountAbstractionWallets'?'counter-help':undefined);}
    for(const section of source.lines.sections){
     await page.locator('.stats-category-select select').selectOption(section.id);
     assert.equal(await page.locator('.stats-category-select select option:checked').textContent(),t(section.title));
@@ -67,10 +71,12 @@ for(const engine of engines){const browser=await({chromium,firefox,webkit})[engi
    await page.locator('.stats-chart-card .chart-card-actions a').click();await page.waitForURL(u=>u.pathname===prefix+'/stats/averageBlockSize');
    await page.locator('.stat-chart[aria-busy="false"]').waitFor();assert.equal(await page.locator('h1').textContent(),t('Average block size'));
    assert.equal(await page.locator('.stats-gas-link').getAttribute('aria-label'),t('All statistics'));
-   assert((await page.locator('.stat-chart-value').innerText()).endsWith(t('Bytes')),'The chart unit must be localized');
+   assert((await page.locator('.stat-chart-value').innerText()).replace(/[\u2066-\u2069]/g,'').endsWith(t('Bytes')),`The chart unit must be localized: ${await page.locator('.stat-chart-value').innerText()}`);
    await clearActions(page.locator('.stats-chart-card'));
    assert(await fit(page.locator('h1')),'Clipped detail title');await page.screenshot({path:`${out}/${engine}-${locale}-${prefix?'sepolia':'mainnet'}-${width}-detail.png`});
    await page.goto(base+prefix+'/gas-tracker?lang='+locale,{waitUntil:'domcontentloaded'});
+   // The page is already drawn by the server: its buttons work once the application has started.
+   await page.locator('#ink-startup').waitFor({state:'detached'});
    await page.locator('.gas-estimates article').nth(2).waitFor();assert.equal(await page.locator('h1').textContent(),t('Gas tracker'));
    await help(page.locator('.gas-estimates-title .info-button'),'Gas estimates describe L2 execution. The total transaction fee also includes the L1 data fee.','gas-help');
    await page.evaluate(()=>scrollTo(0,0));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);

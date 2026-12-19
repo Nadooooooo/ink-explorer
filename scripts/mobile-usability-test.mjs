@@ -6,6 +6,8 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4188';
 const output = process.env.MOBILE_OUTPUT || 'screenshots/mobile-usability';
 const engines = (process.env.MOBILE_BROWSERS || 'chromium').split(',');
 const widths = (process.env.MOBILE_WIDTHS || '320,390,430,844').split(',').map(Number).filter(width => width > 0);
+// Dark repeats every page at these widths; geometry is shared with the light theme.
+const darkWidths = (process.env.MOBILE_DARK_WIDTHS ?? '390').split(',').filter(Boolean).map(Number);
 const api = async path => { const r = await fetch(`${base}/api/${path}`); assert.ok(r.ok, path); return r.json(); };
 const [overview, tokens, pools] = await Promise.all([api('overview'), api('explorer/tokens'), api('contract-info/pools')]);
 const address = '/address/0x4200000000000000000000000000000000000006';
@@ -13,11 +15,15 @@ const routes = [
   ['home', '/'], ['blocks', '/blocks'], ['transactions', '/txs'], ['filtered-activity','/txs?activity=filtered'], ['tokens', '/tokens'], ['token-transfers','/token-transfers'],
   ['deposits','/deposits'], ['withdrawals','/withdrawals'], ['internal-txs','/internal-txs'], ['accounts','/accounts'],
   ['pools', '/pools'], ['contracts', '/contracts'], ['analytics', '/analytics'],
-  ['advanced', '/advanced'], ['developers', '/developers'], ['network', '/network'],
+  ['advanced', '/advanced'], ['developers', '/developers'], ['network', '/network'], ['usage', '/usage'],
   ['search', '/search?q=WETH'], ['block', `/block/${overview.blocks[0].height}`],
   ['transaction', `/tx/${overview.transactions[0].hash}`], ['address', address],
   ['token', `/token/${tokens.items[0].address_hash}`], ['pool', `/pools/${pools.items[0].pool_id}`],
   ['nft', '/token/0x1b35d13a2E2528f192637F14B05f0Dc0e7dEB566/instance/545'], ['missing', '/missing-page'],
+  ['batches', '/batches'], ['dispute-games', '/dispute-games'], ['ops', '/ops'], ['name-services', '/name-services'],
+  ['gas-tracker', '/gas-tracker'], ['chart', '/stats/newTxns'], ['apps', '/apps'], ['app', '/apps/ecosystem-nado'], ['app-legacy', '/apps/across-protocol'],
+  ['contract-verification', '/contract-verification'], ['public-tags', '/public-tags/submit'], ['approvals', '/approvals'],
+  ['nft-collection', '/token/0x1b35d13a2E2528f192637F14B05f0Dc0e7dEB566'],
 ];
 const requestedRoutes = (process.env.MOBILE_ROUTE_NAMES || '').split(',').map(name => name.trim()).filter(Boolean);
 const reviewRoutes = requestedRoutes.length ? routes.filter(([name]) => requestedRoutes.includes(name)) : routes;
@@ -35,7 +41,14 @@ async function inspect(page, name, width) {
     const describe = e => `${e.tagName.toLowerCase()}.${typeof e.className==='string'?e.className:''}: ${(e.getAttribute('aria-label')||e.textContent||'').trim().slice(0,55)}`;
     const controls = [...document.querySelectorAll('.header-search,.drawer-trigger,.mobile-search-trigger,.desktop-navigation :is(button,a),.utility-bar .language-picker select,.theme-control select,.section-picker select,.chart-range select,.global-search input,.search-submit,.pool-search input,.pool-filter-grid select,.analytics-actions button,.pagination button,.pool-pagination button,.contract-interaction button')].filter(visible);
     const undersized = controls.filter(e=>{const r=e.getBoundingClientRect();return r.height<43.5 || r.width<43.5}).map(describe);
-    const fields = [...document.querySelectorAll('input,select,textarea')].filter(visible);
+    // WCAG 2.2 target size: 24px for everything, except links inside a sentence.
+    const inlineLink = e => e.tagName==='A' && getComputedStyle(e).display==='inline' && [...e.parentElement.childNodes].some(n=>n!==e&&n.nodeType===3&&n.textContent.trim());
+    const smallTargets = [...document.querySelectorAll('a[href],button,select,input:not([type=hidden]),textarea,summary,[role=button],[role=tab]')].filter(e=>visible(e)&&!e.closest('.skip-link,.sr-only,[aria-hidden="true"]')&&!inlineLink(e)).filter(e=>{const r=e.getBoundingClientRect();return r.width<23.5||r.height<23.5}).map(describe);
+    // A card that hides its overflow must not cut a control.
+    const cutControls = [...document.querySelectorAll('button,a[href],input,select,summary')].filter(visible).flatMap(e=>{const r=e.getBoundingClientRect();for(let a=e.parentElement;a&&a!==document.body;a=a.parentElement){const s=getComputedStyle(a);if(/auto|scroll/.test(s.overflowX)||s.textOverflow==='ellipsis'||a.matches('.sr-only'))return [];if(/hidden|clip/.test(s.overflowX)){const q=a.getBoundingClientRect();if(r.right>q.right+1||r.left<q.left-1)return [describe(e)];}}return [];});
+    // A button that only holds an icon must hold it in its middle.
+    const offCentreIcons = [...document.querySelectorAll('button,a[href]')].filter(visible).filter(e=>!e.textContent.trim()).flatMap(e=>{const icons=[...e.querySelectorAll('svg')].filter(i=>i.getBoundingClientRect().width>1);if(icons.length!==1)return [];const r=e.getBoundingClientRect(),i=icons[0].getBoundingClientRect();return Math.abs(i.x+i.width/2-r.x-r.width/2)>1.5||Math.abs(i.y+i.height/2-r.y-r.height/2)>1.5?[describe(e)]:[];});
+    const fields = [...document.querySelectorAll('input:not([type=checkbox],[type=radio],[type=file]),select,textarea')].filter(visible);
     const tinyFields = fields.filter(e=>parseFloat(getComputedStyle(e).fontSize)<16).map(describe);
     const smallText = (innerWidth <=760 || matchMedia("(pointer: coarse)").matches) ? [...document.querySelectorAll('main *')].filter(e=>visible(e) && !e.closest('.sr-only,.entity-mark,.pool-icons,.nft-placeholder') && e.tagName!=='I' && [...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize)<11.99).map(describe) : [];
     const header = [...document.querySelectorAll('header > *')].filter(visible).filter(e=>e.tagName!=='NAV');
@@ -62,16 +75,16 @@ async function inspect(page, name, width) {
       confirmationLabelSize = parseFloat(getComputedStyle(sample).fontSize);
       sample.remove();
     }
-    return {overflow:document.documentElement.scrollWidth-innerWidth, undersized, tinyFields, smallText:[...new Set(smallText)].slice(0,12), headerCollisions, movingDecoration, networkContrast, nativeNetworkChrome, confirmationLabelSize};
+    return {overflow:document.documentElement.scrollWidth-innerWidth, undersized, smallTargets:[...new Set(smallTargets)].slice(0,12), offCentreIcons:[...new Set(offCentreIcons)], cutControls:[...new Set(cutControls)], tinyFields, smallText:[...new Set(smallText)].slice(0,12), headerCollisions, movingDecoration, networkContrast, nativeNetworkChrome, confirmationLabelSize};
   });
   results.push({name,width,...result});
-  if(result.overflow>1 || result.undersized.length || result.tinyFields.length || result.smallText.length || result.headerCollisions.length || result.movingDecoration || result.networkContrast !== null && result.networkContrast < 4.5 || result.nativeNetworkChrome || result.confirmationLabelSize !== null && result.confirmationLabelSize < 11.99) failures.push({name,width,...result});
+  if(result.overflow>1 || result.undersized.length || result.smallTargets.length || result.offCentreIcons.length || result.cutControls.length || result.tinyFields.length || result.smallText.length || result.headerCollisions.length || result.movingDecoration || result.networkContrast !== null && result.networkContrast < 4.5 || result.nativeNetworkChrome || result.confirmationLabelSize !== null && result.confirmationLabelSize < 11.99) failures.push({name,width,...result});
 }
 for (const engine of engines) {
   const browser = await ({chromium,firefox,webkit}[engine]).launch(engine==='chromium'?{executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']} : {});
   try {
-    for (const width of widths) {
-      const context = await browser.newContext({viewport:{width,height:width===844?390:844},hasTouch:true,...(engine!=='firefox'?{isMobile:true}:{})});
+    for (const [width,theme] of [...widths.map(width=>[width,'light']),...darkWidths.map(width=>[width,'dark'])]) {
+      const context = await browser.newContext({viewport:{width,height:width===844?390:844},colorScheme:theme,hasTouch:true,...(engine!=='firefox'?{isMobile:true}:{})});
       // A cold-page measurement owns its document. Replacing a still-live
       // document can make WebKit report teardown fetch cancellation as a
       // JavaScript pageerror (Playwright #43120). Stateful journeys below and
@@ -80,12 +93,13 @@ for (const engine of engines) {
         const page = await context.newPage();
         page.on('pageerror',error=>failures.push({engine,width,pageError:error.message}));
         await visit(page,route);
-        await inspect(page,`${engine}:${name}`,width);
-        if(width===390){await page.screenshot({path:`${output}/${engine}-${name}-390.png`,fullPage:true});await page.screenshot({path:`${output}/${engine}-${name}-viewport.png`});}
+        assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),theme,`${name} follows the ${theme} preference`);
+        await inspect(page,`${engine}:${name}${theme==='dark'?':dark':''}`,width);
+        if(width===390){const suffix=theme==='dark'?'-dark':'';await page.screenshot({path:`${output}/${engine}-${name}-390${suffix}.png`,fullPage:true});await page.screenshot({path:`${output}/${engine}-${name}-viewport${suffix}.png`});}
         await page.close();
       }
       await context.close();
-      console.log(`${engine}: ${reviewRoutes.length} pages at ${width}px reviewed`);
+      console.log(`${engine}: ${reviewRoutes.length} ${theme} pages at ${width}px reviewed`);
     }
     if(process.env.MOBILE_INTERACTIONS==='0')continue;
     const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,...(engine!=='firefox'?{isMobile:true}:{})});

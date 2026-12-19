@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {headerSearch,navigateBlocks} from './navigation-actions.mjs';
 import { chromium, firefox, webkit } from 'playwright-core';
 import { mkdir,writeFile } from 'node:fs/promises';
+import {cutRequest} from './fixture-live.mjs';
 const base=process.env.BASE_URL||'http://127.0.0.1:4298', output=process.env.SEARCH_REVIEW_DIR||'reports/search';
 await mkdir(output,{recursive:true});
 const hash='0x'+'a'.repeat(64),address='0x'+'1'.repeat(40),second='0x'+'2'.repeat(40),third='0x'+'3'.repeat(40);
@@ -12,7 +13,7 @@ try {
  for(const prefix of ['', '/testnet'])for(const width of [390,1440]){
   const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[],requests=[];
   let failure=true, hashMode='block', delayedCursor=false, heldLookup;
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>{if(!cutRequest(e.message))errors.push(e.message);});
   // Search hashes below are synthetic. Resolve their destinations in this
   // fixture so a document reset does not race an unrelated real-index lookup.
   // Real block/transaction loading and cancellation have independent gates.

@@ -63,3 +63,10 @@ test('slow RPC coalesces queued heads and reconstructs the newest contiguous tip
  const first=feed.accept(blocks[2]);const queued=[];for(const b of blocks.slice(3))queued.push(feed.accept(b));release();await Promise.all([first,...queued]);
  assert.equal(feed.snapshot().block.height,100);assert.deepEqual(feed.snapshot().blocks.map(b=>b.height),[100,99,98]);assert.equal(calls,4);
 });
+test('a new block is announced once, with the results and fees of its rows',async()=>{
+ const item=block(1),events=[];
+ const receipt={blockHash:'h1',transactionHash:'tx-h1',status:'0x1',gasUsed:'0xa',effectiveGasPrice:'0x2',l1Fee:'0x3'};
+ const feed=createCanonicalFeed({window:1,onUpdate:(snapshot,event)=>events.push([event,snapshot.transactions[0].status,snapshot.transactions[0].fee?.value]),rpc:async method=>method==='eth_getBlockReceipts'?[receipt]:item});
+ await feed.accept(item);
+ assert.deepEqual(events,[['block','ok','23']]);
+});

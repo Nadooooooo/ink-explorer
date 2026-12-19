@@ -1,3 +1,4 @@
+import './fixture-freshness.mjs';
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
@@ -34,11 +35,11 @@ for(const engine of engines){
   await context.route(`**${prefix}/api/live/config`,r=>r.fulfill({json:{url:socketUrl}}));
   await context.route(`**${prefix}/api/live/snapshot`,r=>r.fulfill({json:snapshot()}));
   await page.routeWebSocket(socketUrl,ws=>ws.send(JSON.stringify(snapshot())));
-  const metric=index=>page.locator('.home-overview .metric').nth(index).locator(':scope > strong');
-  const waitValue=async(index,missing)=>page.waitForFunction(({index,missing})=>{
-   const value=document.querySelectorAll('.home-overview .metric')[index]?.querySelector(':scope > strong')?.textContent;
-   return value&&((value==='N/A')===missing);
-  },{index,missing});
+  // The address total is the figure both index sources can give; the 24-hour count comes from the node (rolling-count-browser-test).
+  const addresses=async state=>page.waitForFunction(state=>{
+   const value=document.querySelectorAll('.home-overview .metric')[2]?.querySelector(':scope > strong');
+   return value&&(state==='pending'?!!value.querySelector('.pending-value'):state==='missing'?value.textContent==='N/A':/\d/.test(value.textContent));
+  },state);
   const checkLayout=async()=>{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'No horizontal overflow');
    if(engine==='chromium'){
@@ -50,38 +51,37 @@ for(const engine of engines){
    await page.clock.install();
    await page.goto(base+prefix+'/?lang='+locale,{waitUntil:'domcontentloaded'});
    await page.locator('.compact-block-row').nth(5).waitFor({state:'attached'});await page.locator('.compact-tx-row').nth(5).waitFor();if(width===320){await page.locator('#home-tab-blocks').click();await page.locator('.compact-block-row').nth(5).waitFor();await page.locator('#home-tab-transactions').click();await page.locator('.compact-tx-row').nth(5).waitFor();row.checks.push('Mobile feed tabs remain usable while index requests are pending');}
-   await page.locator('.home-chart-slot .loading').waitFor();await waitValue(1,true);await waitValue(2,true);
-   assert.equal(await page.locator('.home-overview .metric').count(),4);assert.match(await page.locator('.home-trend-unavailable').innerText(),/^N\/A\b/);
+   await page.locator('.home-chart-slot .loading').waitFor();await addresses('pending');
+   assert.equal(await page.locator('.home-overview .metric').count(),4);assert.equal(await page.locator('.home-trend-unavailable .pending-value').count(),1,'A trend still loading is not a missing one');
    await page.locator('.compact-block-row').first().evaluate(el=>el.dataset.preserved='yes');
    const before=await page.locator('.live-columns').evaluate(el=>el.getBoundingClientRect().top);
    await page.locator('.chart-range select').selectOption('7');
    await checkLayout();await page.screenshot({path:`${out}/${engine}${prefix?'-sepolia':''}-${width}-pending.png`});
    row.checks.push('Both index requests pending: node feeds, navigation, gauge and chart selector already usable');
-   if(width===1440){counterMode='ok';await release('counters');await waitValue(1,false);await waitValue(2,false);assert.equal(await page.locator('.home-chart-slot .loading').count(),1);row.checks.push('Counters and address totals appear while overview remains pending');}
-   overviewMode='ok';await release('overview');await page.locator('.interactive-chart').waitFor();await waitValue(2,false);if(width===320)await waitValue(1,true);
+   if(width===1440){counterMode='ok';await release('counters');await addresses('shown');assert.equal(await page.locator('.home-chart-slot .loading').count(),1);row.checks.push('The address total appears while overview remains pending');}
+   overviewMode='ok';await release('overview');await page.locator('.interactive-chart').waitFor();await addresses('shown');
    assert.equal(await page.locator('.chart-range select').inputValue(),'7');
    assert.equal(await page.locator('.compact-block-row').first().getAttribute('data-preserved'),'yes');
    row.layoutShiftPx=Math.abs(await page.locator('.live-columns').evaluate(el=>el.getBoundingClientRect().top)-before);assert(row.layoutShiftPx<3,`Loading moved the feed ${row.layoutShiftPx}px`);
    assert((await page.locator('.chart-head .positive').innerText()).includes(new Intl.NumberFormat(locale).format(50)));
    assert(await page.locator('.home-chart-slot .chart-axis').evaluate(el=>el.firstElementChild.getBoundingClientRect().left<el.lastElementChild.getBoundingClientRect().left),'Date labels must follow the left-to-right time series, including RTL locales');
    row.checks.push('Slow counters do not hold chart, address count or feeds; no feed remount or selector reset');
-   counterMode='ok';await release('counters');await waitValue(1,false);
+   counterMode='ok';await release('counters');
    overviewMode='error';counterMode='error';await page.clock.fastForward(31000);
-   await page.locator('.home-chart-slot button').waitFor();await page.locator('.home-metric-retry').waitFor();await waitValue(1,true);await waitValue(2,true);
+   await page.locator('.home-chart-slot button').waitFor();await addresses('missing');
    assert.equal(await page.locator('.compact-block-row').count(),6);assert.equal(await page.locator('.compact-tx-row').count(),6);await checkLayout();
    await page.screenshot({path:`${out}/${engine}${prefix?'-sepolia':''}-${width}-partial-error.png`});
    row.checks.push('Refresh failure clears unavailable figures to N/A and keeps received blocks and transactions');
-   const overviewRequests=requests.overview;counterMode='ok';await page.locator('.home-metric-retry').click();await waitValue(1,false);assert.equal(requests.overview,overviewRequests);
-   overviewMode='ok';await page.locator('.home-chart-slot button').click();await page.locator('.interactive-chart').waitFor();await waitValue(2,false);
-   assert.equal(await page.locator('.compact-block-row').first().getAttribute('data-preserved'),'yes');row.checks.push('Each source retries independently and recovers without reloading the document');
+   overviewMode='ok';await page.locator('.home-chart-slot button').click();await page.locator('.interactive-chart').waitFor();await addresses('shown');
+   assert.equal(await page.locator('.compact-block-row').first().getAttribute('data-preserved'),'yes');row.checks.push('The overview recovers from its own button without reloading the document');
    overviewMode='empty';offline=true;await page.reload({waitUntil:'domcontentloaded'});await page.locator('.chart-empty').waitFor();await page.locator('.home-feed-state .empty:visible').first().waitFor();
-   assert.equal(await page.locator('.home-feed-state .empty').count(),2);assert.equal(await page.locator('.chart-head .positive').count(),0);await waitValue(0,true);assert.equal(await page.locator('.utilization-metric strong').innerText(),'N/A');
+   assert.equal(await page.locator('.home-feed-state .empty').count(),2);assert.equal(await page.locator('.chart-head .positive').count(),0);await page.waitForFunction(()=>document.querySelector('.home-overview .metric > strong')?.textContent==='N/A');assert.equal(await page.locator('.utilization-metric strong').innerText(),'N/A');
    row.checks.push('Empty response is distinct from loading; an offline node never displays current head or utilization');
-   overviewMode='invalid';counterMode='invalid';await page.reload({waitUntil:'domcontentloaded'});await page.locator('.home-chart-slot button').waitFor();await page.locator('.home-metric-retry').waitFor();await page.locator('.home-feed-state .error-state:visible').first().waitFor();await checkLayout();
+   overviewMode='invalid';counterMode='invalid';await page.reload({waitUntil:'domcontentloaded'});await page.locator('.home-chart-slot button').waitFor();await page.locator('.home-feed-state .error-state:visible').first().waitFor();await checkLayout();
    row.checks.push('Malformed data gives local retry states without crashing the page');
    overviewMode='held';counterMode='held';offline=false;await page.reload({waitUntil:'domcontentloaded'});await page.locator('.compact-block-row').nth(5).waitFor({state:'attached'});await page.locator('.home-chart-slot .loading').waitFor();
-   await page.clock.fastForward(21000);await page.locator('.home-chart-slot button').waitFor();await page.locator('.home-metric-retry').waitFor();await release('overview');await release('counters');
-   assert.equal(await page.locator('.home-chart-slot button').count(),1);await waitValue(1,true);row.checks.push('Timed-out late responses cannot overwrite the error state');
+   await page.clock.fastForward(21000);await page.locator('.home-chart-slot button').waitFor();await release('overview');await release('counters');
+   assert.equal(await page.locator('.home-chart-slot button').count(),1);await addresses('missing');row.checks.push('Timed-out late responses cannot overwrite the error state');
    overviewMode='held';counterMode='held';await page.reload({waitUntil:'domcontentloaded'});await page.locator('.compact-block-row').nth(5).waitFor({state:'attached'});await page.locator('.global-search input').fill('12345');await page.locator('.search-submit').click();await page.waitForURL(url=>url.pathname===prefix+'/block/12345');
    await release('overview');await release('counters');assert.equal(await page.locator('.home-overview').count(),0);row.checks.push('Search and navigation work during loading; late requests cannot resurrect the old page');
    assert.deepEqual(errors,[]);row.passed=true;

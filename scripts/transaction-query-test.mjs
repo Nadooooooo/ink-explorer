@@ -74,7 +74,7 @@ test('token pagination suppresses split parent events and keeps sparse pages res
  const get=async path=>path.startsWith('/transactions/')?{...row,hash:path.split('/').at(-1)}:pages[new URL(path,'https://example.test').searchParams.has('block_number')?4-Number(new URL(path,'https://example.test').searchParams.get('block_number')):0];
  const first=await queryTransactions(new URLSearchParams({transaction_types:'ERC-1155'}),{get});assert.deepEqual(first.items.map(x=>x.hash),[a.hash,b.hash]);assert(first.next_page_params);
  const second=await queryTransactions(new URLSearchParams({transaction_types:'ERC-1155',...first.next_page_params}),{get});assert.deepEqual(second.items.map(x=>x.hash),[c.hash]);assert.equal(second.next_page_params,null);
- const empty=await queryTransactions(new URLSearchParams({transaction_types:'ERC-1155',status:'failed'}),{get});assert.deepEqual(empty.items,[]);assert(empty.next_page_params);
+ const empty=await queryTransactions(new URLSearchParams({transaction_types:'ERC-1155',status:'failed'}),{get});assert.deepEqual(empty.items,[]);assert.equal(empty.next_page_params,null,'A reverted transaction moves no token: there is no page to look for');
 });
 test('failed parent reads reject the whole page and stop scheduling further batches',async()=>{
  let reads=0;
@@ -136,4 +136,26 @@ test('sparse parent filters remain ordered and resumable after the 25-read limit
   if(page<2)assert(cursor);else assert.equal(cursor,null);
  }
  assert.deepEqual(found,expected);assert.equal(reads,events.length);
+});
+test("a transaction read on the node keeps readable type names",async()=>{
+ const events=[1,2,3].map(i=>({...row,hash:'0x'+String(i).padStart(64,'0'),type:'ERC-20',block_number:9,transaction_index:i,token_transfer_index:i}));
+ const records={1:{raw_input:'0xa9059cbb'},2:{raw_input:'0x60',created_contract:{hash:sender}},3:{raw_input:'0x'}};
+ const get=async path=>{assert.ok(path.startsWith('/advanced-filters'),path);return {items:events,next_page_params:null};};
+ const node=async event=>{const {transaction_types:_types,type:_type,...parent}=row;return {...parent,hash:event.hash,...records[Number(event.hash)]};};
+ const result=await queryTransactions(new URLSearchParams({transaction_types:'ERC-20'}),{get,node});
+ assert.deepEqual(result.items.map(item=>item.transaction_types),[['contract_call','token_transfer'],['contract_creation','token_transfer'],['coin_transfer','token_transfer']]);
+ assert.deepEqual(normalizeParent({...row,type:undefined,transaction_types:undefined}).transaction_types,[]);
+ assert.deepEqual(normalizeParent({...row,transaction_types:[null,'contract_call']}).transaction_types,['contract_call']);
+});
+test("an empty page with a cursor says how far back the search looked",async()=>{
+ const walk=async()=>({items:[],source:'node',next:{block_number:500,transaction_index:999999}});
+ const walked=await queryTransactions(new URLSearchParams({status:'failed',transaction_types:'CONTRACT_CREATION'}),{get:async()=>assert.fail('the walk answers alone'),walk});
+ assert.equal(walked.items.length,0);assert.equal(walked.searched_to_block,501,'block 500 is still to be read');
+ const found=await queryTransactions(new URLSearchParams({status:'failed'}),{get:async()=>assert.fail('the walk answers alone'),walk:async()=>({items:[{...row,status:'failed',block_number:700}],source:'node',next:{block_number:700,transaction_index:3}})});
+ assert.equal(found.items.length,1);assert.equal('searched_to_block' in found,false,'only an empty page needs it');
+ const ended=await queryTransactions(new URLSearchParams({status:'failed'}),{get:async()=>assert.fail('the walk answers alone'),walk:async()=>({items:[],source:'node',next:null})});
+ assert.equal(ended.next_page_params,null);assert.equal('searched_to_block' in ended,false,'the end of the chain needs no reach');
+ const get=async()=>({items:[],next_page_params:{block_number:900,transaction_index:4,internal_transaction_index:null,token_transfer_batch_index:null,token_transfer_index:null,items_count:50}});
+ const indexed=await queryTransactions(new URLSearchParams({methods:'0x12345678'}),{get,softDeadline:0});
+ assert.equal(indexed.items.length,0);assert.ok(indexed.next_page_params);assert.equal(indexed.searched_to_block,900);
 });

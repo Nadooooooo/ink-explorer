@@ -479,7 +479,9 @@ if (
   !poolBody.includes("GeckoTerminal")
 )
   failures.push("pool detail: pair or market attribution is missing");
-await page.goto(`${base}/address/${poolPage.items[0].pool_id}`, {
+// Uniswap v4 pools share one contract: only older pools have an address of their own.
+const contractPool = poolPage.items.find(pool => /^0x[\da-f]{40}$/i.test(pool.pool_id));
+await page.goto(`${base}/address/${contractPool.pool_id}`, {
   waitUntil: "networkidle0",
   timeout: 30000,
 });
@@ -490,7 +492,7 @@ await page
   .catch(() => {});
 if (
   !(await page.$eval("body", (el) => el.innerText.replace(/\s/g, ""))).includes(
-    `${poolPage.items[0].base_token_symbol}/${poolPage.items[0].quote_token_symbol}`,
+    `${contractPool.base_token_symbol}/${contractPool.quote_token_symbol}`,
   )
 )
   failures.push("pool/address: cross-link classification is missing");
@@ -500,9 +502,9 @@ const poolLink = await page.$$eval('.address-facts .text-link', (buttons, pair) 
   const button = buttons.find(element => element.textContent.replace(/\s/g, '') === pair);
   button?.click();
   return Boolean(button);
-}, `${poolPage.items[0].base_token_symbol}/${poolPage.items[0].quote_token_symbol}`);
+}, `${contractPool.base_token_symbol}/${contractPool.quote_token_symbol}`);
 if (!poolLink) failures.push('pool/address: pool details link is missing');
-else await page.waitForFunction(id => location.pathname === `/pools/${id}`, {timeout:5000}, poolPage.items[0].pool_id);
+else await page.waitForFunction(id => location.pathname === `/pools/${id}`, {timeout:5000}, contractPool.pool_id);
 await page.goto(`${base}/txs`, { waitUntil: "networkidle0", timeout: 30000 });
 await page.goto(`${base}/token-transfers`,{waitUntil:"networkidle0",timeout:30000});
 await page.waitForSelector(".transfer-ledger");
@@ -638,7 +640,7 @@ const seoHtml = await fetch(`${serverBase}/pools?lang=fr`).then((response) =>
   response.text(),
 );
 for (const marker of [
-  process.env.EDGE_SEO === "1" ? "<title>Pools — Ink Explorer</title>" : "<title>Ink liquidity pools",
+  "<title>Pools — Ink Explorer",
   'rel="canonical"',
   'hreflang="ja"',
   "application/ld+json",

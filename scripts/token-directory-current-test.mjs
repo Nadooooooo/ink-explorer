@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 const base=process.env.BASE_URL||'http://127.0.0.1:4314',out=process.env.DIRECTORY_OUTPUT||'reports/token-directory-current/browser',baseline=process.env.DIRECTORY_BASELINE==='1',results=[];
 const address=n=>'0x'+n.toString(16).padStart(40,'0');
 await mkdir(out,{recursive:true});
 for(const engine of(process.env.DIRECTORY_ENGINES||'chromium,firefox,webkit').split(',')){
  const browser=await({chromium,firefox,webkit})[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:engine==='firefox'&&process.env.DIRECTORY_FONT_MIN?{firefoxUserPrefs:{'font.minimum-size.x-western':Number(process.env.DIRECTORY_FONT_MIN)}}:{});
  try{for(const prefix of baseline?['']:['','/testnet'])for(const[width,locale]of baseline?[[390,'en']]:process.env.DIRECTORY_FONT_MIN?[[320,'fr']]:[[320,'en'],[768,'ar'],[1440,'fr']]){
-  const context=await browser.newContext({viewport:{width,height:1000},colorScheme:width===320?'dark':'light'}),page=await context.newPage(),row={engine,prefix,width,locale,baseline,passed:false},errors=[],held=[],queries=[];
+  const context=await browser.newContext({viewport:{width,height:1000},colorScheme:width===320?'dark':'light'}),page=await context.newPage(),row={engine,prefix,width,locale,baseline,passed:false},errors=[],held=[],queries=[];const unavailableText=JSON.parse(await readFile('src/locales/'+locale+'.json','utf8')).unavailable;
   let now=Date.now(),mode='fresh',version=1,calls=0;
   page.setDefaultTimeout(12000);page.on('pageerror',error=>errors.push(error.message));
   const token=n=>({address_hash:address(n),name:'Asset '+n,symbol:'TOK'+n,type:'ERC-20',decimals:'18',total_supply:'1000000000000000000',holders_count:'9007199254740993',exchange_rate:String(version*2)});
@@ -28,12 +28,14 @@ for(const engine of(process.env.DIRECTORY_ENGINES||'chromium,firefox,webkit').sp
   const tick=async ms=>{now+=ms;await page.clock.fastForward(ms);await page.waitForTimeout(100);};
   const firstPrice=()=>page.locator('.token-row').first().locator(':scope > span').nth(2).locator('bdi');
   const expected=()=>page.evaluate(({locale,value})=>new Intl.NumberFormat(locale,{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumSignificantDigits:6}).format(value),{locale,value:version*2});
-  const ready=async()=>page.waitForFunction(value=>document.querySelector('.token-row > span:nth-child(3) bdi')?.textContent===value,await expected());
+  // The page may break the line before the unit, and marks its direction.
+  const plain=value=>value.replace(/[\u00a0\u202f]/g,' ').replace(/[\u200e\u200f]/g,'');
+  const ready=async()=>page.waitForFunction(value=>document.querySelector('.token-row > span:nth-child(3) bdi')?.textContent.replace(/[\u00a0\u202f]/g,' ').replace(/[\u200e\u200f]/g,'')===value,plain(await expected()));
   const names=()=>page.locator('.token-name strong').allTextContents();
   const refresh=()=>page.locator('.token-refresh-button');
   const updates=()=>page.locator('.token-refresh-button.has-updates');
   const unavailable=async()=>{
-   await page.waitForFunction(()=>{const values=[...document.querySelectorAll('.token-row > span:not(.token-name) bdi')];return values.length&&values.every(e=>e.textContent==='N/A');});
+   await page.waitForFunction(()=>{const values=[...document.querySelectorAll('.token-row > span:not(.token-name) bdi')];return values.length&&values.every(e=>['N/A',''].includes(e.textContent));});
    assert(await page.locator('.token-list-controls .cursor-pagination button').last().isDisabled());
    assert((await page.locator('.token-row > span:nth-child(3)').evaluateAll(es=>es.map(e=>e.title))).every(value=>value===''));
   };
@@ -74,7 +76,7 @@ for(const engine of(process.env.DIRECTORY_ENGINES||'chromium,firefox,webkit').sp
     await page.locator('.token-clear-search').click();await ready();assert.equal(new URL(page.url()).searchParams.has('q'),false);
     await cancelled.fulfill({headers:headers(),json:{items:[{...token(1),name:'Obsolete result'}],next_page_params:null}}).catch(()=>{});await page.waitForTimeout(100);assert(!(await names()).includes('Obsolete result'));
     await page.locator('.token-directory-filters input').fill('missing');await page.locator('.token-directory-filters input').press('Enter');await page.locator('.token-directory .empty').waitFor();
-    const empty=await page.locator('.token-directory .empty').textContent();assert.notEqual(empty,'N/A');await hidden(true);await page.waitForFunction(()=>document.querySelector('.token-directory .empty')?.textContent==='N/A');await hidden(false);await page.waitForFunction(empty=>document.querySelector('.token-directory .empty')?.textContent===empty,empty);
+    const empty=await page.locator('.token-directory .empty').textContent();assert.notEqual(empty,unavailableText);await hidden(true);await page.waitForFunction(text=>document.querySelector('.token-directory .empty')?.textContent===text,unavailableText);await hidden(false);await page.waitForFunction(empty=>document.querySelector('.token-directory .empty')?.textContent===empty,empty);
     await page.locator('.token-clear-search').click();await ready();
     assert(await refresh().evaluate(el=>{const box=el.getBoundingClientRect();return box.width>=44&&box.height>=44;}));
     if(process.env.DIRECTORY_FONT_MIN){

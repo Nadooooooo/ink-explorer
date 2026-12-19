@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {mkdir,writeFile} from 'node:fs/promises';
+import {ignoreDocumentRecord} from './fixture-live.mjs';
 
 const base=process.env.BASE_URL||'http://127.0.0.1:4488';
 const output=process.env.PROFILE_COPY_OUTPUT||'reports/profile-copy-focus';
@@ -18,6 +19,8 @@ for(const [engine,launcher]of Object.entries({chromium,firefox,webkit})){
    Object.defineProperty(navigator,'clipboard',{value:{async writeText(value){if(mode!=='native')throw Error('Controlled clipboard denial');window.copiedValue=value;}}});
    document.execCommand=command=>{if(command==='copy'&&mode==='fallback'){window.copiedValue=document.activeElement.value;return true;}return false;};
   },mode);
+  // The document of this real address already holds its profile; this journey is about the one still on its way.
+  await ignoreDocumentRecord(context);
   await context.routeWebSocket(/\/api\/live$/,socket=>socket.close());
   await context.route('**/api/**',async route=>{
    const path=new URL(route.request().url()).pathname,profile=path===`${prefix}/api/explorer/addresses/${address}`;

@@ -27,8 +27,9 @@ for(const engine of(process.env.TOKEN_SNAPSHOT_ENGINES||'chromium,firefox,webkit
   const tick=async ms=>{now+=ms;await page.clock.fastForward(ms);await page.waitForTimeout(100);};
   const choose=async section=>{const select=page.locator('.section-picker select');if(await select.isVisible())await select.selectOption(section);else await page.locator('.tabs').getByRole('button',{name:await select.locator(`option[value="${section}"]`).textContent(),exact:true}).click();};
   const expected=()=>page.evaluate(({locale,value})=>new Intl.NumberFormat(locale,{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumSignificantDigits:6}).format(value),{locale,value:version*2});
-  const ready=async()=>page.waitForFunction(value=>document.querySelector('.token-price strong')?.textContent===value,await expected());
-  const unavailable=async()=>{await page.waitForFunction(()=>document.querySelector('.token-price strong')?.textContent==='N/A');if(await page.locator('.token-summary').count())assert.deepEqual(await page.locator('.token-summary .metric > strong').allTextContents(),['N/A','N/A','N/A','N/A']);};
+  const ready=async()=>page.waitForFunction(value=>document.querySelector('.token-price strong')?.textContent.replace(/[\u00a0\u202f]/g,' ').replace(/[\u200e\u200f]/g,'')===value,(await expected()).replace(/[\u00a0\u202f]/g,' ').replace(/[\u200e\u200f]/g,''));
+  // Hidden values read "N/A" after a failure, or an empty mark while they are being read again.
+  const unavailable=async()=>{await page.waitForFunction(()=>['N/A',''].includes(document.querySelector('.token-price strong')?.textContent));if(await page.locator('.token-summary').count()){const values=await page.locator('.token-summary .metric > strong').allTextContents();assert.equal(values.length,5);assert(values.every(value=>value==='N/A'||value===''),values.join());}};
   const retry=async()=>{if(mode==='error')await tick(1001);mode='fresh';version++;await page.locator('.token-refresh-error button').click();await ready();};
   const hidden=async value=>page.evaluate(value=>{if(value)Object.defineProperty(document,'hidden',{configurable:true,value:true});else delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));},value);
   try{
@@ -71,10 +72,10 @@ for(const engine of(process.env.TOKEN_SNAPSHOT_ENGINES||'chromium,firefox,webkit
     await hidden(true);await unavailable();const paused=calls;await tick(180001);assert.equal(calls,paused);
     mode='hold';await hidden(false);await unavailable();await page.waitForTimeout(100);await hidden(true);mode='fresh';await hidden(false);await ready();
     // Small and malformed amounts remain honest independently of freshness.
-    supply='1';holders='0';version++;await tick(60001);await ready();assert((await page.locator('.token-summary .metric > strong').nth(1).textContent()).startsWith('< '));
-    supply='bad';holders=false;await tick(60001);await ready();assert.deepEqual((await page.locator('.token-summary .metric > strong').allTextContents()).slice(0,2),['N/A','N/A']);
+    supply='1';holders='0';version++;await tick(60001);await ready();assert((await page.locator('.token-summary .metric > strong').nth(2).textContent()).startsWith('< '));
+    supply='bad';holders=false;await tick(60001);await ready();assert.deepEqual((await page.locator('.token-summary .metric > strong').allTextContents()).filter((_,index)=>index===0||index===2),['N/A','N/A']);
     supply='9007199254740993';holders='9007199254740993';decimals=null;await tick(60001);await ready();
-    const exact=await page.evaluate(locale=>new Intl.NumberFormat(locale).format(9007199254740993n),locale);assert.deepEqual((await page.locator('.token-summary .metric > strong').allTextContents()).slice(0,2),[exact,exact]);
+    const exact=await page.evaluate(locale=>new Intl.NumberFormat(locale).format(9007199254740993n),locale);assert.deepEqual((await page.locator('.token-summary .metric > strong').allTextContents()).filter((_,index)=>index===0||index===2),[exact,exact]);
     // A late response for A must never overwrite B after same-document navigation.
     mode='hold';await tick(60001);const cancelled=held.at(-1);assert(cancelled);mode='fresh';
     await page.evaluate(({prefix,id,locale})=>{history.pushState({},'',prefix+'/token/'+id+'?lang='+locale);dispatchEvent(new PopStateEvent('popstate'));},{prefix,id:b,locale});

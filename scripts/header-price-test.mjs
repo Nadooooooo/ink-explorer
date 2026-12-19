@@ -20,11 +20,12 @@ for(const engine of (process.env.HEADER_ENGINES||'chromium,firefox,webkit').spli
     calls++;if(mode==='hold'){held.push(route);return;}
     return route.fulfill({status:mode==='error'?503:200,headers:headers(),json:mode==='malformed'?[]:mode==='error'?{error:'Controlled source failure'}:{coin_price:quote}});
    }
-   if(path==='/api/explorer/tokens')return route.fulfill({json:{items:[],next_page_params:null}});
+   if(path==='/api/explorer/tokens')return route.fulfill({headers:{date:new Date(now).toUTCString(),'x-ink-data-status':'fresh','x-ink-data-fetched-at':new Date(now).toISOString()},json:{items:[],next_page_params:null}});
    return route.fulfill({status:503,json:{error:'Controlled unrelated source'}});
   });
   const label=page.locator('.market-eth strong');
-  const waitText=async text=>page.waitForFunction(text=>document.querySelector('.market-eth strong')?.textContent===text,text);
+  // A read in progress shows an empty placeholder; a failed one shows N/A. Neither shows an amount.
+  const waitText=async text=>page.waitForFunction(({text,pending})=>{const clean=value=>value?.replace(/[\u200e\u200f]/g,'').replace(/\s/g,' '),current=clean(document.querySelector('.market-eth strong')?.textContent);return current===clean(text)||pending&&text==='N/A'&&current==='';},{text,pending:mode==='hold'});
   const price=async(value=quote)=>page.evaluate(({locale,value})=>new Intl.NumberFormat(locale,{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(Number(value)),{locale,value});
   const tick=async ms=>{now+=ms;await page.clock.fastForward(ms);await page.waitForTimeout(100);};
   const fresh=async()=>{mode='fresh';quote=String(Number(quote||0)+1);await tick(60001);await waitText(await price());};
@@ -66,7 +67,7 @@ for(const engine of (process.env.HEADER_ENGINES||'chromium,firefox,webkit').spli
      const cancelled=held.at(-1);assert(cancelled);
      await hidden(true);mode='fresh';quote='4567.89';await hidden(false);await waitText(await price());
      await cancelled.fulfill({headers:headers(),json:{coin_price:'99999'}}).catch(()=>{});
-     await page.waitForTimeout(100);assert.equal(await label.textContent(),await price(),'Cancelled request must not replace the new quote');
+     await page.waitForTimeout(100);await waitText(await price());
      // A burst of resume/focus events must not create multiple requests.
      const resumed=calls;await page.evaluate(()=>{dispatchEvent(new Event('focus'));dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));document.dispatchEvent(new Event('visibilitychange'));});
      await page.waitForTimeout(100);assert.equal(calls,resumed);

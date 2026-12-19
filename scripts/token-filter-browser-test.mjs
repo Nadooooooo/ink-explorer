@@ -11,7 +11,11 @@ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
   try{
    const endpoint=prefix+'/api/v1/transactions',fetching=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint);
    await page.goto(base+prefix+'/txs?'+new URLSearchParams({transaction_types:type,age_to:'2026-10-22T08:00:00Z',lang:'fr'}),{waitUntil:'domcontentloaded'});
-   const response=await fetching;assert.equal(response.status(),200);const body=await response.json();assert(body.items.length>0);assert.equal(body.meta.chainId,prefix?763373:57073);const expected=JSON.parse(await readFile(`reports/token-filter/real-complete/${prefix?763373:57073}-${type}-1-api.json`,'utf8'));assert.deepEqual(body.items.map(x=>x.hash),expected.items.map(x=>x.hash));assert.deepEqual(body.next_page_params,expected.next_page_params);
+   const response=await fetching;assert.equal(response.status(),200);const body=await response.json();assert(body.items.length>0);assert.equal(body.meta.chainId,prefix?763373:57073);const expected=JSON.parse(await readFile('scripts/fixtures/filtered-pages.json','utf8'))[`${prefix?763373:57073}-${type}`];
+   // The reference pages were read when a page could hold up to 50 rows; a page now holds 25. The next page must continue the same list.
+   const size=Math.min(25,expected.hashes.length);assert.deepEqual(body.items.map(x=>x.hash),expected.hashes.slice(0,size));
+   if(expected.hashes.length===size)assert.deepEqual(body.next_page_params,expected.next_page_params);
+   else{const rest=expected.hashes.slice(size),following=await fetch(base+endpoint+'?'+new URLSearchParams({transaction_types:type,age_to:'2026-10-22T08:00:00Z',...body.next_page_params})).then(r=>r.json());assert.deepEqual(following.items.slice(0,rest.length).map(x=>x.hash),rest);}
    await page.locator('.filtered-activity .table-shell[aria-busy="false"]').waitFor();
    const hashes=await page.locator('.filtered-activity .tx-primary a[href*="/tx/"]').evaluateAll(nodes=>nodes.map(node=>new URL(node.href).pathname.split('/').at(-1)));
    assert.deepEqual(hashes,body.items.map(x=>x.hash));assert.equal(new Set(hashes).size,hashes.length);

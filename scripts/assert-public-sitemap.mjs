@@ -5,7 +5,7 @@ import { ecosystemAppId } from "../src/ink-ecosystem-route.ts";
 
 const directories = [
   "/", "/blocks", "/txs", "/tokens", "/pools", "/contracts", "/analytics", "/advanced",
-  "/developers", "/network", "/accounts", "/internal-txs", "/token-transfers", "/deposits",
+  "/developers", "/network", "/usage", "/accounts", "/internal-txs", "/token-transfers", "/deposits",
   "/withdrawals", "/batches", "/dispute-games", "/ops", "/name-services", "/gas-tracker",
   "/apps", "/contract-verification", "/public-tags/submit", "/approvals",
 ];

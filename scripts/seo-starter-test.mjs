@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {readFile} from 'node:fs/promises';
 import {defaultPageMetadata,explorerPageMetadata} from '../src/page-metadata.ts';
+import {documentName,tokenTitle} from '../src/document-name.ts';
 
 test('NFT documents identify both token and collection rather than sharing one title',()=>{
   const contract='0x'+'a'.repeat(40),other='0x'+'b'.repeat(40);
@@ -36,4 +38,26 @@ test('statistic and application details identify the validated URL record withou
     }
   }
   for(const path of ['/apps/'+ 'a'.repeat(161),'/stats/path.extra'])assert.match(defaultPageMetadata(path)[0],/Page not found/);
+});
+
+test('a translated record title names one record, not a list',async()=>{
+  const hash='0x'+'a'.repeat(64),address='0x'+'b'.repeat(40);
+  const cases={[`/block/12`]:'block',[`/tx/${hash}`]:'Transaction',[`/token/${address}`]:'Token',[`/pools/${hash}`]:'pool','/batches/7':'Transaction batch','/stats/newTxns':'Chart','/name-services/domains/ink.eth':'Domain details'};
+  for(const locale of ['fr','es','pt','ru','zh','ja','hi','bn','ar']){
+    const words=JSON.parse(await readFile(`src/locales/${locale}.json`,'utf8'));
+    for(const [path,key] of Object.entries(cases)){
+      assert(words[key],`${locale}: ${key}`);
+      const [title]=explorerPageMetadata(new URL('https://inkexplorer.xyz'+path),{locale,translate:text=>words[text]??text});
+      assert(title.startsWith(words[key]),`${locale} ${path}: ${title}`);
+    }
+  }
+});
+
+test('the name of a record is safe to put in a tab title',()=>{
+  assert.equal(tokenTitle({name:'USDC',symbol:'USDC'}),'USDC');
+  assert.equal(tokenTitle({name:'Wrapped Ether',symbol:'WETH'}),'Wrapped Ether (WETH)');
+  assert.equal(tokenTitle(null),undefined);
+  assert.equal(documentName('\u202eelgoog\u202c\n'),'elgoog');
+  assert.equal([...documentName('🦑'.repeat(80))].length,48);
+  assert.equal(documentName(undefined),'');
 });

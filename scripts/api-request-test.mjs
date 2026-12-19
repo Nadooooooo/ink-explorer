@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test';
 import http from 'node:http';
 import { requestJson, getDataFreshness, subscribeDataFreshness, resetDataFreshness, waitForRequestRetry } from '../src/api-request.ts';
 
-let server, base;
+let server, base, outages = 0;
 const snapshots = new Map();
 before(async () => {
   server = http.createServer((req, res) => {
@@ -17,6 +17,7 @@ before(async () => {
     if (req.url === '/body') { res.writeHead(200, {'content-type':'application/json'}); res.write('{'); return; }
     if (req.url === '/html') { res.end('<html>SPA fallback</html>'); return; }
     if (req.url === '/error') { res.writeHead(503); res.end(JSON.stringify({error:'Index offline'})); return; }
+    if (req.url === '/outage') { res.writeHead(503); res.end('{"error":"No pause requested '+ ++outages+'"}'); return; }
     if (req.url === '/cooldown') { res.writeHead(503, {'retry-after':'1'}); res.end('{"error":"Temporarily unavailable"}'); return; }
     if (req.url === '/primitive') { res.end('"unexpected"'); return; }
     if (req.url === '/null') { res.end('null'); return; }
@@ -130,4 +131,9 @@ test('queued retries honor the server deadline and remain cancellable', async ()
   await waitForRequestRetry(url);
   assert(Date.now()-started>=900,'The queue cannot bypass Retry-After');
   await assert.rejects(requestJson(url), /Temporarily unavailable/, 'The next request reaches the server');
+});
+
+test('a 503 without Retry-After can be retried at once', async () => {
+  await assert.rejects(requestJson(base+'/outage'), /No pause requested 1/);
+  await assert.rejects(requestJson(base+'/outage'), /No pause requested 2/, 'The retry reaches the server');
 });

@@ -17,10 +17,11 @@ try{for(const prefix of['','/testnet'])for(const width of[390,1440]){
   });
   await page.goto(base+prefix+'/robots.txt',{waitUntil:'load'});await page.goBack({waitUntil:'commit'});
   await page.waitForFunction(()=>window.statsReturns?.includes(true));assert.equal(await page.evaluate(()=>window.statsMarker),marker);
-  await page.waitForFunction(()=>[...document.querySelectorAll('.stats-counters article strong')].every(e=>e.textContent==='N/A'));
-  row.hiddenBeforeRecovery=await page.locator('.stats-counters article strong[title]').count();assert.equal(row.hiddenBeforeRecovery,0);
+  // Live counts stay; every indexed figure waits for its new reading.
+  await page.waitForFunction(()=>[...document.querySelectorAll('.stats-counters article:not([data-counter="newTxns24h"],[data-counter="totalBlocks"]) strong')].every(e=>['','N/A'].includes(e.textContent)));
+  row.hiddenBeforeRecovery=await page.locator('.stats-counters article:not([data-counter="newTxns24h"],[data-counter="totalBlocks"]) strong[title]').count();assert.equal(row.hiddenBeforeRecovery,0);
   await page.screenshot({path:`${out}/${prefix?'sepolia':'mainnet'}-${width}-expired.png`});
-  await page.locator('.stats-counters article strong[title]').first().waitFor();assert.equal(await page.locator('.counter-source-state').count(),0);row.recovered=await page.locator('.stats-counters article strong[title]').count();assert(row.recovered>0);row.passed=true;
+  await page.locator('[data-counter="txnsFee24h"] strong[title]').waitFor();assert.equal(await page.locator('.counter-source-state').count(),0);row.recovered=await page.locator('.stats-counters article strong[title]').count();assert(row.recovered>0);row.passed=true;
  }catch(error){row.error=error.stack;row.reasons=reasons;}finally{await context.close();}
  results.push(row);console.log(JSON.stringify(row));await writeFile(out+'/results.json',JSON.stringify({base,complete:false,results},null,2));
 }}finally{await browser.close();}

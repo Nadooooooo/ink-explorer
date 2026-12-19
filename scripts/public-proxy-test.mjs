@@ -37,7 +37,7 @@ test("wallet SDK remains under permissive licenses with patched dependencies", a
   const lock = JSON.parse(await readFile("package-lock.json", "utf8"));
   for (const [path, pkg] of Object.entries(lock.packages)) {
     if (/node_modules\/(?:@walletconnect|@reown)\/[^/]+$/.test(path)) assert(["Apache-2.0", "MIT", "ISC", "0BSD"].includes(pkg.license), `${path}: ${pkg.license}`);
-    if (/node_modules\/ws$/.test(path)) assert.equal(pkg.version, "8.21.3");
+    if (/node_modules\/ws$/.test(path)) assert.equal(pkg.version, "8.23.3");
     if (/node_modules\/decode-uri-component$/.test(path)) assert.equal(pkg.version, "0.5.1");
   }
 });

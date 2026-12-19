@@ -25,7 +25,7 @@ for (const [name, driver, rounds] of browsers) {
         // current page; focus then belongs to the document it opened.
         await trigger.tap();
         const smallDrawerFields = await page.locator('.mobile-drawer select').evaluateAll(elements =>
-          elements.filter(element => Number.parseFloat(getComputedStyle(element).fontSize) < 16 || element.getBoundingClientRect().height < 44)
+          elements.filter(element => Number.parseFloat(getComputedStyle(element).fontSize) < 16 || element.offsetHeight < 44)
             .map(element => element.getAttribute('aria-label')));
         assert.deepEqual(smallDrawerFields, [], 'Drawer controls must remain readable on touch screens');
         await page.locator('.mobile-drawer .brand').tap();

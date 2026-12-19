@@ -1,3 +1,4 @@
+import './fixture-freshness.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';

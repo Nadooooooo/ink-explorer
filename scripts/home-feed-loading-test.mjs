@@ -1,3 +1,4 @@
+import './fixture-freshness.mjs';
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {WebSocketServer} from 'ws';
@@ -33,7 +34,7 @@ for(const engine of(process.env.HOME_LAYOUT_ENGINES||'chromium,firefox,webkit').
   try{
    await page.goto(base+prefix+'/?lang='+locale,{waitUntil:'domcontentloaded'});
    await page.locator('.home-chart-slot .loading').waitFor();await page.locator('.home-feed-state').nth(1).waitFor();
-   await page.waitForFunction(()=>document.querySelector('.home-overview .metric:nth-child(2)>strong')?.textContent!=='N/A');
+   await page.waitForFunction(()=>/\d/.test(document.querySelector('.home-overview .metric:nth-child(3)>strong')?.textContent));
    await page.evaluate(()=>document.fonts.ready);
    const blocksPanel=page.locator('.home-activity-panel').first(),txPanel=page.locator('.home-activity-panel').last();
    const documentTop=locator=>locator.evaluate(el=>el.getBoundingClientRect().top+scrollY);
@@ -73,7 +74,7 @@ for(const engine of(process.env.HOME_LAYOUT_ENGINES||'chromium,firefox,webkit').
    await blocksPanel.locator('.compact-block-row').nth(5).waitFor({state:'attached'});await txPanel.locator('.compact-tx-row').nth(5).waitFor();
    if(!baseline){assert.equal(await page.locator('.home-block-placeholder').count(),0);await page.addScriptTag({path:'node_modules/axe-core/axe.min.js'});row.violations=await page.evaluate(async()=>(await axe.run('.live-columns',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})));assert.deepEqual(row.violations,[]);}
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-   if(await page.locator('#home-tab-blocks').count())await page.locator('#home-tab-blocks').click();
+   if(await page.locator('#home-tab-blocks').isVisible())await page.locator('#home-tab-blocks').click();
    await blocksPanel.scrollIntoViewIfNeeded();await page.screenshot({path:`${out}/${engine}-${prefix?'sepolia':'mainnet'}-${width}-${mode}-${locale}.png`});row.passed=true;
   }catch(error){row.error=error.stack;await page.screenshot({path:`${out}/failure-${engine}-${prefix?'sepolia':'mainnet'}-${width}-${mode}-${locale}.png`}).catch(()=>{});}
   finally{release();await context.close();for(const socket of server.clients)socket.terminate();await new Promise(resolve=>server.close(resolve));}

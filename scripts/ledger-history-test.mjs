@@ -15,6 +15,8 @@ for(const [engine,launcher]of Object.entries({chromium,firefox,webkit}).filter((
   const row={engine,prefix,width,locale,passed:false},errors=[],requests=[];let failure=false,hold=false,release;
   page.on('pageerror',error=>errors.push(error.message));
   await context.routeWebSocket(/\/api\/live$/,ws=>ws.close());
+  // A real 429 from an unrelated request would pause every request of the page.
+  await context.route(/\/api\//,r=>r.fulfill({status:503,json:{error:'Controlled unrelated source'}}));
   await context.route(/\/api\/live\/snapshot/,r=>r.fulfill({status:503,json:{error:'Controlled offline snapshot'}}));
   await context.route(/\/api\/(?:explorer\/(?:transactions|blocks)|v1\/transactions)(?:\?|$)/,async route=>{
    const u=new URL(route.request().url()),cursor=u.searchParams.get('cursor')||'first',index=cursor==='first'?1:cursor==='opaque%/second:page'?2:3;

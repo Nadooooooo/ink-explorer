@@ -42,7 +42,7 @@ function inspectGauge(svg) {
   const start = new DOMPoint(Math.min(...shapes.map(s=>s.left)),Math.min(...shapes.map(s=>s.top))).matrixTransform(svg.getScreenCTM());
   const end = new DOMPoint(Math.max(...shapes.map(s=>s.right)),Math.max(...shapes.map(s=>s.bottom))).matrixTransform(svg.getScreenCTM());
   return {viewBox:{x:viewBox.x, y:viewBox.y, width:viewBox.width, height:viewBox.height}, shapes, alignment,
-    gauge:rect(svg), card:rect(card), label:rect(card.querySelector('div > span:first-child')),
+    gauge:rect(svg), card:rect(card), label:rect(card.querySelector('.info-visible-label')),
     value:rect(text),painting:{left:start.x,top:start.y,right:end.x,bottom:end.y},
     displayed:card.querySelector('strong').textContent,
     overflow:document.documentElement.scrollWidth > innerWidth + 1};
@@ -98,7 +98,8 @@ for (const [engine, launcher] of Object.entries({chromium, firefox, webkit})) {
               if (measured.alignment !== null) assert.ok(measured.alignment > .9999, `Needle/arc misalignment: ${measured.alignment}`);
               const {gauge,card,label} = measured;
               assert.ok(gauge.left >= card.left && gauge.right <= card.right && gauge.top >= card.top && gauge.bottom <= card.bottom, 'Gauge clipped by card');
-              assert.ok(Math.min(gauge.right,label.right) - Math.max(gauge.left,label.left) <= 1, 'Gauge overlaps label');
+              // On a phone the gauge stands under the label: the two may share a column, never a line.
+              assert.ok(Math.min(gauge.right,label.right) - Math.max(gauge.left,label.left) <= 1 || Math.min(gauge.bottom,label.bottom) - Math.max(gauge.top,label.top) <= 1, 'Gauge overlaps label');
               const {value:valueBounds,painting} = measured;
               assert.ok(Math.min(painting.right,valueBounds.right)-Math.max(painting.left,valueBounds.left)<=1 || Math.min(painting.bottom,valueBounds.bottom)-Math.max(painting.top,valueBounds.top)<=1,'Gauge overlaps utilization value');
               assert.equal(measured.overflow,false,'Page overflow');

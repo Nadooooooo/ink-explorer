@@ -21,7 +21,7 @@ try{for(const locale of['en','fr','es','pt','zh','ja','ru','ar','hi','bn'])for(c
    const box=button.getBoundingClientRect(),parent=button.parentElement,title=parent.querySelector('h2')||parent.querySelector('span'),range=document.createRange();range.selectNodeContents(title);
    return [...range.getClientRects()].some(r=>Math.min(r.right,box.right)-Math.max(r.left,box.left)>1&&Math.min(r.bottom,box.bottom)-Math.max(r.top,box.top)>1);
   });assert(!overlap,'Retry overlaps the heading or status');
-  const values=page.locator(path==='stats'?'.stats-counters article strong':'.gas-estimates article strong');assert.equal(await values.count(),path==='stats'?18:3);assert((await values.allTextContents()).every(value=>value==='N/A'));
+  const values=page.locator(path==='stats'?'.stats-counters article strong':'.gas-estimates article strong');assert.equal(await values.count(),path==='stats'?18:3);await page.waitForFunction(()=>!document.querySelector('.stats-counters .pending-value,.gas-estimates .pending-value'));const shown=await values.allTextContents();assert(shown.every(value=>value==='N/A'),JSON.stringify(shown));
   await page.screenshot({path:`${out}/${locale}-${path}.png`});row.passed=true;
  }catch(error){row.error=error.stack;}finally{await context.close();}
  results.push(row);console.log(JSON.stringify(row));await writeFile(out+'/results.json',JSON.stringify({base,complete:false,results},null,2));

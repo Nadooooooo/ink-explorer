@@ -31,7 +31,8 @@ async function verify(name, { route, index, lang = "en" }) {
   const website = state.graph["@graph"].find(item => item["@type"] === "WebSite");
   const detail = state.graph["@graph"].find(item => item["@type"] === "WebPage");
   assert.equal(detail.url, state.canonical);
-  assert.equal(detail.name, state.title);
+  // The tab may put the record's name before the title of the page.
+  assert(state.title === detail.name || state.title.endsWith(` · ${detail.name}`), `${state.title} / ${detail.name}`);
   assert.equal(detail.inLanguage, lang);
   assert.equal(detail.isPartOf["@id"], website["@id"]);
   report.checks.push({ name, passed: true, ...state });

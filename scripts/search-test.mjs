@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveSearchDestination, searchResultDestination, searchCursorQuery } from '../src/search.ts';
+import { resolveSearchDestination, searchResultDestination, searchResultTitle, searchCursorQuery } from '../src/search.ts';
 import { searchQuery } from '../server/search-query.mjs';
 
 const hash='0x'+'a'.repeat(64), other='0x'+'b'.repeat(64), address='0x'+'1'.repeat(40);
@@ -38,6 +38,19 @@ test('search result links handle genesis and accept only native entity identifie
   assert.equal(searchResultDestination({type:'token',address_hash:address}),`/token/${address}`);
   assert.equal(searchResultDestination({type:'address',address_hash:address}),`/address/${address}`);
   for(const item of [{type:'block',block_number:'../admin'},{type:'token',address_hash:'https://example.com'},{type:'transaction',transaction_hash:'invalid'},{}])assert.equal(searchResultDestination(item),'');
+});
+test('operations and names without an address open their own record',()=>{
+  assert.equal(searchResultDestination({type:'user_operation',user_operation_hash:hash}),`/op/${hash}`);
+  assert.equal(searchResultDestination({type:'ens_domain',address_hash:null,ens_info:{name:'a b.eth'}}),'/name-services/domains/a%20b.eth?protocol_id=ens');
+  assert.equal(searchResultDestination({type:'ens_domain',address_hash:address,ens_info:{name:'ink.eth'}}),`/address/${address}`);
+  assert.equal(searchResultDestination({type:'user_operation',user_operation_hash:'../admin'}),'');
+});
+test('a search result is titled by its best known name',()=>{
+  assert.equal(searchResultTitle({type:'block',block_number:0}),'#0');
+  assert.equal(searchResultTitle({type:'token',name:'Wrapped Ether',symbol:'WETH'}),'Wrapped Ether');
+  assert.equal(searchResultTitle({type:'ens_domain',name:null,ens_info:{name:'ink.eth'}}),'ink.eth');
+  assert.equal(searchResultTitle({type:'token',name:' ',symbol:'INK'}),'INK');
+  assert.equal(searchResultTitle({type:'transaction',transaction_hash:hash}),'');
 });
 test('search cursors preserve nulls, nested sort fields, and the original query',()=>{
   const cursor={q:'other',next_page_params_type:'search','token[circulating_market_cap]':null,'token[fiat_value]':null,'token[holder_count]':'0','token[name]':'A&B','token[inserted_at]':'2026-10-16T00:00:00Z','token[is_verified_via_admin_panel]':false};

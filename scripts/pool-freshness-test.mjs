@@ -42,10 +42,10 @@ for(const engine of (process.env.POOL_ENGINES||'chromium,firefox,webkit').split(
   const unavailable=async()=>{
     await p.waitForFunction(detail=>{
       const all=[...document.querySelectorAll(detail?'.address-summary .metric > strong':'.pool-row > strong')].slice(0,detail?3:undefined);
-      return all.length>0&&all.every(e=>e.textContent==='N/A');
+      return all.length>0&&all.every(e=>['N/A',''].includes(e.textContent));
     },detail);
     if(!detail)assert.equal(await p.locator('.pool-result-bar strong').innerText(),'—');
-    else assert((await p.locator('.pool-detail-grid article:not(.pool-contract) dd').allInnerTexts()).every(t=>t==='N/A'));
+    else assert((await p.locator('.pool-detail-grid article:not(.pool-contract) dd').allInnerTexts()).every(t=>['N/A',''].includes(t)));
   };
   const currentAmount=()=>version*10000+(detail?1:count);
   const tick=async ms=>{now+=ms;await p.clock.fastForward(ms);await p.waitForTimeout(80);};

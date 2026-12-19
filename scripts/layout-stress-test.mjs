@@ -244,13 +244,21 @@ try {
     });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    // Names the answer behind an unavailable section: a busy source is not a layout fault.
+    let refused = [];
+    page.on("response", (response) => { if (response.status() >= 400) refused.push(`${response.status()} ${response.url().replace(base, "").slice(0, 160)}`); });
     for (const [routeName, route, action] of routes) {
       process.stdout.write(`  ${routeName}\n`);
+      refused = [];
       const response = await page.goto(`${base}${route}`, {
         waitUntil: "networkidle0",
         timeout: 30000,
       });
-      if (!response?.ok() && response?.status() !== 304)
+      // A record page whose record was late answers 503 + Retry-After for robots, yet draws and reads
+      // the record itself: its layout is judged below like any other page.
+      const lateRecord = response?.status() === 503 && Boolean(response.headers()["retry-after"]) && /^(?:block|transaction|address|token)$/.test(routeName);
+      if (lateRecord) console.log(`  ${viewportName} ${routeName}: record late at the server, read by the page`);
+      if (!response?.ok() && response?.status() !== 304 && !lateRecord)
         failures.push(
           `${viewportName} ${routeName}: HTTP ${response?.status()}`,
         );
@@ -273,7 +281,7 @@ try {
       }
       const body = await page.$eval("body", (element) => element.innerText);
       if (body.includes("Data temporarily unavailable"))
-        failures.push(`${viewportName} ${routeName}: upstream error state`);
+        failures.push(`${viewportName} ${routeName}: upstream error state ${refused.join(", ")}`);
       // The utility bar precedes the sticky header. Sample both its natural
       // position and its pinned position, including short pages whose entire
       // scroll range is smaller than the utility bar. CSS smooth scrolling must

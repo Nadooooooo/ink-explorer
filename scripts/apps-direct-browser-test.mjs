@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {chromium, firefox, webkit} from 'playwright-core';
 import {createServer} from 'vite';
 import catalogue from '../src/ink-ecosystem.json' with {type: 'json'};
+import bengali from '../src/ecosystem-summaries/bn.json' with {type: 'json'};
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = path.resolve(process.env.APPS_DIRECT_OUTPUT || 'reports/apps-direct');
@@ -30,7 +31,7 @@ const cookbook = {
   author: 'Cookbook author', rating: 4.5, ratingsTotalCount: 1234,
 };
 const mockLogo = '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="#7939e9"/></svg>';
-const logoRequest = /^https:\/\/(?:inkonchain\.com\/featured-apps\/icons\/|cdn\.sanity\.io\/images\/)/;
+const logoRequest = /^https:\/\/(?:inkonchain\.com\/(?:featured-apps\/icons\/|icons\/kraken-app\.svg))/;
 const waitForCards = (page, count) => page.waitForFunction(
   count => document.querySelectorAll('.ecosystem-card').length === count,
   count,
@@ -62,7 +63,7 @@ async function runNetwork(browser, engine, prefix) {
   const expected = catalogue
     .filter(app => !prefix || app.network === 'Both')
     .sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER));
-  const count = prefix ? 12 : 67;
+  const count = prefix ? 12 : 68;
   const cards = page.locator('.ecosystem-card');
   const heading = page.locator('.explorer-page h1');
   const search = page.locator('.explorer-search input');
@@ -317,7 +318,7 @@ async function runNetwork(browser, engine, prefix) {
     await error.getByRole('button', {name: 'Retry', exact: true}).click();
     const legacy = page.locator('.explorer-page article');
     await legacy.getByText(cookbook.description, {exact: true}).waitFor();
-    assert.equal(await legacy.locator('dl').innerText(), 'Author\nCookbook author\nRating\n4.5/5 (1,234)');
+    assert.equal(await legacy.locator('dl').innerText(), 'Category\nTools\nAuthor\nCookbook author\nRating\n4.5/5 (1,234)');
     assert.equal(await legacy.getByRole('link', {name: 'Open app', exact: false}).getAttribute('href'), cookbook.url);
     const notice = page.locator('.page-data-notice[data-notice-kind="cached"]');
     await notice.waitFor();
@@ -337,10 +338,11 @@ async function runNetwork(browser, engine, prefix) {
     assert.equal(await legacy.getByText(cookbook.description, {exact: true}).count(), 0);
     await page.goto(base + listPath + '?lang=bn', {waitUntil: 'domcontentloaded'});
     await page.locator('#ink-startup').waitFor({state: 'detached'});
-    await search.fill('বর');
+    // The same letters without their combining marks are another word, so nothing matches.
+    await search.fill('বরজ');
     await waitForCards(page, 0);
     await search.fill('ব্রিজ');
-    await waitForCards(page, expected.filter(app => app.category.includes('Bridge')).length);
+    await waitForCards(page, expected.filter(app => app.category.includes('Bridge') || bengali[app.id].includes('ব্রিজ')).length);
     assert.equal(blocked, 0);
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, Array(3).fill(prefix + '/api/dapps'));

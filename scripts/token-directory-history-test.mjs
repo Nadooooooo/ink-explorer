@@ -33,7 +33,7 @@ try{for(const prefix of['','/testnet'])for(const width of[390,1440]){
   },prefix);
   await page.goto(base+prefix+'/robots.txt',{waitUntil:'load'});await page.goBack({waitUntil:'commit'});
   await page.waitForFunction(()=>window.directoryReturns?.includes(true));assert.equal(await page.evaluate(()=>window.directoryMarker),marker);
-  await page.waitForFunction(()=>[...document.querySelectorAll('.token-row > span:not(.token-name) bdi')].every(e=>e.textContent==='N/A'));
+  await page.waitForFunction(()=>document.querySelector('.token-row .pending-value')&&[...document.querySelectorAll('.token-row > span:not(.token-name) bdi')].every(e=>['N/A',''].includes(e.textContent)));
   assert.deepEqual(await names(),saved);assert.equal(await page.locator('.token-directory-filters select').first().inputValue(),'ERC-20');
   await page.screenshot({path:`${out}/${prefix?'sepolia':'mainnet'}-${width}-pending.png`});
   await page.waitForFunction(()=>window.directoryResults?.length===1);

@@ -13,7 +13,7 @@ try{for(const prefix of ['','/testnet']){
   const cdp=await c.newCDPSession(p);await cdp.send('Page.enable');cdp.on('Page.backForwardCacheNotUsed',e=>reasons.push(e));
   const ready=()=>p.waitForFunction(detail=>{
    const values=detail?[...document.querySelectorAll('.address-summary .metric > strong')]:[document.querySelector('.pool-result-bar strong')];
-   return values.length&&values.every(e=>e&&!e.textContent.includes('N/A'));
+   return values.length&&values.every(e=>e&&(detail?!e.textContent.includes('N/A'):/\d/.test(e.textContent)));
   },detail);
   try{
    await p.goto(`${base}${prefix}/pools${detail?'/'+id:'?sort=liquidity&order=asc&q=US'}`,{waitUntil:'domcontentloaded'});
@@ -33,7 +33,7 @@ try{for(const prefix of ['','/testnet']){
    await p.goto(base+prefix+'/robots.txt',{waitUntil:'load'});await p.goBack({waitUntil:'commit'});
    await p.waitForFunction(()=>window.poolReturns?.includes(true));
    assert.equal(await p.evaluate(()=>window.poolMarker),marker,'The original document must be restored from BFCache');
-   await p.waitForFunction(detail=>document.querySelector(detail?'.address-summary .metric > strong':'.pool-result-bar strong')?.textContent.includes('N/A'),detail);
+   await p.waitForFunction(detail=>(value=>!!value&&(!!value.querySelector('.pending-value')||/N\/A|—/.test(value.textContent)))(document.querySelector(detail?'.address-summary .metric > strong':'.pool-result-bar strong')),detail);
    await p.screenshot({path:`${out}/${prefix?'sepolia':'mainnet'}-${width}-${detail?'detail':'directory'}-pending.png`});
    await ready();row.reads=await p.evaluate(()=>window.poolReads);
    assert.equal(new Set(row.reads).size,row.reads.length,'Resume creates overlapping reads of the same resource');

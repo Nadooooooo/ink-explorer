@@ -4,13 +4,13 @@ import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
 import {chromium} from 'playwright-core';
 import {installSnapshotCapture} from './prerender-dom.mjs';
-import summariesFr from '../src/ink-ecosystem-fr.json' with {type:'json'};
 import catalogue from '../src/ink-ecosystem.json' with {type:'json'};
 import {ecosystemAppId} from '../src/ink-ecosystem-route.ts';
 import {readEcosystemDocument} from '../server/ecosystem-document.mjs';
 import localeMeta from '../src/locales/meta.json' with {type:'json'};
 import vercelPage from '../api/page.mjs';
 import {initialPageRoutes,initialPageSnapshot} from '../server/page-snapshots.mjs';
+const summaries=Object.fromEntries(await Promise.all(localeMeta.locales.filter(language=>language!=='en').map(async language=>[language,JSON.parse(await readFile(new URL(`../src/ecosystem-summaries/${language}.json`,import.meta.url),'utf8'))])));
 registerHooks({resolve(s,c,n){try{return n(s,c)}catch(e){if(s.startsWith('./')&&c.parentURL?.includes('/src/')&&!/\.[a-z]+$/.test(s))return n(s+'.ts',c);throw e;}}});
 const {handleRequest}=await import('../cloudflare/worker.mjs');
 const manifest=JSON.parse(await readFile('dist/snapshots/pages-manifest.json','utf8'));
@@ -40,7 +40,7 @@ test('the ecosystem directory is crawlable without scripts and unknown app detai
   assert.match(html,/<h1>Écosystème Ink<\/h1>/);
   assert.match(html,/<link rel="canonical" href="https:\/\/inkexplorer\.xyz(?:\/testnet)?\/apps\?lang=fr"/);
   assert.equal((html.match(/class="explorer-app ecosystem-card"/g)||[]).length,expected.length);
-  assert(html.includes(summariesFr[expected[0].id]));
+  assert(html.includes(summaries.fr[expected[0].id]));
   assert(html.includes(prefix?'Ink Sepolia':'Ink Mainnet'));
   for(const app of expected){
    const href=pathname+'/'+ecosystemAppId(app.id)+'?lang=fr';
@@ -70,11 +70,11 @@ test('every official app detail exposes its localized navigation, summary, websi
     const response = await handleRequest(new Request(url), env);
     assert.equal(response.status, 200, url);
     const html = await response.text();
-    const summary = language === 'fr' ? summariesFr[app.id] : app.description;
+    const summary = summaries[language]?.[app.id] ?? app.description;
     const website = new URL(prefix ? app.links.testnetWebsite : app.links.mainnetWebsite).href;
     assert(html.includes(`data-initial-page="${route}"`), url);
     assert(html.includes(`<h1>${htmlText(app.name)}</h1>`), url);
-    assert(html.includes(`<p lang="${language === 'fr' ? 'fr' : 'en'}" dir="auto">${htmlText(summary)}</p>`), url);
+    assert(html.includes(`<p lang="${language}" dir="auto">${htmlText(summary)}</p>`), url);
     assert(html.includes(`href="${htmlText(website)}"`), url);
     assert(html.includes(`class="explorer-link text-link ecosystem-back" href="${prefix}/apps${query}"`), url);
     assert(html.includes(`<link rel="canonical" href="${url}"`), url);
@@ -120,7 +120,7 @@ test('the Vercel page adapter serves the same script-independent app and rejects
    assert.equal(back, url.replace(/\/ecosystem-[^?]+/, ''));
    const list = await request(back);
    assert.equal(list.status, 200);
-   const count = url.startsWith('/testnet/') ? 12 : 67;
+   const count = url.startsWith('/testnet/') ? 12 : 68;
    assert.equal((list.html.match(/class="explorer-app ecosystem-card"/g) || []).length, count);
    const filtered = await request(back + '&q=private-filter');
    assert(!filtered.html.includes('private-filter'));
@@ -164,7 +164,7 @@ test('snapshot cloning preserves native relationships independently of React ren
     <datalist id="${token}-values"></datalist><span id="${token}-note">Help</span>
     <a href="#${token}-note">Help</a><a href="https://example.test/#_r_3_">Source</a>
     <svg><defs><linearGradient id="${token}-paint"></linearGradient></defs><rect fill="url(#${token}-paint)"></rect><use xlink:href="#${token}-paint"></use></svg>
-    <span data-result-count="" role="status">${index ? 'Records: 67' : ''}</span><p role="status">Loading</p>`;
+    <span data-result-count="" role="status">${index ? 'Records: 68' : ''}</span><p role="status">Loading</p>`;
    const copy = globalThis.cloneForInkSnapshot(root);
    document.body.replaceChildren(copy);
    const input = copy.querySelector('input');
@@ -180,7 +180,7 @@ test('snapshot cloning preserves native relationships independently of React ren
   }));
   assert.equal(copies[0].html, copies[1].html);
   assert(copies.every(copy => copy.linked));
-  assert.deepEqual(copies.map(copy => copy.liveText), ['', 'Records: 67']);
+  assert.deepEqual(copies.map(copy => copy.liveText), ['', 'Records: 68']);
   assert(copies[0].html.includes('https://example.test/#_r_3_'));
   assert(copies[0].html.includes('<p role="status">Loading</p>'));
  } finally {

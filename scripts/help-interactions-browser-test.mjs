@@ -31,7 +31,7 @@ for(const engine of engines){
    if(/^\/api\/explorer\/blocks\/[^/]+$/.test(path))return route.fulfill({json:{height:80,hash:path.endsWith(hash(999))?hash(999):hash(80),parent_hash:hash(79),timestamp:'2026-10-16T12:34:56.000Z',transactions_count:0,size:1000,gas_limit:'30000000',gas_used:'100000',gas_used_percentage:1/3,miner:{hash:address(50)}}});
    return route.fulfill({json:{items:[]}});
   });
-  const trigger=page.locator('.ledger-heading-title .info-button'),panel=page.locator('.info-floating'),body=page.locator('.info-floating > .info-body'),close=page.locator('.info-close');
+  const trigger=page.locator('.gas-estimates-title .info-button'),panel=page.locator('.info-floating'),body=page.locator('.info-floating > .info-body'),close=page.locator('.info-close');
   const activate=async locator=>touch?locator.tap():locator.click();
   const expand=async(target=trigger)=>{
    await activate(target);await body.waitFor();
@@ -41,7 +41,7 @@ for(const engine of engines){
   };
   const active=className=>page.waitForFunction(name=>document.activeElement?.classList.contains(name),className);
   try{
-   await page.clock.install();await page.goto(base+prefix+'/accounts?lang='+locale,{waitUntil:'domcontentloaded'});await page.locator('.ledger-record').first().waitFor();
+   await page.clock.install();await page.goto(base+prefix+'/gas-tracker?lang='+locale,{waitUntil:'domcontentloaded'});await trigger.waitFor();
    await activate(trigger);await body.waitFor();assert.equal(await close.count(),0,'A short explanation should remain compact');
    assert.equal(await trigger.getAttribute('aria-describedby'),await body.getAttribute('id'));
    await page.keyboard.press('Escape');await active('info-button');assert.equal(await panel.count(),0);
@@ -58,7 +58,7 @@ for(const engine of engines){
    await page.screenshot({path:`${out}/${engine}-${prefix?'sepolia':'mainnet'}-${width}-expanded.png`});
 
    await page.keyboard.press('Shift+Tab');await active('info-close');await page.keyboard.press('Shift+Tab');await active('info-button');assert.equal(await panel.count(),0);
-   await expand();await page.keyboard.press('Tab');await active('transfer-export');assert.equal(await panel.count(),0,'Tab should return to the control after the trigger');
+   await expand();const next=await trigger.evaluateHandle(element=>{const all=[...document.querySelectorAll('a[href],button:not(:disabled),select,input,summary,[tabindex="0"]')].filter(e=>e.offsetParent);return all[all.indexOf(element)+1];});await page.keyboard.press('Tab');await page.waitForFunction(element=>document.activeElement===element,next);assert.equal(await panel.count(),0,'Tab should return to the control after the trigger');
    await expand();await activate(close);await active('info-button');assert.equal(await panel.count(),0);
    await expand();await page.keyboard.press('Escape');await active('info-button');assert.equal(await panel.count(),0);
    await expand();await body.locator('[data-help-test-content]').evaluate(e=>e.remove());assert.equal(await close.count(),1,'Shrinking help removed the close control mid-interaction');await page.keyboard.press('Escape');
@@ -75,7 +75,7 @@ for(const engine of engines){
    await page.evaluate(()=>{if(window.helpViewportDescriptor)Object.defineProperty(window,'visualViewport',window.helpViewportDescriptor);else delete window.visualViewport;});
 
    // Recovery happens through the real indexed observer, without navigation or a manual close.
-   stale=true;await page.reload({waitUntil:'domcontentloaded'});await page.locator('.page-data-notice[data-notice-kind="cached"]').waitFor();
+   stale=true;await page.goto(base+prefix+'/accounts?lang='+locale,{waitUntil:'domcontentloaded'});await page.locator('.page-data-notice[data-notice-kind="cached"]').waitFor();
    await page.setViewportSize({width,height:360});await expand(page.locator('.page-data-notice .info-button'));
    const reads=requests;stale=false;
    for(let i=0;i<3;i++){head++;socket.send(JSON.stringify(frame()));await page.waitForTimeout(40);await page.clock.fastForward(8000);}

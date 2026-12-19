@@ -4,7 +4,6 @@ import { test } from "node:test";
 import { renderPage } from "../server/page-document.mjs";
 import languages from "../src/locales/meta.json" with { type: "json" };
 import catalogue from "../src/ink-ecosystem.json" with { type: "json" };
-import summariesFr from "../src/ink-ecosystem-fr.json" with { type: "json" };
 import index from "../src/ink-ecosystem-index.json" with { type: "json" };
 import { ecosystemAppId } from "../src/ink-ecosystem-route.ts";
 import { defaultPageMetadata, explorerPageMetadata } from "../src/page-metadata.ts";
@@ -34,7 +33,14 @@ test("route validation distinguishes real pages from malformed detail and extra 
 });
 
 test("official app identities, network availability and metadata agree with the catalogue", () => {
-  assert.deepEqual(Object.keys(summariesFr), catalogue.map(app => app.id));
+  for (const language of languages.locales.filter(language => language !== "en")) {
+    const summaries = JSON.parse(readFileSync(new URL(`../src/ecosystem-summaries/${language}.json`, import.meta.url)));
+    assert.deepEqual(Object.keys(summaries), catalogue.map(app => app.id), language);
+    for (const [id, text] of Object.entries(summaries)) {
+      assert(text.trim().length > 10 && text.length <= 160, `${language} ${id}`);
+      assert.notEqual(text, catalogue.find(app => app.id === id).description, `${language} ${id}`);
+    }
+  }
   assert.deepEqual(index, catalogue.map(({ id, name, network }) => ({ id, name, network })));
   assert.equal(new Set(catalogue.map(app => ecosystemAppId(app.id))).size, catalogue.length);
   for (const app of catalogue) {

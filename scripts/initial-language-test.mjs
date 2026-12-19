@@ -14,6 +14,8 @@ for(const [engine,launcher]of Object.entries({chromium,firefox,webkit})){
  const browser=await launcher.launch(engine==='chromium'?{args:['--no-sandbox']}:{});
  try{for(const prefix of ['','/testnet'])for(const scenario of scenarios){
   const context=await browser.newContext({locale:scenario.browser,viewport:{width:1440,height:1000}}),page=await context.newPage(),row={engine,prefix,scenario,passed:false};
+  // The site keeps the choice in both places; the cookie is what lets the server answer in that language at once.
+  if(scenario.saved)await context.addCookies([{name:'ink-language',value:scenario.saved,url:base}]);
   await page.addInitScript(({saved})=>{
    if(saved)localStorage.setItem('ink-observer-language',saved);
    window.firstExplorerDirection=null;

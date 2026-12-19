@@ -36,7 +36,7 @@ for(const[engine,launcher]of Object.entries({chromium,firefox,webkit})){
    await page.locator('.home-guide').waitFor();await page.waitForFunction(()=>getComputedStyle(document.querySelector('.home-guide-grid')).display==='grid');await page.evaluate(()=>Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1200))]));
    assert.equal(await page.locator('#ink-startup-reload').isVisible(),false,'No reload screen during normal arrival');
    const before=await bounds(page);assert.equal(before.overflow,false);
-   assert.equal(await page.locator('.home-guide a').count(),3);
+   assert.equal(await page.locator('.home-guide-grid a').count(),3);
    assert.equal(await page.locator('.network-picker select').inputValue(),prefix?'sepolia':'mainnet');
    assert.equal(await page.locator('.chart-heading-actions select').inputValue(),'30');
    assert.equal(await page.locator('select').nth(1).inputValue(),language);

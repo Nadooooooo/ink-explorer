@@ -10,7 +10,7 @@ const routes = [
   "/", "/blocks", "/txs", "/txs?activity=filtered", "/txs?activity=filtered&lang=ar", "/tokens", "/pools", `/pools/${pools.items[0].pool_id}`,
   `/tx/${overview.transactions[0].hash}`, `/address/${overview.transactions[0].from.hash}`,
   "/token/0x1b35d13a2E2528f192637F14B05f0Dc0e7dEB566/instance/545",
-  "/analytics?range=30", "/advanced", "/network", "/?lang=ar",
+  "/analytics?range=30", "/advanced", "/network", "/usage", "/?lang=ar",
 ];
 
 for (const viewport of [{width:1440,height:1000,name:"desktop"},{width:900,height:1000,name:"tablet"},{width:390,height:844,name:"mobile"}]) {

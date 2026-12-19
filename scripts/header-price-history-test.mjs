@@ -1,3 +1,4 @@
+import './fixture-freshness.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -29,12 +30,12 @@ try{for(const width of[320,1440]){
   await page.goto(base+'/robots.txt',{waitUntil:'load'});await page.goBack({waitUntil:'commit'});
   await page.waitForFunction(()=>window.priceReturns?.includes(true));
   assert.equal(await page.evaluate(()=>window.priceMarker),marker);
-  await page.waitForFunction(()=>document.querySelector('.market-eth strong')?.textContent==='N/A');
+  await page.waitForFunction(()=>{const price=document.querySelector('.market-eth strong');return price&&!price.textContent.includes('$');});
   await page.screenshot({path:`${out}/${width}-pending.png`});await ready();
   const snapshot=await page.evaluate(()=>({reads:window.priceReads,responses:window.priceResponses}));
   assert.equal(snapshot.reads.length,1);assert.equal(snapshot.responses.length,1);assert.equal(snapshot.responses[0].status,'fresh');
   const expected=await page.evaluate(value=>new Intl.NumberFormat('fr',{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(Number(value)),snapshot.responses[0].quote);
-  assert.equal(await page.locator('.market-eth strong').textContent(),expected);
+  const spaces=value=>value.replace(/\s/g,' ');assert.equal(spaces(await page.locator('.market-eth strong').textContent()),spaces(expected));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);assert.deepEqual(errors,[]);
   await page.screenshot({path:`${out}/${width}-recovered.png`});row.passed=true;row.price=expected;row.requests=snapshot.reads.length;
  }catch(error){row.error=error.stack;}finally{await context.close();}

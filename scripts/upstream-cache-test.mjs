@@ -8,10 +8,11 @@ import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 
 const temp=await mkdtemp(join(tmpdir(),'ink-cache-age-'));
-let status=503, hits=0, oracleHits=0, child, log='';
+let status=503, cut=false, hits=0, oracleHits=0, child, log='';
 const upstream=createServer((req,res)=>{
   if(/^\/blocks\/\d+$/.test(req.url)){
     hits++;res.writeHead(status,{'content-type':'application/json'});
+    if(cut){res.write('{"height":123');setTimeout(()=>res.destroy(),20);return;}
     res.end(JSON.stringify(status===200?{height:12345,marker:'fresh'}:{error:'Controlled failure'}));
   }else if(req.url==='/stats'){
     res.writeHead(200,{'content-type':'application/json'});
@@ -84,10 +85,15 @@ try{
   assert.equal(recovered.headers.get('x-ink-data-fetched-at'),new Date(now+120000).toISOString());
   await new Promise(r=>setTimeout(r,30));
   assert.equal(JSON.parse(await readFile(cachePath,'utf8')).at,now+120000);
-  status=404;await writeFile(clockPath,String(now+140000));
+  cut=true;await writeFile(clockPath,String(now+139000));
+  const interrupted=await fetch(base+'/api/explorer/blocks/12345');
+  assert.equal(interrupted.status,200,'A body cut half way uses the verified snapshot');assert.equal((await interrupted.json()).marker,'fresh');
+  assert.equal(interrupted.headers.get('x-ink-data-status'),'stale');
+  assert.equal(interrupted.headers.get('x-ink-data-fetched-at'),new Date(now+120000).toISOString());cut=false;
+  status=404;await writeFile(clockPath,String(now+160000));
   const missing=await fetch(base+'/api/explorer/blocks/12345');
-  assert.equal(missing.status,502,'Permanent index errors cannot resurrect cached records');
-  assert.match((await missing.json()).error,/404/);
+  assert.equal(missing.status,404,'Permanent index errors cannot resurrect cached records');
+  assert.equal((await missing.json()).error,'Not found');
   status=200;
   const concurrent=await Promise.all(Array.from({length:6},()=>fetch(base+'/api/explorer/blocks/12345').then(r=>r.json())));
   assert(concurrent.every(value=>value.height===12345 && value.marker==='fresh'),'Inflight sharing must return the public JSON shape');

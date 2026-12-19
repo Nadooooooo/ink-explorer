@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chromium, firefox, webkit } from "playwright-core";
 import { mkdir, writeFile } from "node:fs/promises";
 import axe from "axe-core";
+import {readFromLocalCopy} from './fixture-live.mjs';
 const base = process.env.BASE_URL || "http://127.0.0.1:4188";
 const dir = process.env.NETWORK_REVIEW_DIR || "screenshots/network-browsers";
 await mkdir(dir, { recursive: true });
@@ -66,10 +67,13 @@ for (const [name, browserType] of [
           hasTouch: width < 500,
         });
         const page = await context.newPage();
+        await readFromLocalCopy(context, base);
         for (const route of selectedRoutes) {
           const errors = [],
             leaks = [];
-          const listener = (error) => errors.push(error.message);
+          // WebKit reports a same-origin read cancelled by the next page with this text.
+          const cancelled = (message) => name === "webkit" && message.includes(new URL(base).host) && message.endsWith("due to access control checks.");
+          const listener = (error) => { if (!cancelled(error.message)) errors.push(error.message); };
           const requests = (request) => {
             const url = new URL(request.url());
             if (
