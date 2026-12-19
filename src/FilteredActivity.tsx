@@ -8,7 +8,7 @@ import './activity.css';
 import { LedgerViewport, LedgerPager } from './LedgerViewport';
 import LedgerSkeleton from './LedgerSkeleton';
 import ErrorState from './ErrorState';
-import {readUntilAnswered} from './recovery.ts';
+import {readUntilAnswered,searchRefusal} from './recovery.ts';
 
 type Row=Record<string,any>;
 const AUTOMATIC_STRETCHES=4;
@@ -34,7 +34,7 @@ export default function FilteredActivity({locale,renderRow,columns,filters,statu
     let continued=false;
     // A search that ran out of time is a heavy one: only the reader starts it again.
     readUntilAnswered(()=>requestJson(`${API}/${parents ? "v1/transactions" : "explorer/advanced-filters"}?${query}`,{signal:controller.signal},FILTER_TIMEOUT)
-      .catch(e=>{throw e?.message==='requestTimeout'?Object.assign(e,{passing:false}):e;}),controller.signal,e=>{setBusy(false);setError(e.message);})
+      .catch(e=>{throw searchRefusal(e);}),controller.signal,e=>{setBusy(false);setError(e.message);})
       .then(value=>{if(!Array.isArray(value?.items))throw new Error(t('invalidApiResponse'));return value;})
       .then(value=>{
         if(controller.signal.aborted)return;

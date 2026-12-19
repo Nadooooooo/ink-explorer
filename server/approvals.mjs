@@ -1,5 +1,6 @@
 import { Interface, id, zeroPadValue, ZeroAddress } from "ethers";
 import { nodeReadiness } from "./node-readiness.mjs";
+import { clientAddress } from "./client-address.mjs";
 
 export const approvalTopics = [id("Approval(address,address,uint256)"), id("ApprovalForAll(address,address,bool)")];
 const address = /^0x[\da-f]{40}$/i;
@@ -243,7 +244,7 @@ export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filters
       } else if (!url.pathname.endsWith("/events") || !["GET", "HEAD"].includes(req.method)) return send(res, 405, { error: "Method not allowed" });
       const now = Date.now();
       for (const [key, rate] of rates) if (rate.until < now) rates.delete(key);
-      const ip = req.socket.remoteAddress, rate = rates.get(ip) || { until: now + 60000, count: 0 };
+      const ip = clientAddress(req), rate = rates.get(ip) || { until: now + 60000, count: 0 };
       if (rates.size > 1000 || ++rate.count > 100) return send(res, 429, { error: "requestFailed" });
       rates.set(ip, rate);
       let result;

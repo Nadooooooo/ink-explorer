@@ -84,14 +84,16 @@ function UsageTop({ title, rows, label, code = false, locale, t }: { title: stri
 }
 
 export default function Usage({ t, locale }: { t: Translate; locale: Locale }) {
-  const [range, setRange] = useState<UsageRange>("24h"), [data, setData] = useState<UsageReport>(), [error, setError] = useState(""), [pending, setPending] = useState(true), [retry, setRetry] = useState(0);
+  const [range, setRange] = useState<UsageRange>("24h"), [report, setReport] = useState<UsageReport>(), [error, setError] = useState(""), [pending, setPending] = useState(true), [retry, setRetry] = useState(0);
   useEffect(() => observePageResource({
     interval: 15_000,
     onStart: () => setPending(true),
     load: async signal => readUsageReport(await requestJson(`${API}/usage?range=${range}`, { signal }, 12_000), range),
-    onValue: value => { setData(value); setError(""); setPending(false); },
+    onValue: value => { setReport(value); setError(""); setPending(false); },
     onError: problem => { setError(t(problem instanceof Error ? problem.message : "Data source unavailable")); setPending(false); },
   }), [range, retry]);
+  // Figures of the previous range stay while the next one loads, never under its name once it failed.
+  const data = error && report?.range !== range ? undefined : report;
   const number = new Intl.NumberFormat(locale), percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
   const date = (value: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(Date.parse(value));
   const fill = (key: string, values: Record<string, string>) => t(key).replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? "");
@@ -109,7 +111,7 @@ export default function Usage({ t, locale }: { t: Translate; locale: Locale }) {
     <p className="usage-intro">{t("usageIntro")}</p>
     <div className="usage-toolbar">
       <label className="chart-range"><span className="sr-only">{t("chartTimeframe")}</span><select value={range} onChange={event => setRange(event.target.value as UsageRange)}>{usageRanges.map(value => <option key={value} value={value}>{t(rangeLabels[value])}</option>)}</select><ChevronDown size={14} aria-hidden="true"/></label>
-      <p className="usage-now" aria-hidden={!data || undefined}><span>{fill("usageNow", { count: number.format(data?.live.requestsLastMinute ?? 0) })}</span><span>{fill("usageLive", { count: number.format(data?.live.connections ?? 0) })}</span></p>
+      <p className="usage-now" aria-hidden={!report || undefined}><span>{fill("usageNow", { count: number.format(report?.live.requestsLastMinute ?? 0) })}</span><span>{fill("usageLive", { count: number.format(report?.live.connections ?? 0) })}</span></p>
     </div>
     {error && <div className="counter-source-state" role="status"><span>{error}</span><StatisticsRetry label={t("retry")} pending={pending} onRetry={() => setRetry(value => value + 1)}/></div>}
     <div className="usage-results" data-updating={Boolean(data && data.range !== range) || undefined} aria-busy={!data && !error}>

@@ -109,6 +109,8 @@ Use `kind=original` for original bytes, `kind=info` for media metadata, and `kin
 
 Connect to `WS /api/live` or `WS /testnet/api/live`. Frames use protocol `ink-observer.live.v1`. A client first receives a `welcome` frame after the first local sample. Subsequent `network` frames report status; `block` frames indicate a new local head. Each frame has a monotonic process-local `sequence`, `sentAt`, `network`, `block` and `transactions`. The server sends WebSocket heartbeats and accepts the text `ping`, replying with a small `pong` JSON frame. Reconnect after a close and use the snapshot to restore state; sequence numbers do not survive a process restart.
 
+One visitor may hold 20 live connections and the process 3000 in all (`INK_LIVE_PER_VISITOR`, `INK_LIVE_TOTAL`). Past either number the upgrade answers `503` with `Retry-After: 30`; the browser then reads `/api/live/snapshot` and reconnects later.
+
 The `ink-observer.live.v1` protocol identifier is retained for existing clients after the Ink Explorer rename. Do not infer the public project name from that identifier.
 
 The stream is sampled from the configured local nodes. If they are missing or syncing, it will not invent blocks from the public explorer index.
@@ -165,6 +167,14 @@ not statements of verification or endorsements by the public index.
 Publication forms accept only same-origin browsers or `EXPLORER_BROWSER_ORIGIN`.
 They have bounded bodies, upstream deadlines and per-client rate limits. All
 actual publication tests use temporary stores and mock upstream services.
+
+Per-client limits (contract reads, approvals, tags, source verification and live
+connections) count the visitor, not the proxy. Behind the hosted site every
+request reaches the API from loopback, so the site passes on the address
+Cloudflare gives it in `x-ink-client-address`; the gateway forwards that header
+only for a caller holding the origin token, and the API accepts it only from a
+loopback peer. An IPv6 visitor counts by its /64. Addresses stay in the memory of
+the limit counters and are never written.
 
 The native `/api/explorer/stats?gas_oracle=updated` response requests the updated gas oracle and
 contains per-priority wei, inclusion time and priority-fee data. Its cache is

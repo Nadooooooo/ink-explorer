@@ -18,6 +18,8 @@ import {
 } from "node:zlib";
 import { WebSocket, WebSocketServer } from "ws";
 import { proxyTestnet, proxyTestnetSocket } from "./testnet-proxy.mjs";
+import { clientAddress } from "./client-address.mjs";
+import { guardUpgradeSocket } from "./upgrade-socket.mjs";
 import { createContractRpc } from "./contract-rpc.mjs";
 import { createApprovals } from "./approvals.mjs";
 import { nodeReadiness, rollupReadiness } from "./node-readiness.mjs";
@@ -884,7 +886,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
           if(Array.isArray(value?.items))liveIdentities.seed(value.items);
           return value;
         };
-        const {source="indexed",...result}=await queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,walk:createTransactionWalk({rpc:(method,params)=>rpc(rpcUrl,method,params),get:read,history:receiptArchive}),get:read,node:async row=>{
+        const {source="indexed",...result}=await queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,walk:createTransactionWalk({rpc:(method,params)=>rpc(rpcUrl,method,params),get:read,history:receiptArchive,ready:()=>Boolean(liveState.network?.online&&liveState.network?.synced)}),get:read,node:async row=>{
           // The event names the method; everything else is the node's own record.
           const value=await currentTransaction(row.hash);
           if(!value)return null;
@@ -1061,7 +1063,13 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
   }
 }));
 
+// Each open feed costs a frame at every block. A visitor keeps a few pages open,
+// not hundreds; past these numbers a feed waits and the page reads snapshots.
+const LIVE_PER_VISITOR = Number(process.env.INK_LIVE_PER_VISITOR || 20);
+const LIVE_TOTAL = Number(process.env.INK_LIVE_TOTAL || 3000);
+const liveVisitors = new Map();
 server.on("upgrade", (req, socket, head) => {
+  guardUpgradeSocket(socket);
   if (!testnet && req.url === "/testnet/api/live") return proxyTestnetSocket(req, socket, head);
   let url;
   try {
@@ -1070,9 +1078,17 @@ server.on("upgrade", (req, socket, head) => {
     return socket.destroy();
   }
   if (url.pathname !== "/api/live") return socket.destroy();
-  liveWss.handleUpgrade(req, socket, head, (client) =>
-    liveWss.emit("connection", client, req),
-  );
+  const visitor = clientAddress(req);
+  if (liveWss.clients.size >= LIVE_TOTAL || (liveVisitors.get(visitor) || 0) >= LIVE_PER_VISITOR)
+    return socket.end("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 30\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+  liveWss.handleUpgrade(req, socket, head, (client) => {
+    liveVisitors.set(visitor, (liveVisitors.get(visitor) || 0) + 1);
+    client.once("close", () => {
+      const left = (liveVisitors.get(visitor) || 1) - 1;
+      if (left > 0) liveVisitors.set(visitor, left); else liveVisitors.delete(visitor);
+    });
+    liveWss.emit("connection", client, req);
+  });
 });
 
 const liveTimer = setInterval(sampleLive, 2000);

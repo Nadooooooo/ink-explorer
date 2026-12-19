@@ -83,3 +83,15 @@ test('a silent node never lets an unchecked figure through as exact',async()=>{
   assert.deepEqual(shown(await read({items:[row(holder,20,'0','20')]},id)),[[null,null]]);
   assert.equal(await read(null,id),null);
 });
+test('without the node, a recent figure of the index waits for the second look as well',async()=>{
+  let time=0;
+  const down=createStateBalances({localUrl:'http://node',now:()=>time,fetcher:async()=>{throw Error('down');}});
+  const answer=()=>({items:[row(holder,-5,'9','4'),coin(holder,-1,'3','2')]});
+  const first=await down(answer(),id);
+  assert.deepEqual(shown(first),[[null,null],[null,null]]);assert.equal(first.is_pending_update,true);
+  time=5000;const later=await down(answer(),id);
+  assert.deepEqual(shown(later),[['9','4'],['3','2']]);assert.equal(later.is_pending_update,undefined);
+  // A node that answers without a head is as silent as one that does not answer.
+  const {read}=node({fail:method=>method==='eth_blockNumber'});
+  assert.deepEqual(shown(await read({items:[coin(other,-1,'3','2')]},'0x'+'c'.repeat(64))),[[null,null]]);
+});

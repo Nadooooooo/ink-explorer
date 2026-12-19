@@ -19,6 +19,16 @@ export function acceptsBrotli(header='') {
 
 export const isCompressible=(type='',length=smallest)=>length>=smallest&&compressible.test(type);
 
+/**
+ * The cache name of a hashed file. Percent-encoded spellings of one file (/assets/%69ndex.js) share
+ * its entry, so new spellings cannot each start a slow pack and push real files out of the cache.
+ * @param {string} pathname
+ * @returns {string|null}
+ */
+export function assetCacheName(pathname) {
+  if(!pathname.startsWith('/assets/'))return null;
+  try {return decodeURIComponent(pathname);} catch {return null;}
+}
 /** Files with a hashed name are packed once, as small as possible; documents quickly, at each answer. */
 export function createCompressor({maxBytes=16*1024*1024,brotli=compress}={}) {
   const kept=new Map();let total=0;

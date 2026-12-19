@@ -89,6 +89,17 @@ test('a walk that fails hands its position to the index, and a deadline stays an
   assert.match(paths[0],/block_number=900/);assert.match(paths[0],/transaction_index=2/);
   await assert.rejects(queryTransactions(new URLSearchParams({status:'failed'}),{get,walk:async()=>{throw Error('Transaction search timed out');}}),/timed out/);
 });
+test('a node that is behind the chain leaves the search to the index',async()=>{
+  const {rpc,get,reads}=chain();let synced=false;
+  const walk=createTransactionWalk({rpc,get,limit:10,ready:()=>synced});
+  const paths=[],index=async path=>{paths.push(path);return {items:[],next_page_params:null};};
+  const result=await queryTransactions(new URLSearchParams({status:'failed'}),{get:index,walk});
+  assert.deepEqual(result.items,[]);assert.equal(result.source,undefined);
+  assert.equal(reads.receipts+reads.headers+reads.blocks,0,'The node is not read while it is behind');
+  assert.match(paths[0],/^\/advanced-filters\?/);
+  synced=true;
+  assert.equal((await walk({status:'failed'})).source,'node');
+});
 test('a walk cursor with a missing or foreign position is refused',async()=>{
   for(const value of [{next:{block_number:1},source:'node'},{next:{block_number:1,transaction_index:2},source:'other'}]) {
     const cursor=Buffer.from(JSON.stringify(value)).toString('base64url');

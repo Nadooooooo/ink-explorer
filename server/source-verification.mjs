@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
+import { clientAddress } from "./client-address.mjs";
 
 const addressPattern = /^0x[\da-f]{40}$/i;
 export function validateVerification(value) {
@@ -230,7 +231,7 @@ export function createSourceVerification({
       return send(res, 403, {
         error: "Cross-origin verification is not allowed",
       });
-    const ip = req.socket.remoteAddress,
+    const ip = clientAddress(req),
       rate = limits.get(ip) || { until: Date.now() + 60000, count: 0 };
     if (
       ++rate.count > 5 ||

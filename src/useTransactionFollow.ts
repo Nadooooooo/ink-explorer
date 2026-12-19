@@ -3,6 +3,7 @@ import {initialRecord} from './initial-record';
 import {loadIndexedTransaction} from './transaction-indexing';
 import {requestJson,waitForRequestRetry} from './api-request';
 import {observePageResource} from './page-resource';
+import {transactionPace} from './transaction-pace';
 import {useNetworkObservation} from './useNetworkObservation';
 import {currentConfirmations,followedTransaction,observeTransaction,transactionNeedsIndex,transactionNeedsReceipt,transactionIndexWitness,reinclusionReceipt,type TransactionFrame,type TransactionObservation} from './transaction-follow';
 
@@ -19,10 +20,11 @@ export function useTransactionFollow(id:string,chainId:number,api:string,live:Tr
   useEffect(()=>setObservation(nextObservation),[nextObservation]);
   const latest=useRef({indexed,observation:nextObservation,frame});latest.current={indexed,observation:nextObservation,frame};
   useEffect(()=>{
-    let first=true,quickReads=0;
+    let first=true;
+    const pace=transactionPace();pace.seen(latest.current.indexed);
     return observePageResource({
       // A node record has no names or decoded call yet: ask the index at once.
-      interval:()=>latest.current.indexed?.is_pending_update===true && ++quickReads<=3?600*quickReads:5000,
+      interval:pace.next,
       load:async signal=>{
         const current=latest.current;
         const seed=first && attempt===0?initialRecord('transaction',id,chainId):undefined;
@@ -48,7 +50,7 @@ export function useTransactionFollow(id:string,chainId:number,api:string,live:Tr
         });
       },
       onStart:()=>{},
-      onValue:value=>{setIndexed(value);setIndexing(false);setError('');},
+      onValue:value=>{pace.seen(value);setIndexed(value);setIndexing(false);setError('');},
       onError:error=>setError(error instanceof Error?error.message:'Data source unavailable'),
     });
   },[id,chainId,api,attempt]);

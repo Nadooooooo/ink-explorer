@@ -1,3 +1,5 @@
+import { nodeReadiness } from "./node-readiness.mjs";
+import { clientAddress } from "./client-address.mjs";
 const address = /^0x[\da-f]{40}$/i;
 const hash = /^0x[\da-f]{64}$/i;
 const hex = /^0x(?:[\da-f]{2})*$/i;
@@ -82,7 +84,7 @@ export function createContractRpc({ localUrl, publicUrl, chainId, browserOrigin 
         return send(403, {
           error: "Cross-origin RPC requests are not allowed",
         });
-      const ip = req.socket.remoteAddress;
+      const ip = clientAddress(req);
       const now = Date.now();
       for (const [key, item] of limits)
         if (item.until < now) limits.delete(key);
@@ -135,4 +137,3 @@ export function createContractRpc({ localUrl, publicUrl, chainId, browserOrigin 
     }
   };
 }
-import { nodeReadiness } from "./node-readiness.mjs";

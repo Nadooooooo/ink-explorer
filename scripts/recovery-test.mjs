@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {isPassing,readUntilAnswered,recoveryDelay} from '../src/recovery.ts';
+import {isPassing,readUntilAnswered,recoveryDelay,searchRefusal} from '../src/recovery.ts';
 import {followIndex} from '../src/index-progress.ts';
 import {requestJson} from '../src/api-request.ts';
 
@@ -56,4 +56,15 @@ test('the status of an answer decides, not its words',async t=>{
     const error=await requestJson(`http://recovery-${status}.test/api/x`).catch(error=>error);
     assert.equal(isPassing(error),passing,String(status));
   }
+});
+test('a search that ran out of time, here or on the server, waits for the reader',async()=>{
+  for(const message of ['requestTimeout','Transaction search timed out']) {
+    // A 504 of the server comes as a passing refusal, like any server error.
+    const refusal=Object.assign(new Error(message),{passing:true});let reads=0;
+    const reading=readUntilAnswered(async()=>{reads++;try {throw refusal;} catch(error) {throw searchRefusal(error);}},new AbortController().signal,()=>assert.fail('not reported as passing'));
+    await assert.rejects(reading,error=>error.message==='requestTimeout'&&!isPassing(error));
+    assert.equal(reads,1);
+  }
+  const busy=new Error('Data source unavailable');
+  assert.equal(searchRefusal(busy),busy);assert.equal(isPassing(searchRefusal(busy)),true);
 });

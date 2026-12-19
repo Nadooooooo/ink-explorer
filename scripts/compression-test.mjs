@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {brotliDecompressSync} from 'node:zlib';
-import {acceptsBrotli,createCompressor,isCompressible} from '../server/compression.mjs';
+import {acceptsBrotli,assetCacheName,createCompressor,isCompressible} from '../server/compression.mjs';
 
 const text=Buffer.from('export const block="0x57073";\n'.repeat(400));
 
@@ -43,4 +43,11 @@ test('a file evicted while it is being packed does not count against the limit',
   waiting.get(1)();await a;
   await compressor.pack(file('b'));
   assert.equal(calls,2,'b, the newest file, must still be kept');
+});
+test('every spelling of one hashed file shares a single cache entry',()=>{
+  assert.equal(assetCacheName('/assets/%69ndex-Ab12.js'),'/assets/index-Ab12.js');
+  assert.equal(assetCacheName('/assets/%69%6edex-Ab12.js'),assetCacheName('/assets/index-Ab12.js'));
+  // Only hashed files are kept; a malformed spelling is packed without being kept.
+  assert.equal(assetCacheName('/tx/0x12'),null);
+  assert.equal(assetCacheName('/assets/%E0%A4%A.js'),null);
 });

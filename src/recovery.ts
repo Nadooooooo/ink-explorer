@@ -33,6 +33,16 @@ function waitTurn(delay: number, signal: AbortSignal) {
   });
 }
 
+/**
+ * A heavy search that ran out of time, in the browser or on the server (504), is not tried again
+ * by itself: each try costs the index as much as the first. The reader starts it again.
+ */
+export function searchRefusal(error: unknown): unknown {
+  const message = error instanceof Error ? error.message : "";
+  return message === "requestTimeout" || message === "Transaction search timed out"
+    ? Object.assign(new Error("requestTimeout"), { passing: false }) : error;
+}
+
 /** Reads until an answer arrives. Each passing refusal is reported, then the same read is tried again. */
 export async function readUntilAnswered<T>(read: () => Promise<T>, signal: AbortSignal, onRefused: (error: Error) => void): Promise<T> {
   for (let failures = 1; ; failures++) {

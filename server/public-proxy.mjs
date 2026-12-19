@@ -1,5 +1,10 @@
 // Shared by the static hosting function and the optional loopback gateway.
 // The destination is operator configuration, never a request parameter.
+
+// The visitor's address, set by our own site for the per-visitor limits of the API.
+export const CLIENT_ADDRESS_HEADER = "x-ink-client-address";
+/** An address our own proxy names, in the shape of one; the API checks it again. */
+export const vouchedClient = value => typeof value === "string" && /^[\da-f.:]{3,45}$/i.test(value) ? value : undefined;
 export function publicApiOrigin(env = process.env) {
   let configured = env.INK_PUBLIC_API_ORIGIN;
   if (!configured && env.VITE_API_ORIGIN) {
@@ -50,7 +55,7 @@ function responseDrained(res, signal) {
   });
 }
 
-export async function proxyPublicApi(req, res, { origin, path, fetcher = fetch }) {
+export async function proxyPublicApi(req, res, { origin, path, fetcher = fetch, client }) {
   const sendError = (status, error) => {
     if (res.destroyed || res.writableEnded) return;
     res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
@@ -86,6 +91,8 @@ export async function proxyPublicApi(req, res, { origin, path, fetcher = fetch }
     // Preserve the browser's actual Origin; credentials and forwarded host/IP
     // headers are deliberately excluded. Upstream validates each write route.
     if (req.headers.origin) headers.origin = req.headers.origin;
+    // The visitor's address, only when the caller vouches for it (see client-address.mjs).
+    if (vouchedClient(client)) headers[CLIENT_ADDRESS_HEADER] = client;
     const upstream = await fetcher(target, { method: req.method, headers, body, redirect: "error", signal: controller.signal });
     if (controller.signal.aborted || res.destroyed) {
       await upstream.body?.cancel();

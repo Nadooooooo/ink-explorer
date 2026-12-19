@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { clientAddress } from "./client-address.mjs";
 
 export const tagTypes = [
   "name",
@@ -264,7 +265,7 @@ export function createTagSubmission({ store, browserOrigin, send }) {
       const now = Date.now();
       for (const [ip, value] of limits)
         if (value.until < now) limits.delete(ip);
-      const ip = req.socket.remoteAddress,
+      const ip = clientAddress(req),
         rate = limits.get(ip) || { until: now + 3600000, count: 0 };
       if (++rate.count > 10 || (limits.size >= 1000 && !limits.has(ip)))
         return send(res, 429, { error: "Too many tag requests; retry later" });

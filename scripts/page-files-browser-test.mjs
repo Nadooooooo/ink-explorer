@@ -39,6 +39,38 @@ for(const [engine,launcher] of Object.entries({chromium,firefox,webkit})){
       await context.close();
       console.log(JSON.stringify({engine,check:'followed link',passed:true}));
     }
+    {// A page that rewrites its own address during the wait does not cancel the link.
+      const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage();
+      await context.route(/\/assets\/module-LedgerPages-[^/]+\.js$/,async route=>{await new Promise(done=>setTimeout(done,300));await route.continue();});
+      await page.goto(base+'/blocks',{waitUntil:'domcontentloaded'});await page.locator('main h1').first().waitFor();await page.waitForTimeout(500);
+      await page.getByRole('button',{name:'Blockchain',exact:true}).click();
+      const link=page.locator('a[href^="/accounts"]').first();await link.waitFor({state:'attached'});
+      await link.evaluate(node=>{node.click();history.replaceState({},'',location.pathname+'?rewritten=1');});
+      await page.waitForURL(url=>url.pathname==='/accounts',{timeout:5000});
+      await context.close();
+      console.log(JSON.stringify({engine,check:'link survives an address rewrite',passed:true}));
+    }
+    {// A range that failed to load never shows the figures of the previous one under its name.
+      const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage();
+      // Headless WebKit on Linux reports itself offline, and the page then asks nothing (see brand-mobile-audit.mjs).
+      if(engine==='webkit')await context.addInitScript(()=>Object.defineProperty(Navigator.prototype,'onLine',{get:()=>true}));
+      const now=new Date(),hour=new Date(now);hour.setUTCMinutes(0,0,0);
+      const counts={rpc:700,api:200,pages:100,other:0,requests:1000,calls:1200,connections:3,limited:2,failures:4,service:0,sepolia:0};
+      const report={range:'24h',step:'hour',since:'2026-12-11T00:00:00.000Z',generatedAt:now.toISOString(),live:{requestsLastMinute:5,connections:3},allTime:counts,
+        period:{...counts,responseMs:{half:40,most:120}},points:[{...counts,at:hour.toISOString()}],top:{methods:[],endpoints:[],routes:[]}};
+      await context.route(/\/api\/usage\?range=/,route=>/range=24h/.test(route.request().url())
+        ?route.fulfill({status:200,contentType:'application/json',headers:{'cache-control':'no-store'},body:JSON.stringify(report)})
+        :route.fulfill({status:503,contentType:'application/json',headers:{'cache-control':'no-store'},body:'{"error":"Data source unavailable"}'}));
+      await page.goto(base+'/usage?lang=en',{waitUntil:'domcontentloaded'});
+      const first=page.locator('.stats-counters article strong').first();
+      await page.waitForFunction(()=>document.querySelector('.stats-counters article strong')?.textContent?.includes('1,000'));
+      await page.locator('.usage-toolbar select').selectOption('7d');
+      await page.locator('.counter-source-state').waitFor();
+      assert.equal((await first.innerText()).trim(),'—','The failed range shows no figure');
+      assert.equal(await page.locator('.usage-tops').count(),0,'Nor the lists of the previous range');
+      await context.close();
+      console.log(JSON.stringify({engine,check:'failed usage range',passed:true}));
+    }
     {// A file that never arrives must not keep the page on its placeholder.
       const context=await browser.newContext({viewport:{width:390,height:900}}),page=await context.newPage();
       let blocked=0;await context.route(/\/assets\/module-LedgerPages-[^/]+\.js$/,route=>{blocked++;return route.fulfill({status:404,headers:{'cache-control':'no-store','content-type':'text/plain'},body:'missing'});});

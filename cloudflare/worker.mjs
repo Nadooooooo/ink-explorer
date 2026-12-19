@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { documentHeaders, renderPage, robotsText, sitemapXml } from "../server/page-document.mjs";
-import { publicApiPath, allowedPublicMethod } from "../server/public-proxy.mjs";
+import { publicApiPath, allowedPublicMethod, CLIENT_ADDRESS_HEADER, vouchedClient } from "../server/public-proxy.mjs";
 import { isLocale, message, formatMessage } from "../src/i18n.ts";
 import { explorerPageMetadata } from "../src/page-metadata.ts";
 import { chartDescription } from "../src/chart-descriptions.ts";
@@ -53,6 +53,10 @@ export async function handleRequest(request, env) {
     for (const key of ["accept", "content-type", "origin", "upgrade", "sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol"]) {
       if (request.headers.has(key)) headers.set(key, request.headers.get(key));
     }
+    // Cloudflare names the visitor; the API counts its per-visitor limits by it. A visitor's
+    // own address header never passes: these headers start empty.
+    const visitor = vouchedClient(request.headers.get("cf-connecting-ip"));
+    if (visitor) headers.set(CLIENT_ADDRESS_HEADER, visitor);
     try {
       const target = new URL(env.API_ORIGIN + path);
       const upstream = await fetch(target, {

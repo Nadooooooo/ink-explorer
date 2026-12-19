@@ -17,7 +17,9 @@ const matches=(row,status)=>status==='failed'?row.status==='error':status==='suc
 // the index would need one request for each block.
 // `accept` narrows the walk to a type or a method. A block of the node tells
 // both without its receipts, so the index is asked only for blocks that match.
-export function createTransactionWalk({rpc,get,history,limit=25,maxBlocks=1500,batch=30,indexBlocks=12,historyBlocks=600,historyBatch=150}) {
+// `ready` tells whether the node follows the chain: one that is behind would
+// show an old head as the newest block, so the index answers instead.
+export function createTransactionWalk({rpc,get,history,ready=()=>true,limit=25,maxBlocks=1500,batch=30,indexBlocks=12,historyBlocks=600,historyBatch=150}) {
   const header=async tag=>{
     const block=await rpc('eth_getBlockByNumber',[tag,false]);
     if(!block?.hash)throw Error('Missing local block');
@@ -55,6 +57,7 @@ export function createTransactionWalk({rpc,get,history,limit=25,maxBlocks=1500,b
   };
   const listed=rows=>rows.map(({raw_input,decoded_input,...row})=>row);
   return async({status='',before=null,from='',to='',accept,softDeadline=0}={})=>{
+    if(!ready())throw Error('The local node is not following the chain');
     const accepted=async rows=>{
       if(!accept)return rows;
       const answers=await Promise.all(rows.map(accept));

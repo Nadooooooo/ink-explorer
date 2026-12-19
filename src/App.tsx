@@ -513,12 +513,15 @@ function go(path: string) {
 
 // A followed link waits briefly for the code of its page: the current page stays
 // readable instead of giving way to a spinner. The last link followed wins.
-let visits = 0;
+// Back, Forward or another link during the wait cancel it; a page that rewrites
+// its own address in place (a tab, a filter, a scroll position) does not.
+let visits = 0, moves = 0;
+addEventListener("popstate", () => { moves++; });
 function visit(path: string) {
-  const current = ++visits, from = location.href, waiting = preparePage(localizedPath(path), 600);
+  const current = ++visits, moved = moves, waiting = preparePage(localizedPath(path), 600);
   if (!waiting) return go(path);
   void waiting.then(result => {
-    if (current !== visits || location.href !== from) return;
+    if (current !== visits || moves !== moved) return;
     // A tab left open across a release asks for files that no longer exist: a
     // full navigation brings the current ones. Offline, the page says so itself.
     if (result === "failed" && navigator.onLine !== false) location.assign(localizedPath(path));

@@ -1,6 +1,7 @@
 import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
-import { publicApiPath, allowedPublicMethod, proxyPublicApi } from "./public-proxy.mjs";
+import { publicApiPath, allowedPublicMethod, proxyPublicApi, CLIENT_ADDRESS_HEADER, vouchedClient } from "./public-proxy.mjs";
+import { guardUpgradeSocket } from "./upgrade-socket.mjs";
 const port = Number(process.env.INK_GATEWAY_PORT || 4186);
 const upstream = new URL(process.env.INK_GATEWAY_UPSTREAM || "http://127.0.0.1:4188");
 const originToken = process.env.INK_ORIGIN_TOKEN;
@@ -21,9 +22,11 @@ const server = http.createServer((req, res) => {
   if (!authorized(req)) { res.writeHead(403, { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" }); return res.end("Forbidden"); }
   let path;
   try { path = route(req); } catch { res.writeHead(404); return res.end(); }
-  return proxyPublicApi(req, res, { origin: upstream.origin, path });
+  // Only the public site, which holds the origin token, may name the visitor.
+  return proxyPublicApi(req, res, { origin: upstream.origin, path, client: originToken ? req.headers[CLIENT_ADDRESS_HEADER] : undefined });
 });
 server.on("upgrade", (req, socket, head) => {
+  guardUpgradeSocket(socket);
   if (!authorized(req)) { socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"); return; }
   let path;
   try { path = route(req); } catch { return socket.destroy(); }
@@ -32,6 +35,7 @@ server.on("upgrade", (req, socket, head) => {
   delete headers.authorization; delete headers.cookie;
   delete headers["x-ink-origin-token"];
   for (const key of Object.keys(headers)) if (key.startsWith("x-forwarded-") || key === "forwarded") delete headers[key];
+  if (!originToken || !vouchedClient(headers[CLIENT_ADDRESS_HEADER])) delete headers[CLIENT_ADDRESS_HEADER];
   const request = http.request({ hostname: upstream.hostname, port: upstream.port, path, headers, method: "GET" });
   request.on("upgrade", (response, upstreamSocket, upstreamHead) => {
     socket.write(`HTTP/1.1 ${response.statusCode} Switching Protocols\r\n${Object.entries(response.headers).map(([key, value]) => `${key}: ${value}`).join("\r\n")}\r\n\r\n`);

@@ -71,22 +71,24 @@ export function createStateBalances({localUrl,fetcher=fetch,now=Date.now,timeout
     const looked=time-firstLook.get(key)>=fetched;
     const rows=(Array.isArray(value.items)?value.items:[]).filter(row=>ADDRESS.test(row?.address?.hash||'')&&integer(row.change)!==null&&
       (row.type==='coin'||row.type==='token'&&row.address.hash.toLowerCase()!==ZERO));
-    let age=null,exact=new Map();
+    // `silent`: the node gave no head, so a recent block cannot be told from an old one.
+    let age=null,exact=new Map(),silent=false;
     try {
       const [head,receipt]=await batch([['eth_blockNumber',[]],['eth_getTransactionReceipt',[id]]]);
+      silent=quantity(head)===null;
       const number=quantity(receipt?.blockNumber),position=quantity(receipt?.transactionIndex);
       if(quantity(head)!==null&&number&&position!==null) {
         age=quantity(head)-number;
         const provable=rows.filter(row=>row.type==='coin'||row.token?.type==='ERC-20'&&ADDRESS.test(row.token.address_hash||'')).slice(0,maxRows);
         if(provable.length)exact=await prove(provable,number,position,receipt.blockHash);
       }
-    } catch {/* Without the node, only the rules on the answer itself remain. */}
+    } catch {silent=true;/* Without the node, every figure waits for the second look. */}
     // Amounts moved by internal calls join the list once the index has traced the block.
     if(age!==null&&age<traced)value.is_pending_update=true;
     for(const row of rows) {
       const result=exact.get(row);
       if(result)[row.balance_before,row.balance_after]=result.map(String);
-      else if(age!==null&&age<=settled||!looked&&row.type==='token'&&(row.balance_before==null||/^0*$/.test(row.balance_before))) {
+      else if(age!==null&&age<=settled||!looked&&(silent||row.type==='token'&&(row.balance_before==null||/^0*$/.test(row.balance_before)))) {
         // A figure that cannot be checked yet stays visibly unavailable.
         row.balance_before=row.balance_after=null;value.is_pending_update=true;
       }

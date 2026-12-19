@@ -4,11 +4,12 @@ import {resolve, extname} from 'node:path';
 import {registerHooks} from 'node:module';
 import {createHash} from 'node:crypto';
 import {isIP} from 'node:net';
-import {publicApiPath, allowedPublicMethod} from './public-proxy.mjs';
+import {publicApiPath, allowedPublicMethod, CLIENT_ADDRESS_HEADER} from './public-proxy.mjs';
 import {matchesIfNoneMatch} from './conditional-request.mjs';
 import {chosenLanguage,knownLanguage,visitorLanguage} from './visitor-language.mjs';
-import {acceptsBrotli,createCompressor,isCompressible} from './compression.mjs';
+import {acceptsBrotli,assetCacheName,createCompressor,isCompressible} from './compression.mjs';
 import {createPublicRpc,apiDiscovery,readServices} from './public-rpc.mjs';
+import {guardUpgradeSocket} from './upgrade-socket.mjs';
 
 // Use the published renderer itself, including its locale and record loaders.
 registerHooks({resolve(specifier, context, next) {
@@ -161,7 +162,7 @@ async function respond(req,res) {
   if(['GET','HEAD'].includes(req.method)&&response.status===200&&matchesIfNoneMatch(req.headers['if-none-match'],outgoing.etag)) {res.writeHead(304,outgoing);return res.end();}
   if(packable&&acceptsBrotli(req.headers['accept-encoding'])) {
     // A file name under /assets/ holds its content hash: its best compression is worth keeping.
-    const name=url.pathname.startsWith('/assets/')&&outgoing['cache-control']?.includes('immutable')?url.pathname:null;
+    const name=outgoing['cache-control']?.includes('immutable')?assetCacheName(url.pathname):null;
     const packed=await compressor.pack({body,type:outgoing['content-type'],name});
     if(packed) {
       body=packed;outgoing['content-encoding']='br';
@@ -175,10 +176,13 @@ const server=http.createServer((req,res)=>respond(req,res).catch(error=>{
   res.writeHead(error.status||502,{'content-type':'text/plain','cache-control':'no-store','x-robots-tag':'noindex','x-ink-hosting':'server'});res.end(error.status===413?error.message:'Site temporarily unavailable');
 }));
 server.on('upgrade',(req,socket,head)=>{
+  guardUpgradeSocket(socket);
   let path;try {if(!allowedHosts.has(req.headers.host))throw Error();path=publicApiPath(req.url);if(!/^\/(?:testnet\/)?api\/live$/.test(path)||!allowedPublicMethod(path,req.method))throw Error();} catch {socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');return;}
   const headers={...req.headers,host:gateway.host,'x-ink-origin-token':token};
-  delete headers.cookie;delete headers.authorization;
+  delete headers.cookie;delete headers.authorization;delete headers[CLIENT_ADDRESS_HEADER];
   for(const key of Object.keys(headers))if(key.startsWith('x-forwarded-')||key==='forwarded')delete headers[key];
+  // The visitor named by Cloudflare, for the limits of the live feed.
+  if(visitor(req))headers[CLIENT_ADDRESS_HEADER]=visitor(req);
   const upstream=http.request({hostname:gateway.hostname,port:gateway.port,path,method:'GET',headers});
   upstream.setTimeout(10000,()=>upstream.destroy());
   upstream.on('upgrade',(response,peer,peerHead)=>{
