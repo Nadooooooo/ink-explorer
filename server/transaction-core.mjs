@@ -1,3 +1,4 @@
+import {getAddress} from 'ethers';
 import {nodeReadiness} from './node-readiness.mjs';
 
 const hash = value => typeof value === 'string' && /^0x[\da-f]{64}$/i.test(value);
@@ -85,8 +86,8 @@ export function createTransactionCore({chainId,localUrl,fetcher=fetch,now=Date.n
         currentAge< -30||!nodeReadiness({chain,expectedChainId:chainId,sync,block:latest,now:observedAt}).synced)return null;
       return {
         hash:id,chainId,block_number:included,block_hash:identity.hash,timestamp:new Date(identity.timestamp*1000).toISOString(),position,
-        from:{hash:tx.from.toLowerCase()},to:tx.to===null?null:{hash:tx.to.toLowerCase()},
-        created_contract:receipt.contractAddress?{hash:receipt.contractAddress.toLowerCase(),is_contract:true}:null,
+        from:{hash:getAddress(tx.from.toLowerCase())},to:tx.to===null?null:{hash:getAddress(tx.to.toLowerCase())},
+        created_contract:receipt.contractAddress?{hash:getAddress(receipt.contractAddress.toLowerCase()),is_contract:true}:null,
         value:String(value),nonce:String(nonce),gas_limit:String(limit),gas_used:String(gas),gas_price:String(price),
         l1_fee:receipt.l1Fee==null?null:String(quantity(receipt.l1Fee)),
         l1_gas_price:quantity(receipt.l1GasPrice)?.toString()??null,l1_gas_used:quantity(receipt.l1GasUsed)?.toString()??null,

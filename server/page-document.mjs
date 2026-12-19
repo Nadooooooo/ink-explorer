@@ -11,7 +11,7 @@ export const documentHeaders = {
   "x-frame-options": "DENY",
   "referrer-policy": "strict-origin-when-cross-origin",
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-  "content-security-policy": `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; frame-src https://verify.walletconnect.org https://secure.walletconnect.org https://verify.walletconnect.com https://secure.walletconnect.com; script-src 'self' '${themeBootstrapHash}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://inkonchain.com/featured-apps/icons/ https://cdn.sanity.io/images/51n36hrp/facade/a925939f448a3a410f4f32334165623ad4cccba1-512x512.svg; connect-src 'self' ws: wss: https://*.walletconnect.com https://*.walletconnect.org https://*.reown.com https://rpc-gel.inkonchain.com https://rpc-gel-sepolia.inkonchain.com; form-action 'self'`,
+  "content-security-policy": `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; frame-src https://verify.walletconnect.org https://secure.walletconnect.org https://verify.walletconnect.com https://secure.walletconnect.com; script-src 'self' '${themeBootstrapHash}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://inkonchain.com/featured-apps/icons/ https://inkonchain.com/icons/kraken-app.svg; connect-src 'self' ws: wss: https://*.walletconnect.com https://*.walletconnect.org https://*.reown.com https://rpc-gel.inkonchain.com https://rpc-gel-sepolia.inkonchain.com; form-action 'self'`,
 };
 
 const supportedLanguages = localeMeta.locales;
@@ -26,6 +26,7 @@ const sitemapPaths = [
   "/advanced",
   "/developers",
   "/network",
+  "/usage",
   "/accounts", "/internal-txs", "/token-transfers", "/deposits", "/withdrawals",
   "/batches", "/dispute-games", "/ops", "/name-services", "/gas-tracker", "/apps",
   "/contract-verification", "/public-tags/submit", "/approvals",
