@@ -1613,7 +1613,7 @@ const listCopy: Record<Locale, Messages> = {
     transactionFee: "Comisión de transacción", gasPrice: "Precio del gas", method: "Método", nonce: "Nonce", confirmations: "{count} confirmaciones",
   },
   fr: {
-    searchDescription: "Recherchez des adresses, contrats, jetons, blocs et transactions sur Ink.", resultsFor: "Résultats pour « {query} »",
+    searchDescription: "Recherchez des adresses, contrats, jetons, blocs et transactions sur Ink.", resultsFor: "Résultats pour «\u00a0{query}\u00a0»",
     searchResult: "Résultat de recherche", noSearchResults: "Aucun résultat pour cette recherche.", inkBlocks: "BLOCS INK", inkTransactions: "TRANSACTIONS INK",
     allTransactions: "Toutes les transactions", shown: "{count} affichés", loadingRecords: "Chargement des données", liveHead: "En direct · tête #{number}",
     blockKind: "BLOC", transactionKind: "TRANSACTION", produced: "Produit {age} · {date}", blockHash: "Hash du bloc",

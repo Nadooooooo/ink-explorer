@@ -145,3 +145,5 @@
   /* Side by side cards keep the period and the value on the same lines. */
   .statistics-page .stats-chart-card .stat-chart-heading h2 { flex:1 0 100%; }
 }
+/* A title and the sentence that explains it stay together, as on the other pages. */
+.ledger-page > .stats-heading:has(+ .page-summary) { margin-bottom:8px; }

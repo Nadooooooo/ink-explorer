@@ -41,6 +41,7 @@ input:is([type="checkbox"],[type="radio"]) { accent-color:var(--purple); }
 .utility-bar .language-picker,.utility-bar .language-picker:hover { border-color:transparent; background:transparent; }
 .drawer-preferences .language-picker:hover { border-color:var(--accent-border); background:var(--surface-hover); }
 .utility-bar .language-picker select,.drawer-preferences .language-picker select { appearance:none; -webkit-appearance:none; background:transparent; color:inherit; border:0; border-radius:0; width:112px; max-width:none; min-width:0; height:100%; font:500 12px var(--font-ui); padding-block:0; padding-inline:0 22px; cursor:pointer; }
+.utility-bar .language-picker select { width:auto; field-sizing:content; }
 .language-picker > .language-chevron { display:block; position:absolute; inset-inline-end:10px; width:14px; height:14px; color:var(--muted); pointer-events:none; }
 .drawer-preferences .language-picker select { flex:1; width:100%; min-height:44px; font-size:14px; }
 .theme-control { overflow:clip; }
@@ -415,6 +416,7 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
   .chart-period-summary { gap:10px; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); }
   .chart-period-summary > :last-child:nth-child(3) { grid-column:1 / -1; }
   .chart-period-summary > div { padding:10px 8px; }.chart-period-summary span { font-size:12px; }
+  .stat-chart .chart-period-summary strong { font-size:13px; }
   .stats-heading { gap:10px; }.stats-heading h1 { font-size:25px; line-height:1.35; }
   .stats-gas-link { font-size:12px; gap:5px; flex-shrink:0; }
   .gas-live-summary article { padding:14px; display:grid; grid-template-columns:22px minmax(0,1fr); align-content:start; gap:10px 8px; position:relative; }
@@ -428,7 +430,7 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
   .gas-live-summary article meter { grid-column:1 / -1; }
   .gas-live-summary article span,.gas-live-summary article small,.gas-chart-scale { font-size:12px; }
   .gas-estimates { grid-template-columns:1fr; }.gas-estimates article { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:baseline; }
-  .gas-estimates article strong { margin:0; }.gas-estimates article > p { grid-column:1 / -1; margin:0; }
+  .gas-estimates article strong { margin:0; }.gas-estimates article > span:last-child { grid-column:1 / -1; }
   .bridge-summary { gap:10px; }.bridge-summary article { padding:14px 16px; }
   .bridge-summary article > div { display:flex; justify-content:space-between; align-items:center; gap:12px; flex:1; }
   .bridge-summary strong { margin:0; font-size:20px; }

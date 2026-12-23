@@ -123,6 +123,7 @@ import { CopyableValue } from "./CopyableValue";
 import { canonicalDocumentOrigin, parseExplorerPath, updatePageMetadata, usesExplorerTools } from "./page-seo";
 import { explorerPageMetadata } from "./page-metadata";
 import { addressTitle, setPageTitle, tokenTitle, useDocumentName } from "./document-name";
+import { shorten } from "./record-title";
 import { ExplorerDirectory } from "./ExplorerDirectory";
 import Apps from "./Apps";
 import Statistics from "./Statistics";
@@ -1456,7 +1457,7 @@ function SearchResults({ query }: { query: string }) {
     <>
       <PageIntro
         eyebrow={t("search").toUpperCase()}
-        title={query ? tf("resultsFor", { query }) : t("search")}
+        title={query ? tf("resultsFor", { query: shorten(query, 80) }) : t("search")}
         text={t("searchDescription")}
       >
 

@@ -160,7 +160,7 @@ header.app-header { height:80px; padding:0 max(20px,calc((100vw - var(--content)
 .page-intro { min-height:0; padding:0; margin:4px 0 24px; background:transparent; box-shadow:none; border:0; border-radius:0; }
 .page-intro::after,.home-title::after { display:none; }
 .page-intro > div > span { display:none; }
-.page-intro h1 { font-size:28px; color:var(--ink); letter-spacing:-.8px; }
+.page-intro h1 { min-width:0; font-size:28px; color:var(--ink); letter-spacing:-.8px; overflow-wrap:anywhere; }
 .page-intro p { color:var(--muted); }
 .page-summary { margin:8px 0 18px; max-width:80ch; color:var(--muted); font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
 .page-intro .page-summary { margin:8px 0 0; max-width:80ch; }
