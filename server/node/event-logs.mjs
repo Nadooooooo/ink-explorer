@@ -2,6 +2,12 @@
 // OP-stack address. Anything else, or anything malformed, stays undecoded: a name is never guessed.
 import { Interface } from "ethers";
 
+/**
+ * How far back a recent list goes. The node keeps about 10,000 blocks of logs: staying just inside keeps
+ * a list readable while it is paged. Every page states this same span.
+ */
+export const LOG_WINDOW = 9900;
+
 export const ZERO = `0x${"0".repeat(40)}`;
 export const WETH = "0x4200000000000000000000000000000000000006";
 const standards = new Interface([

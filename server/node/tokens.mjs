@@ -22,7 +22,8 @@
 // index, and is asked again, with the error, when the index then fails.
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
-import { LOG_WINDOW, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./token-universe.mjs";
+import { LOG_WINDOW } from "./event-logs.mjs";
+import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./token-universe.mjs";
 
 const PAGE = 50, FIRST_SPAN = 200, MAX_BATCH_IDS = 1000;
 const PATH = /^tokens(?:\/(0x[\da-f]{40})(?:\/(transfers|holders|counters|instances)(?:\/([\w.-]{1,160})(?:\/(transfers|transfers-count))?)?)?)?$/i;

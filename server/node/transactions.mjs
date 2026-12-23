@@ -10,9 +10,8 @@ import { decodeSymbol } from "../chain-facts.mjs";
 import { blockIdentity, integer, quantity, same, settledReceipt } from "../transaction-core.mjs";
 import { blockHeader, lastBlockAt } from "../transaction-walk.mjs";
 import { ChainUnavailableError, createChainScan, currentHead } from "./chain-scan.mjs";
-import { decodeEvent, logTransfers, logUserOperation, transferKind, transferStandard, transferTopics } from "./event-logs.mjs";
+import { decodeEvent, LOG_WINDOW, logTransfers, logUserOperation, transferKind, transferStandard, transferTopics } from "./event-logs.mjs";
 import { createPartyBook, party } from "./parties.mjs";
-import { LOG_WINDOW } from "./token-universe.mjs";
 
 const PAGE = 50;
 const STANDARDS = ["ERC-20", "ERC-721", "ERC-1155"];

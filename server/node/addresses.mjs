@@ -7,6 +7,7 @@
 import { getAddress, id, Interface, zeroPadValue } from "ethers";
 import { nodeReadiness } from "../node-readiness.mjs";
 import { verifyAddressBalance } from "../address-balance.mjs";
+import { LOG_WINDOW } from "./event-logs.mjs";
 
 const ADDRESS = /^0x[\da-f]{40}$/i, HASH = /^0x[\da-f]{64}$/i, WORD = HASH, DATA = /^0x(?:[\da-f]{2})*$/i;
 const QUANTITY = /^0x[\da-f]{1,64}$/i;
@@ -34,8 +35,6 @@ export function codeTarget(code) {
   return delegate ? { type: "eip7702", address: `0x${delegate[1]}` } : null;
 }
 
-// The node keeps about 10,000 blocks of logs. Staying just inside keeps a list readable while it is paged.
-export const LOG_WINDOW = 9900;
 const FIRST_RANGE = 500, MAX_READS = 12;
 
 /**

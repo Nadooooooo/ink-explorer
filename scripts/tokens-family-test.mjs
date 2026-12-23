@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getAddress } from "ethers";
 import { createTokensFamily, selectTokens, transferRows } from "../server/node/tokens.mjs";
+import { createAddressesFamily } from "../server/node/addresses.mjs";
+import { LOG_WINDOW } from "../server/node/event-logs.mjs";
+import { createTransactionsFamily } from "../server/node/transactions.mjs";
 import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "../server/node/token-universe.mjs";
 
 const word = value => BigInt(value).toString(16).padStart(64, "0"), uint = value => `0x${word(value)}`;
@@ -77,13 +80,13 @@ test("transfers: newest first, whole pages without overlap, the window stated", 
   for (let page = 0; page < 5; page++) {
     const value = await ask(`tokens/${TOKEN}/transfers`, query);
     seen.push(...value.items.map(item => `${item.block_number}:${item.log_index}`));
-    assert.deepEqual(value._ink_window, { from_block: HEAD - 9999, to_block: HEAD, blocks: 10000, from_timestamp: new Date(0x64000000 * 1000).toISOString() });
+    assert.deepEqual(value._ink_window, { from_block: HEAD - LOG_WINDOW + 1, to_block: HEAD, blocks: LOG_WINDOW, from_timestamp: new Date(0x64000000 * 1000).toISOString() });
     if (!value.next_page_params) break;
     query = String(new URLSearchParams(value.next_page_params));
   }
   assert.equal(seen.length, 120); assert.equal(new Set(seen).size, 120);
   assert.equal(seen[0], `${HEAD}:1`);
-  assert.ok(asked.every(filter => Number(filter.fromBlock) >= HEAD - 9999 && filter.address === TOKEN));
+  assert.ok(asked.every(filter => Number(filter.fromBlock) >= HEAD - LOG_WINDOW + 1 && filter.address === TOKEN));
   const [row] = (await ask(`tokens/${TOKEN}/transfers`)).items;
   assert.equal(row.to.is_contract, true); assert.equal(row.from.is_contract, false); assert.equal(row.method, null);
   assert.deepEqual(row.total, { decimals: "18", value: "5", ui_multiplier: null });
@@ -154,4 +157,24 @@ test("only an enumerable collection gives an inventory, newest first and paged",
   const second = await ask(`tokens/${TOKEN}/instances`, "token_index=20");
   assert.equal(second.items.length, 20); assert.equal(second.items.at(-1).id, "1000"); assert.equal(second.next_page_params, null);
   assert.equal(await family({ record }).ask(`tokens/${TOKEN}/instances`), undefined);
+});
+
+test("every list of recent events states the same span for the same node", async () => {
+  const now = 1_700_000_000_000 + HEAD * 1000, hex = value => `0x${value.toString(16)}`;
+  const one = (method, params = []) => {
+    if (method === "eth_chainId") return hex(57073);
+    if (method === "eth_syncing") return false;
+    if (method === "eth_blockNumber") return hex(HEAD);
+    if (method === "eth_getLogs") return [];
+    if (method === "eth_getBlockByNumber") { const height = params[0] === "latest" ? HEAD : Number(params[0]); return { number: hex(height), hash: uint(height + 1), timestamp: hex(1_700_000_000 + height), transactions: [] }; }
+    throw new Error(`Unexpected ${method}`);
+  };
+  const shared = { chainId: 57073, now: () => now, cached: (_key, _ttl, load) => load(), communityTags: { enrich: async value => value }, explorerApi: "https://index/api/v2",
+    chain: { pruned: () => false, local: async (method, params) => one(method, params), batch: async calls => calls.map(([method, params]) => one(method, params)) },
+    tokens: { floor: 10000, list: async () => [], get: async () => token(), current: async () => token() }, indexSource: { status: () => ({ mode: "instance" }), usable: () => false } };
+  const ask = (create, suffix) => create(shared).answer({ suffix, params: new URLSearchParams() });
+  const answers = await Promise.all([ask(createAddressesFamily, `addresses/${TOKEN}/token-transfers`), ask(createAddressesFamily, `addresses/${TOKEN}/logs`),
+    ask(createTokensFamily, `tokens/${TOKEN}/transfers`), ask(createTransactionsFamily, "token-transfers")]);
+  for (const { _ink_window: window } of answers) assert.deepEqual([window.from_block, window.to_block, window.blocks], [HEAD - 9899, HEAD, 9900]);
+  assert.equal(new Set(answers.map(answer => answer._ink_window.from_timestamp)).size, 1);
 });

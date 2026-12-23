@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { id, AbiCoder, getAddress } from "ethers";
-import { createAddressesFamily, codeTarget, readRecentLogs, decodeStandardEvent, LOG_WINDOW } from "../server/node/addresses.mjs";
+import { createAddressesFamily, codeTarget, readRecentLogs, decodeStandardEvent } from "../server/node/addresses.mjs";
+import { LOG_WINDOW } from "../server/node/event-logs.mjs";
 import { ChainReadError } from "../server/chain-reader.mjs";
 
 const NOW = 1_800_000_000_000, HEAD = 50_000, CHAIN = 57073;
