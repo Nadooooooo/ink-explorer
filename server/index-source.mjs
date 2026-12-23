@@ -54,7 +54,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
  *   BLOCKSCOUT_RESERVE       credits kept for answers only the index can give (default 60000)
  *   INK_INDEX=off            never ask the index (tests, and rehearsing an outage)
  */
-export function createIndexSource({ chainId, instanceApi, env = process.env, now = Date.now, read = file => readFileSync(file, "utf8"), watch = true, wait = sleep, log = console.warn }) {
+export function createIndexSource({ chainId, instanceApi, env = process.env, now = Date.now, read = file => readFileSync(file, "utf8"), watch = true, wait = sleep, log = console.warn, fetcher = (...asked) => fetch(...asked) }) {
   const instance = instanceApi.replace(/\/$/, "");
   const legacy = instance.replace(/\/api\/v2$/, "/api");
   const pro = `${PRO_HOST}/${chainId}/api/v2`, proLegacy = `${PRO_HOST}/${chainId}/api`;
@@ -156,7 +156,7 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
   /** fetch() for modules that call the index themselves. Throws IndexUnavailableError instead of asking in vain. */
   async function indexFetch(url, init = {}, options = {}) {
     await admit(url, options);
-    const response = await fetch(route(url), { ...init, headers: { accept: "application/json", "user-agent": USER_AGENT, ...init.headers, ...headers(url) } });
+    const response = await fetcher(route(url), { ...init, headers: { accept: "application/json", "user-agent": USER_AGENT, ...init.headers, ...headers(url) } });
     observe(url, response);
     // Only what the source said about itself closes it: a plain 429 or 500 goes back to the caller.
     if (owns(url) && isClosed() && !response.ok) { await response.body?.cancel(); throw new IndexUnavailableError(reason); }
@@ -165,10 +165,15 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
 
   /**
    * One cheap question when the source is closed and nobody has asked for a minute, so that a page
-   * waiting on `/api/sources` learns when it answers again. Never throws; costs nothing while refused.
+   * waiting on `/api/sources` learns when it answers again; and one when nobody has asked at all since
+   * the start, so that a page knows the state before a visitor opens a section to find out.
+   * Never throws; costs nothing while refused.
    */
   async function probe() {
-    if (off || !isClosed() || reason === "credits" || now() - lastProbe < PROBE_EVERY) return;
+    const unasked = !isClosed() && answeredAt === null;
+    if (off || reason === "credits" || !(isClosed() || unasked) || now() - lastProbe < PROBE_EVERY) return;
+    // While closed, admit() counts the probe of the minute itself.
+    if (unasked) lastProbe = now();
     try { const response = await indexFetch(`${instance}/stats`, { signal: AbortSignal.timeout(8000) }); await response.body?.cancel(); }
     catch { /* The state already says what happened. */ }
   }

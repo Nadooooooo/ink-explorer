@@ -1175,4 +1175,6 @@ sampleLive();
 const host = process.env.HOST || (testnet ? "127.0.0.1" : "0.0.0.0");
 server.listen(port, host, () => {
   console.log(`Ink Explorer listening on http://${host}:${port}`);
+  // One question at the start: pages then mark the sections only the index fills before anyone opens one.
+  void indexSource.probe();
 });
