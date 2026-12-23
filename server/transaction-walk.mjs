@@ -1,9 +1,9 @@
 // Filtered transaction lists (failed only, until a date, by type or method) walked over the
 // canonical chain, where the index answers these filters slowly or with empty pages.
 import {normalizedTransactions} from './canonical-feed.mjs';
+import {toHex} from './chain-values.mjs';
 
 const number=value=>{const n=typeof value==='string'&&/^0x[\da-f]+$/i.test(value)?Number(value):NaN;if(!Number.isSafeInteger(n))throw Error('Malformed local RPC quantity');return n;};
-const hex=value=>'0x'+value.toString(16);
 const END=999999; // Above every position in a block: "start with the whole block".
 const matches=(row,status)=>status==='failed'?row.status==='error':status==='success'?row.status==='ok':true;
 
@@ -20,7 +20,7 @@ export async function lastBlockAt(header,seconds,head) {
   for(let step=0;step<60&&high.number-low.number>1;step++) {
     const guess=at.number-(at.timestamp-seconds);
     const middle=Math.floor((low.number+high.number)/2);
-    at=await header(hex(step<10&&guess>low.number&&guess<high.number?guess:step<10?(guess<=low.number?low.number+1:high.number-1):middle));
+    at=await header(toHex(step<10&&guess>low.number&&guess<high.number?guess:step<10?(guess<=low.number?low.number+1:high.number-1):middle));
     if(at.timestamp<=seconds)low=at;else high=at;
   }
   if(high.number-low.number>1)throw Error('Block time search did not settle');
@@ -43,7 +43,7 @@ export function createTransactionWalk({rpc,get,history,ready=()=>true,limit=25,m
   const header=blockHeader(rpc),blockAt=(seconds,head)=>lastBlockAt(header,seconds,head);
   const fromNode=async(height,receipts,status)=>{
     if(status==='failed'&&!receipts.some(receipt=>number(receipt.status)===0))return [];
-    const block=await rpc('eth_getBlockByNumber',[hex(height),true]);
+    const block=await rpc('eth_getBlockByNumber',[toHex(height),true]);
     const rows=normalizedTransactions(block,receipts);
     if(rows.length!==receipts.length||rows.some(row=>!row.status))throw Error('The chain changed during the read');
     return rows.map(({_live,...row})=>row);
@@ -68,7 +68,7 @@ export function createTransactionWalk({rpc,get,history,ready=()=>true,limit=25,m
     const indexedBlock=async height=>listed(await accepted(await fromIndex(height)));
     // A block without any candidate costs one local read and no index request.
     const candidate=async height=>{
-      const block=await rpc('eth_getBlockByNumber',[hex(height),true]);
+      const block=await rpc('eth_getBlockByNumber',[toHex(height),true]);
       return !Array.isArray(block?.transactions)||(await accepted(normalizedTransactions(block))).length>0;
     };
     const head=await header('latest');
@@ -80,7 +80,7 @@ export function createTransactionWalk({rpc,get,history,ready=()=>true,limit=25,m
       // One full recent page needs few blocks unless the result is rare.
       const size=mode==='indexed'?accept?batch:3:mode==='history'?Math.min(historyBatch,historyBlocks-archived):status==='failed'||accept?batch:4;
       const heights=Array.from({length:Math.min(size,height-last+1)},(_,index)=>height-index);
-      const receipts=mode==='indexed'?[]:mode==='history'?await history(heights).catch(()=>[]):await Promise.all(heights.map(item=>rpc('eth_getBlockReceipts',[hex(item)]).catch(()=>null)));
+      const receipts=mode==='indexed'?[]:mode==='history'?await history(heights).catch(()=>[]):await Promise.all(heights.map(item=>rpc('eth_getBlockReceipts',[toHex(item)]).catch(()=>null)));
       // Every Ink block holds at least its system transaction: an empty answer is a missing one.
       const kept=index=>Array.isArray(receipts[index])&&receipts[index].length>0;
       const skipped=mode==='indexed'&&accept?(await Promise.all(heights.map(candidate))).map(kept=>!kept):[];
@@ -125,7 +125,7 @@ export function createReceiptArchive({url,fetcher=fetch,size=50,allowance=3000,n
     const parts=[];for(let index=0;index<heights.length;index+=size)parts.push(heights.slice(index,index+size));
     return (await Promise.all(parts.map(async part=>{
       const response=await fetcher(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),headers:{'content-type':'application/json'},
-        body:JSON.stringify(part.map((height,id)=>({jsonrpc:'2.0',id,method:'eth_getBlockReceipts',params:[hex(height)]})))});
+        body:JSON.stringify(part.map((height,id)=>({jsonrpc:'2.0',id,method:'eth_getBlockReceipts',params:[toHex(height)]})))});
       const answers=response.ok?await response.json():null;
       if(!Array.isArray(answers))throw Error('Receipt archive unavailable');
       const results=new Map(answers.map(answer=>[answer?.id,answer?.result]));

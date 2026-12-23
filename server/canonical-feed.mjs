@@ -1,5 +1,6 @@
 import { WebSocket } from "ws";
-import { getAddress, id } from "ethers";
+import { getAddress } from "ethers";
+import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./node/event-logs.mjs";
 
 // Same address spelling as the index, so a row keeps its text when names arrive.
 // Each spelling costs a hash, and the live window names the same few accounts thousands of times
@@ -17,7 +18,7 @@ export const checksum=value=>{
 };
 const number = value => value == null ? null : Number(BigInt(value));
 const decimal = value => value == null ? null : BigInt(value).toString();
-const transferTopics = new Set(["Transfer(address,address,uint256)","TransferSingle(address,address,address,uint256,uint256)","TransferBatch(address,address,address,uint256[],uint256[])"].map(id));
+const transferTopics = new Set([TRANSFER,TRANSFER_SINGLE,TRANSFER_BATCH]);
 
 export function receiptFee(receipt) {
   if (receipt.gasUsed == null || receipt.effectiveGasPrice == null) return null;

@@ -1,20 +1,18 @@
 // The tokens this explorer knows without the index: the list other families read to name a token,
 // price it, or find an address's holdings. See families.mjs for where it is created.
 //
-// Interface (kept stable; other families depend on it):
+// Interface:
 //   await universe.list()        -> Token[]   known tokens, most liquid first; never throws (may be []);
 //                                the same frozen array until something in it changes: copy before editing
 //   await universe.get(address)  -> Token | null   one token, read from the chain when not in the list
+//   await universe.current(address)  like get(), with the total supply read now
+//   universe.floor                   the liquidity under which a pool gives no price
 // Token is the index's token object: { address_hash, name, symbol, decimals (string), type
 // ("ERC-20" | "ERC-721" | "ERC-1155"), icon_url, exchange_rate (string USD or null), total_supply
 // (string or null), holders_count (null: only the index knows), circulating_market_cap (string or
 // null), volume_24h (string or null) }.
 // get() returns null when the chain says the address is not a token, and throws when our node does
 // not answer: "not a token" would then be a guess.
-//
-// Added for the tokens family:
-//   await universe.current(address)  like get(), with the total supply read now
-//   universe.floor                   the liquidity under which a pool gives no price
 //
 // Where the list comes from:
 //   - the pools service: which tokens trade on Ink, their icons, liquidity, volume and valuations;
@@ -24,17 +22,15 @@
 //     token only until its contract is read: the contract always wins.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { boundedJson } from "../bounded-json.mjs";
+import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
 import { decodeSymbol } from "../chain-facts.mjs";
-import { createEtherPrice, WRAPPED_ETHER } from "./stats.mjs";
+import { isAddress, toHex, WETH, word, wordValue, ZERO_ADDRESS } from "../chain-values.mjs";
+import { LOG_WINDOW, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./event-logs.mjs";
+import { createEtherPrice } from "./stats.mjs";
 import knownLogos from "../known-logos.json" with { type: "json" };
 
-const ADDRESS = /^0x[\da-f]{40}$/i, ZERO = `0x${"0".repeat(40)}`;
-export const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-export const TRANSFER_SINGLE = "0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62";
-export const TRANSFER_BATCH = "0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb";
-/** Blocks of logs our node keeps for certain. */
-export const LOG_WINDOW = 10000;
 
 // A price needs a pool holding at least this many dollars, and at least MIN_TRADED traded in a day.
 // On Ink (2026-12-23) some 120 of 260 traded tokens sit in launchpad pools of $5,000 to $9,000 that
@@ -47,13 +43,11 @@ const REFRESH_WANTED = 2 * 60000, REFRESH_IDLE = 10 * 60000;
 const MAX_TOKENS = 1500, NEW_PER_REFRESH = 800, MAX_POOL_PAGES = 20, LOG_STEP = 250, CALLS = 200;
 const MAX_POOL_BYTES = 4 * 1024 * 1024, FACTS_LIFE = 24 * 3600000;
 
-const word = value => BigInt(value).toString(16).padStart(64, "0");
 const READS = {
   name: "0x06fdde03", symbol: "0x95d89b41", decimals: "0x313ce567", supply: "0x18160ddd",
   balance: `0x70a08231${word(1)}`, erc721: `0x01ffc9a7${"80ac58cd".padEnd(64, "0")}`,
   erc1155: `0x01ffc9a7${"d9b67a26".padEnd(64, "0")}`, invalid: `0x01ffc9a7${"ffffffff".padEnd(64, "0")}`,
 };
-const integer = data => typeof data === "string" && /^0x[\da-f]{64}$/i.test(data) ? BigInt(data) : null;
 const text = data => {
   const value = decodeSymbol(data);
   // Control and direction characters have no place in a name: they can rewrite the text around it.
@@ -77,13 +71,13 @@ function plain(value) {
 
 /** What the answers of one contract say it is, or null when it is no token. */
 export function describeToken(answers) {
-  const claims = data => integer(data) === 1n, honest = !claims(answers.invalid);
-  const decimals = integer(answers.decimals), supply = integer(answers.supply);
+  const claims = data => wordValue(data) === 1n, honest = !claims(answers.invalid);
+  const decimals = wordValue(answers.decimals), supply = wordValue(answers.supply);
   // Some traded tokens also claim ERC-721 (each unit mints a picture). Divisible units make them
   // ERC-20, as the index has them.
-  const divisible = decimals > 0n && decimals <= 255n && supply !== null && integer(answers.balance) !== null;
+  const divisible = decimals > 0n && decimals <= 255n && supply !== null && wordValue(answers.balance) !== null;
   const type = divisible || !honest ? "ERC-20" : claims(answers.erc721) ? "ERC-721" : claims(answers.erc1155) ? "ERC-1155" : "ERC-20";
-  if (type === "ERC-20" && (decimals === null || decimals > 255n || supply === null || integer(answers.balance) === null)) return null;
+  if (type === "ERC-20" && (decimals === null || decimals > 255n || supply === null || wordValue(answers.balance) === null)) return null;
   return { name: text(answers.name), symbol: text(answers.symbol), decimals: type === "ERC-20" ? String(decimals) : null,
     type, supply: supply === null ? null : String(supply) };
 }
@@ -96,10 +90,10 @@ export function readMarkets(pools, chainId) {
     if (pool.chain_id != null && String(pool.chain_id) !== String(chainId)) continue;
     seen.add(pool.pool_id.toLowerCase());
     const liquidity = amount(pool.liquidity) ?? 0, volume = amount(pool.volume_usd_24h);
-    const sides = [...new Set(["base", "quote"].filter(side => ADDRESS.test(pool[`${side}_token_address`] ?? "")))];
+    const sides = [...new Set(["base", "quote"].filter(side => isAddress(pool[`${side}_token_address`])))];
     for (const side of sides) {
       const address = pool[`${side}_token_address`].toLowerCase();
-      if (address === ZERO) continue;                         // native ether has no token contract
+      if (address === ZERO_ADDRESS) continue;                         // native ether has no token contract
       const entry = markets.get(address) || { liquidity: -1, volume: null, icon: null, valuation: null, cap: null };
       if (volume !== null) entry.volume = (entry.volume ?? 0) + volume;
       entry.icon ||= https(pool[`${side}_token_icon_url`]);
@@ -122,7 +116,7 @@ export function readMarkets(pools, chainId) {
 export function createTokenUniverse({ chain, chainId, testnet = false, contractInfoApi, dataDir, withLogos = value => value, cached = (_key, _ttl, load) => load(),
   fetcher = fetch, now = Date.now, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), background = true, log = console.warn }) {
   const file = dataDir ? path.join(dataDir, `token-universe-${chainId}.json`) : null;
-  const book = testnet ? [] : Object.keys(knownLogos).filter(address => address !== ZERO);
+  const book = testnet ? [] : Object.keys(knownLogos).filter(address => address !== ZERO_ADDRESS);
   let tokens = new Map();                // address -> { facts, factsAt, supplyAt, score, seen }
   let markets = new Map(), marketsAt = 0, scanned = 0;
   let refreshing = null, refreshedAt = 0, first = null, restored = null;
@@ -156,9 +150,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     for (let page = 0; page < MAX_POOL_PAGES; page++) {
       const response = await fetcher(`${contractInfoApi}/pools?${query}`, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(12000) });
       if (!response.ok) { await response.body?.cancel(); throw new Error(`Pools service returned ${response.status}`); }
-      const body = await response.text();
-      if (body.length > MAX_POOL_BYTES) throw new Error("Pools answer too large");
-      const value = JSON.parse(body);
+      const value = await boundedJson(response, MAX_POOL_BYTES, () => new Error("Pools answer too large"));
       if (!Array.isArray(value?.items)) throw new Error("Malformed pools answer");
       rows.push(...value.items);
       const next = value.next_page_params;
@@ -184,10 +176,10 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     let from = Math.max(0, head - LOG_WINDOW + 1, scanned + 1);
     while (from <= head) {
       const to = Math.min(head, from + LOG_STEP - 1);
-      const logs = await chain.local("eth_getLogs", [{ fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}`, topics: [[TRANSFER, TRANSFER_SINGLE, TRANSFER_BATCH]] }]);
+      const logs = await chain.local("eth_getLogs", [{ fromBlock: toHex(from), toBlock: toHex(to), topics: [[TRANSFER, TRANSFER_SINGLE, TRANSFER_BATCH]] }]);
       if (!Array.isArray(logs)) throw new Error("Malformed logs");
       const counts = new Map();
-      for (const entry of logs) if (ADDRESS.test(entry?.address ?? "")) counts.set(entry.address.toLowerCase(), (counts.get(entry.address.toLowerCase()) || 0) + 1);
+      for (const entry of logs) if (isAddress(entry?.address)) counts.set(entry.address.toLowerCase(), (counts.get(entry.address.toLowerCase()) || 0) + 1);
       // Recent activity fades by half with every window, so that an old burst does not rank for ever.
       const fade = 0.5 ** ((to - from + 1) / LOG_WINDOW);
       for (const entry of tokens.values()) entry.score *= fade;
@@ -216,7 +208,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     const known = [...tokens].filter(([address, entry]) => entry.facts && !facts.has(address)).map(([address]) => address);
     const supplies = await calls(known.map(address => [address, READS.supply]));
     known.forEach((address, index) => {
-      const supply = integer(supplies[index]);
+      const supply = wordValue(supplies[index]);
       if (supply !== null) Object.assign(tokens.get(address), { facts: { ...tokens.get(address).facts, supply: String(supply) }, supplyAt: now() });
     });
     built = null;
@@ -235,9 +227,9 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     try {
       const saved = JSON.parse(await readFile(file, "utf8"));
       if (saved?.schema !== 1 || saved.chainId !== chainId || !Array.isArray(saved.tokens) || !Array.isArray(saved.markets)) return;
-      for (const [address, entry] of saved.tokens) if (ADDRESS.test(address) && entry && typeof entry === "object" && Number.isFinite(entry.score))
+      for (const [address, entry] of saved.tokens) if (isAddress(address) && entry && typeof entry === "object" && Number.isFinite(entry.score))
         tokens.set(address, { facts: entry.facts ?? (entry.factsAt ? null : undefined), factsAt: Number(entry.factsAt) || 0, supplyAt: Number(entry.supplyAt) || 0, score: entry.score, seen: Number(entry.seen) || 0 });
-      markets = new Map(saved.markets.filter(([address, entry]) => ADDRESS.test(address) && entry && typeof entry === "object"));
+      markets = new Map(saved.markets.filter(([address, entry]) => isAddress(address) && entry && typeof entry === "object"));
       marketsAt = Number(saved.marketsAt) || 0;
       scanned = Number.isSafeInteger(saved.scanned) ? saved.scanned : 0;
     } catch { /* first start, or an unreadable file: the sources rebuild it */ }
@@ -288,7 +280,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     const traded = market?.valuation && supply > 0 ? market.valuation / supply : null;
     // One WETH is redeemed for one ETH by its contract: it has the price of ETH in the page header, not that
     // of a pool read minutes ago. When the feed is silent it has no price, like the header.
-    const wrapped = !testnet && address === WRAPPED_ETHER, price = wrapped ? ether : traded && plain(traded);
+    const wrapped = !testnet && address === WETH, price = wrapped ? ether : traded && plain(traded);
     return withLogos({ address_hash: checksum(address), name: facts.name, symbol: facts.symbol, decimals: facts.decimals, type: facts.type,
       icon_url: market?.icon ?? markets.get(address)?.icon ?? null, exchange_rate: price, total_supply: facts.supply, holders_count: null,
       circulating_market_cap: price && traded && market.cap ? plain(wrapped ? market.cap / traded * Number(ether) : market.cap) : null,
@@ -324,8 +316,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
         const facts = await readFacts(group.map(([key]) => key));
         for (const [key, { resolve }] of group) {
           const value = facts.get(key);
-          single.delete(key); single.set(key, { value, until: now() + (value ? 300000 : 60000) });
-          if (single.size > 2000) single.delete(single.keys().next().value);
+          remember(single, key, { value, until: now() + (value ? 300000 : 60000) }, 2000);
           resolve(value);
         }
       } catch (error) { for (const [, { reject }] of group) reject(error); }
@@ -333,15 +324,15 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     return entry.promise;
   }
   async function get(address) {
-    if (typeof address !== "string" || !ADDRESS.test(address)) return null;
+    if (!isAddress(address)) return null;
     restored ||= restore(); await restored;
     const key = address.toLowerCase(), facts = tokens.get(key)?.facts ?? await factsOf(key);
-    return facts ? token(key, facts, key === WRAPPED_ETHER ? await etherPrice() : null) : null;
+    return facts ? token(key, facts, key === WETH ? await etherPrice() : null) : null;
   }
   async function current(address) {
     const value = await get(address);
     if (!value) return null;
-    const supply = integer(await chain.local("eth_call", [{ to: address, data: READS.supply }, "latest"]).catch(error => { if (value.type === "ERC-20") throw error; return null; }));
+    const supply = wordValue(await chain.local("eth_call", [{ to: address, data: READS.supply }, "latest"]).catch(error => { if (value.type === "ERC-20") throw error; return null; }));
     return { ...value, total_supply: supply === null ? null : String(supply) };
   }
 

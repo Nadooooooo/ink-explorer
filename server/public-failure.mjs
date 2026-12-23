@@ -4,8 +4,7 @@
 // of the site, and docs/API.md lists them.
 import { IndexUnavailableError } from "./index-source.mjs";
 import { UpstreamHttpError } from "./block-indexing.mjs";
-import { ChainReadError } from "./chain-reader.mjs";
-import { ChainUnavailableError } from "./node/chain-scan.mjs";
+import { ChainReadError, ChainUnavailableError } from "./chain-reader.mjs";
 import { SourcifyUnavailableError } from "./sourcify.mjs";
 
 /** Our node did not answer, or is not following the chain. */

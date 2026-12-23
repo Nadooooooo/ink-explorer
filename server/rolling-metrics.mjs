@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { toHex } from './chain-values.mjs';
 
 const hash = value => typeof value === 'string' && /^0x[0-9a-f]{64}$/i.test(value);
 const quantity = value => {
@@ -12,7 +13,6 @@ const integer = value => {
   if (!Number.isSafeInteger(result)) throw new Error('RPC quantity exceeds safe integer');
   return result;
 };
-const hex = value => '0x' + value.toString(16);
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 
 /** One row per complete block. Receipt membership and cumulative gas are checked
@@ -157,7 +157,7 @@ export function localRpc(url) {
 
 export async function collectRollingWindow({store,rpc,windowSeconds=86400,batchSize=16,onProgress=()=>{},signal}) {
   const checkAbort = () => {if (signal?.aborted) throw signal.reason;};
-  const getBlock = height => rpc('eth_getBlockByNumber',[hex(height),false]);
+  const getBlock = height => rpc('eth_getBlockByNumber',[toHex(height),false]);
   checkAbort();
   const [chain,sync,head] = await rpc.batch([['eth_chainId',[]],['eth_syncing',[]],['eth_getBlockByNumber',['latest',false]]]);
   if (integer(chain) !== store.chainId || sync !== false) throw new Error('Local node is not synchronized to the expected chain');
@@ -192,7 +192,7 @@ export async function collectRollingWindow({store,rpc,windowSeconds=86400,batchS
   for(let next=tip ? tip.height+1 : start;next<=height;next+=batchSize) {
     checkAbort();
     const numbers=Array.from({length:Math.min(batchSize,height-next+1)},(_,i)=>next+i);
-    const blocks=await rpc.batch(numbers.map(n=>['eth_getBlockByNumber',[hex(n),false]]));
+    const blocks=await rpc.batch(numbers.map(n=>['eth_getBlockByNumber',[toHex(n),false]]));
     if(blocks.some((block,index)=>integer(block.number)!==numbers[index]))throw new Error('Wrong RPC block height');
     const receipts=await rpc.batch(blocks.map(block=>['eth_getBlockReceipts',[block.hash]]));
     checkAbort();store.append(blocks.map((block,index)=>summarizeBlock(block,receipts[index])));
@@ -203,7 +203,7 @@ export async function collectRollingWindow({store,rpc,windowSeconds=86400,batchS
   checkAbort();
   const missing=store.missingRecent(end-120);
   if(missing.length) {
-    const blocks=await rpc.batch(missing.map(row=>['eth_getBlockByNumber',[hex(row.height),false]]));
+    const blocks=await rpc.batch(missing.map(row=>['eth_getBlockByNumber',[toHex(row.height),false]]));
     const receipts=await rpc.batch(blocks.map(block=>['eth_getBlockReceipts',[block.hash]]));
     blocks.forEach((block,index)=>{if(receipts[index]!==null)store.repair(summarizeBlock(block,receipts[index]));});
   }

@@ -43,7 +43,7 @@ test("the node down leaves an address findable, without saying what it is", asyn
 test("a transaction and a block are told apart by the node, and the index is not asked", async () => {
   const { ask, asked } = search({ open: true });
   const transaction = await ask(HASH), found = await ask(OTHER), height = await search().ask("1000");
-  assert.deepEqual([transaction.items[0].type, transaction.items[0].transaction_hash, transaction.items[0].timestamp], ["transaction", HASH, "2024-12-06T15:45:55.000Z"]);
+  assert.deepEqual([transaction.items[0].type, transaction.items[0].transaction_hash, transaction.items[0].timestamp], ["transaction", HASH, "2024-12-06T15:45:55.000000Z"]);
   assert.deepEqual([found.items[0].type, found.items[0].block_number], ["block", 1000]); assert.equal(height.items[0].block_hash, OTHER);
   assert.equal(asked.length, 0);
 });

@@ -3,6 +3,7 @@
 // Our node keeps every block and transaction body, the current state, and about the last 10,000
 // blocks of receipts, logs and past state. Older receipts, logs and state come from the history
 // providers, in order. They never see a visitor's address or headers: only the call itself.
+import { boundedJson } from "./bounded-json.mjs";
 
 const PRUNED = /pruned|historical state|state .*not available|missing trie node|header not found|unknown block/i;
 // Our node answers null for a receipt it pruned: only history can tell "pruned here" from "absent".
@@ -10,8 +11,13 @@ const PRUNED = /pruned|historical state|state .*not available|missing trie node|
 // exists (eth_getTransactionByHash) before reading its receipt: an unknown hash costs a history call.
 const PRUNED_AS_NULL = new Set(["eth_getTransactionReceipt", "eth_getBlockReceipts"]);
 
+/** One call failed. The message is for our log, never for a visitor. */
 export class ChainReadError extends Error {
   constructor(message, code) { super(message); this.name = "ChainReadError"; this.code = code; }
+}
+/** The node or the providers cannot state this now. The message is a message key of the site. */
+export class ChainUnavailableError extends Error {
+  constructor(message = "Data source unavailable") { super(message); this.name = "ChainUnavailableError"; }
 }
 
 /**
@@ -31,10 +37,7 @@ export function createChainReader({ localUrl, historyUrls = [], fetcher = fetch,
       // A refused connection says only "fetch failed": name the source that is missing.
       .catch(error => { throw signal?.aborted ? error : new ChainReadError("RPC endpoint is not answering"); });
     if (!response.ok) { await response.body?.cancel(); throw new ChainReadError(`RPC returned ${response.status}`, response.status); }
-    if (Number(response.headers.get("content-length")) > maxBytes) { await response.body?.cancel(); throw new ChainReadError("RPC answer too large"); }
-    const text = await response.text();
-    if (text.length > maxBytes) throw new ChainReadError("RPC answer too large");
-    return JSON.parse(text);
+    return boundedJson(response, maxBytes, () => new ChainReadError("RPC answer too large"));
   }
   const unwrap = payload => {
     if (!payload || typeof payload !== "object" || payload.jsonrpc !== "2.0") throw new ChainReadError("Malformed RPC answer");

@@ -5,8 +5,7 @@ import {registerHooks} from 'node:module';
 import {fromOwnNode,NODE_RETRY_SECONDS,publicFailure} from '../server/public-failure.mjs';
 import {IndexUnavailableError} from '../server/index-source.mjs';
 import {UpstreamHttpError} from '../server/block-indexing.mjs';
-import {ChainReadError} from '../server/chain-reader.mjs';
-import {ChainUnavailableError} from '../server/node/chain-scan.mjs';
+import {ChainReadError,ChainUnavailableError} from '../server/chain-reader.mjs';
 registerHooks({resolve(s,c,n){try{return n(s,c)}catch(e){if(s.startsWith('./')&&c.parentURL?.includes('/src/')&&!/\.[a-z]+$/.test(s))return n(s+'.ts',c);throw e;}}});
 const {message,locales}=await import('../src/i18n.ts');
 

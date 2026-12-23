@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { id, AbiCoder, getAddress } from "ethers";
-import { createAddressesFamily, codeTarget, readRecentLogs, decodeStandardEvent, LOG_WINDOW } from "../server/node/addresses.mjs";
+import { createAddressesFamily, readRecentLogs } from "../server/node/addresses.mjs";
+import { codeTarget } from "../server/node/proxies.mjs";
+import { LOG_WINDOW } from "../server/node/event-logs.mjs";
 import { ChainReadError } from "../server/chain-reader.mjs";
 
 const NOW = 1_800_000_000_000, HEAD = 50_000, CHAIN = 57073;
@@ -87,6 +89,11 @@ test("proxies: EIP-1967, its beacon, the older OpenZeppelin slot, EIP-1167 and E
   assert.equal(codeTarget("0x6000"), null);
   // A slot used for something else does not name an address.
   assert.equal((await setup({ code: { [me]: "0x6000" }, slots: { [slot.eip1967]: `0x${"f".repeat(64)}` } }).ask(me)).proxy_type, null);
+  // A slot the node could not read is not "no proxy", unless the code itself already names the target.
+  const silent = method => method === "eth_getStorageAt" ? new Error("slow") : undefined;
+  await assert.rejects(setup({ code: { [me]: "0x6000" }, override: silent }).ask(me), /unavailable/);
+  assert.equal((await setup({ code: { [me]: `0xef0100${target.slice(2)}` }, override: silent }).ask(me)).proxy_type, "eip7702");
+  assert.equal((await setup({ override: silent }).ask(me)).is_contract, false);
 });
 
 test("a token contract carries its token and name; an approved community name wins", async () => {
@@ -156,6 +163,8 @@ test("transfers: every standard, newest first, once each, with the window they c
     log(HEAD - 9000, 4, [BATCH, word(other), word(other), word(me)], batchData),
     log(HEAD - 10, 5, [SINGLE, word(me), word(other), word(target)], coder.encode(["uint256", "uint256"], [4, 6])), // operator only
     log(HEAD - 11, 6, [TRANSFER, word(me), word(other)], "0x"), // shares the signature, states no amount
+    log(HEAD - 12, 8, [TRANSFER, word(me), word(other)], `${word(1)}${"0".repeat(64)}`), // more data than the standard has
+    log(HEAD - 13, 9, [TRANSFER, word(me), word(other), word(9)], word(1)), // the same, for a token id
     log(HEAD - 9901, 7, [TRANSFER, word(me), word(other)]),
   ];
   const { ask } = setup({ logs, code: { [other]: "0x6000" }, list: [token(asset, { decimals: "6" })] });
@@ -167,6 +176,7 @@ test("transfers: every standard, newest first, once each, with the window they c
   assert.deepEqual(page.items.slice(4).map(item => [item.total.token_id, item.total.value]), [["1", "10"], ["2", "20"]]);
   assert.deepEqual([page.items[1].from.is_contract, page.items[1].to.is_contract], [false, true]);
   assert.equal(page.next_page_params, null);
+  assert.deepEqual([page.items[0].timestamp, page._ink_window.to_timestamp, page._ink_window.from_timestamp], ["2027-01-15T08:00:00.000000Z", "2027-01-15T08:00:00.000000Z", "2027-01-15T05:15:01.000000Z"]);
   assert.deepEqual([page._ink_window.from_block, page._ink_window.to_block, page._ink_window.blocks], [HEAD - LOG_WINDOW + 1, HEAD, LOG_WINDOW]);
   assert.equal((await ask(`${me}/token-transfers`, "filter=to")).items.filter(item => item.to.hash !== getAddress(me)).length, 0);
   assert.equal((await ask(`${me}/token-transfers`, "type=ERC-721")).items.length, 1);
@@ -199,6 +209,10 @@ test("pruned blocks shorten the window; an answer too large is asked again in sm
   const large = (method, [filter]) => method === "eth_getLogs" && Number(filter.toBlock) - Number(filter.fromBlock) > 100 ? new ChainReadError("query exceeds max results 20000") : undefined;
   const logs = Array.from({ length: 60 }, (_, index) => log(HEAD - index, 0, [TRANSFER, word(other), word(target)], word(1), me));
   assert.equal((await setup({ override: large, logs }).ask(`${me}/logs`)).items.length, 50);
+  // The reader itself refuses an answer beyond its size: the whole request then fails, not one call of it.
+  const heavy = setup({ logs }), single = heavy.chain.batch;
+  heavy.chain.batch = async items => { if (items.some(([method, [filter] = []]) => method === "eth_getLogs" && Number(filter.toBlock) - Number(filter.fromBlock) > 100)) throw new ChainReadError("RPC answer too large"); return single(items); };
+  assert.equal((await heavy.ask(`${me}/logs`)).items.length, 50);
   await assert.rejects(setup({ override: method => method === "eth_getLogs" ? new ChainReadError("query exceeds max results 20000") : undefined }).ask(`${me}/logs`));
 });
 
@@ -211,13 +225,16 @@ test("malformed or misplaced logs are refused, never shown", async () => {
   await assert.rejects(readRecentLogs(chain, { head: HEAD, filters: [{}] }), /boom/);
 });
 
-test("only the events the standards define are decoded", () => {
-  const decoded = decodeStandardEvent([TRANSFER, word(me), word(other)], word(5));
-  assert.equal(decoded.method_call, "Transfer(address indexed from, address indexed to, uint256 value)");
-  assert.equal(decoded.method_id, "ddf252ad");
-  assert.deepEqual(decoded.parameters.map(item => item.value), [getAddress(me), getAddress(other), "5"]);
-  assert.equal(decodeStandardEvent([id("Deposit(address,uint256)"), word(me)], word(5)), null);
-  assert.equal(decodeStandardEvent([], "0x"), null);
+test("the events of an address are decoded as on the page of their transaction, and only the known ones", async () => {
+  const weth = "0x4200000000000000000000000000000000000006", deposit = [id("Deposit(address,uint256)"), word(other)];
+  const { items: [transfer, foreign] } = await setup({ logs: [log(HEAD, 1, [TRANSFER, word(me), word(other)], word(5), me), log(HEAD, 0, deposit, word(5), me)] }).ask(`${me}/logs`);
+  assert.equal(transfer.decoded.method_call, "Transfer(address indexed from, address indexed to, uint256 value)");
+  assert.equal(transfer.decoded.method_id, "ddf252ad");
+  assert.deepEqual(transfer.decoded.parameters.map(item => item.value), [getAddress(me), getAddress(other), "5"]);
+  assert.equal(transfer.decoded.abi.name, "Transfer");
+  assert.equal(foreign.decoded, null, "a contract of its own may mean something else by the same name");
+  const [wrapped] = (await setup({ logs: [log(HEAD, 0, deposit, word(5), weth)] }).ask(`${weth}/logs`)).items;
+  assert.equal(wrapped.decoded.method_call, "Deposit(address indexed dst, uint256 wad)");
 });
 
 test("a contract Sourcify holds is verified; unknown, failing or slow leaves the answer open", async () => {

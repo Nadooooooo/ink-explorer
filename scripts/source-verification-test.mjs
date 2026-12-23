@@ -117,6 +117,8 @@ test("the index still receives verifications while it is open, through the index
   assert.equal((await open.status(sent.value.ticket)).value.status, "verified");
   const closing = service({ closed: false, makeSocket: () => new Socket(), fetcher: async () => { throw new IndexUnavailableError("challenge"); } });
   assert.deepEqual((await closing.post(body({ destination: "blockscout", license_type: "mit" }))).value, { error: "verificationDestinationChanged" });
+  const broken = service({ closed: false, makeSocket: () => new Socket(), fetcher: async () => { throw new TypeError("fetch failed"); } });
+  assert.deepEqual(await broken.post(body({ destination: "blockscout", license_type: "mit" })).then(({ status, value }) => [status, value]), [502, { error: "verificationServiceUnavailable" }]);
 });
 
 test("limits: origin, type, size, pace, unknown ticket", async () => {

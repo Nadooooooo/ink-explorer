@@ -1,9 +1,10 @@
 // Who an address is, without the index: the contracts the OP stack places at fixed addresses, the
 // tokens this explorer knows, the labels its community approved, and the node's word on whether it
 // holds code. What only the index knows (verified source, proxy target, ENS) is null.
+import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
+import { isAddress, isData } from "../chain-values.mjs";
 
-const ADDRESS = /^0x[\da-f]{40}$/i;
 // specs.optimism.io/protocol/predeploys.html, and the ERC-4337 entry points.
 const SYSTEM_CONTRACTS = new Map(Object.entries({
   "0x4200000000000000000000000000000000000006": "WETH9",
@@ -43,7 +44,7 @@ export function createPartyBook({ chain, tokens, communityTags, now = Date.now, 
     let timer;
     const list = await Promise.race([Promise.resolve().then(() => tokens.list()).catch(() => null), new Promise(resolve => { timer = setTimeout(resolve, patienceMs, null); })]);
     clearTimeout(timer);
-    if (Array.isArray(list) && list !== listed.source) listed = { source: list, byAddress: new Map(list.filter(token => ADDRESS.test(token?.address_hash || "")).map(token => [token.address_hash.toLowerCase(), token])) };
+    if (Array.isArray(list) && list !== listed.source) listed = { source: list, byAddress: new Map(list.filter(token => isAddress(token?.address_hash)).map(token => [token.address_hash.toLowerCase(), token])) };
     return listed.byAddress;
   }
 
@@ -54,17 +55,15 @@ export function createPartyBook({ chain, tokens, communityTags, now = Date.now, 
       const answers = await chain.batch(part.map(address => ["eth_getCode", [address, "latest"]]), signal).catch(() => []);
       part.forEach((address, position) => {
         const answer = answers[position];
-        if (typeof answer !== "string" || !/^0x(?:[\da-f]{2})*$/i.test(answer)) return;
-        code.delete(address);
-        code.set(address, { value: answer.length > 2, until: now() + keptMs });
-        if (code.size > limit) code.delete(code.keys().next().value);
+        if (!isData(answer)) return;
+        remember(code, address, { value: answer.length > 2, until: now() + keptMs }, limit);
       });
     }
   }
 
   /** A map from lowercase address to its address object. Unknown facts stay null; this never throws. */
   async function describe(addresses, signal) {
-    const wanted = [...new Set(addresses.filter(address => ADDRESS.test(address || "")).map(address => address.toLowerCase()))];
+    const wanted = [...new Set(addresses.filter(isAddress).map(address => address.toLowerCase()))];
     const [byAddress] = await Promise.all([knownTokens(), learnCode(wanted, signal)]);
     const entries = await Promise.all(wanted.map(async address => {
       const token = byAddress.get(address), base = party(address, { is_contract: code.get(address)?.value ?? null, name: token?.name || token?.symbol || SYSTEM_CONTRACTS.get(address) || null });

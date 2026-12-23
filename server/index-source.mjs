@@ -9,7 +9,10 @@ import { readFileSync, watchFile, unwatchFile } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-/** Thrown instead of a request when the index cannot be asked. `reason` is one of REASONS. */
+/**
+ * Thrown instead of a request when the index cannot be asked. `reason` is "off", "challenge", "key",
+ * "plan", "credits" or "busy".
+ */
 export class IndexUnavailableError extends Error {
   constructor(reason) {
     super("indexUnavailable");
@@ -17,7 +20,6 @@ export class IndexUnavailableError extends Error {
     this.reason = reason;
   }
 }
-export const REASONS = ["off", "challenge", "key", "plan", "credits", "busy"];
 const PRO_HOST = "https://api.blockscout.com";
 const KEY = /^proapi_[\w-]{8,200}$/;
 

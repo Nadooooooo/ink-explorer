@@ -40,7 +40,9 @@ import {fillTokenLogos} from './token-logos.mjs';
 import {createAnswerCache} from './answer-cache.mjs';
 import {createStateBalances} from './state-balances.mjs';
 import { createIndexSource, IndexUnavailableError, USER_AGENT } from "./index-source.mjs";
+import { remember } from "./bounded-map.mjs";
 import { createChainReader } from "./chain-reader.mjs";
+import { createSourcify } from "./sourcify.mjs";
 import { createFamilies } from "./node/families.mjs";
 import { applyEtherPrice, createEtherPrice } from "./node/stats.mjs";
 import { fromOwnNode, NODE_RETRY_SECONDS, NodeUnavailableError, publicFailure } from "./public-failure.mjs";
@@ -86,17 +88,19 @@ const opNodeRpc = process.env.INK_OP_NODE_RPC || `http://127.0.0.1:${testnet ? 9
 const metricsUrl = process.env.INK_METRICS_URL || `http://127.0.0.1:${testnet ? 9101 : 9001}/metrics`;
 const nodeDataDir = process.env.INK_NODE_DATA_DIR?.trim();
 const receiptArchive=createReceiptArchive({url:process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com")});
-const contractRpc = createContractRpc({ localUrl: rpcUrl, chainId,
+const contractRpc = createContractRpc({ reportFailure, localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   browserOrigin });
-const approvals = createApprovals({ localUrl: rpcUrl, chainId,
+const approvals = createApprovals({reportFailure, localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   logsUrl: process.env.BLOCKSCOUT_LOGS_API || new URL("/api", explorerApi).href,
   filtersUrl: `${explorerApi.replace(/\/$/, "")}/advanced-filters`,
   browserOrigin, send: json, indexSource, chain,
   // Asked at the first visit, once the families below exist.
   knownTokens: () => nodeFamilies.families.find(family => family.name === "addresses").knownTokens() });
-const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json,indexSource,chainId});
+const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json,indexSource,chainId,
+  // Its own reader: a busy hour on the pages must not use up what a visitor needs to send a source.
+  sourcify:createSourcify({chainId}),reportFailure});
 const communityTags = communityTagStore(path.join(root,"data","community-tags",String(chainId)));
 const submitCommunityTag = createTagSubmission({store:communityTags,browserOrigin,send:json});
 const l1FailoverStatusUrl =
@@ -163,11 +167,6 @@ scheduleCachePrune();
 const pruneTimer = setInterval(scheduleCachePrune, 60 * 60 * 1000);
 pruneTimer.unref();
 
-function setBounded(map, key, value, limit) {
-  map.delete(key);
-  map.set(key, value);
-  if (map.size > limit) map.delete(map.keys().next().value);
-}
 const diskCachePath = (url) =>
   path.join(cacheDir, `${createHash("sha256").update(url).digest("hex")}.json`);
 
@@ -219,7 +218,7 @@ async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOrac
       const stored = JSON.parse(await readFile(diskCachePath(key), "utf8"));
       if (stored.url === key && Number.isFinite(stored.at) && stored.at <= Date.now() && Date.now() - stored.at < 7 * DAY) {
         previous = { at: stored.at, value: stored.value };
-        setBounded(upstreamCache, key, previous, 2000);
+        remember(upstreamCache, key, previous, 2000);
       }
     } catch {
       /* cold cache */
@@ -240,7 +239,7 @@ async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOrac
   try {
     const entry = await request;
     recordFreshness(entry);
-    setBounded(upstreamCache, key, entry, 2000);
+    remember(upstreamCache, key, entry, 2000);
     // A fallback is the same snapshot, not a new upstream observation. Preserve
     // its original timestamp so repeated outages cannot renew its 24h lifetime.
     if (!entry.stale)
@@ -497,58 +496,6 @@ const liveState = {
 // answers has no use here and must not reach the memory of the server.
 const liveWss = new WebSocketServer({ noServer: true, maxPayload: 1024, autoPong: false, handleProtocols: protocols => protocols.has("ink-explorer.delta.v1") ? "ink-explorer.delta.v1" : false });
 const transactionQueryBudget = { active:0, requests:0, reset:Date.now()+60000 };
-
-function rpcBlock(block) {
-  if (!block) return null;
-  const gasUsed = hexNumber(block.gasUsed) || 0;
-  const gasLimit = hexNumber(block.gasLimit) || 0;
-  return {
-    hash: block.hash,
-    height: hexNumber(block.number),
-    timestamp: new Date(hexNumber(block.timestamp) * 1000).toISOString(),
-    transactions_count: block.transactions?.length || 0,
-    gas_used: String(gasUsed),
-    gas_limit: String(gasLimit),
-    gas_used_percentage: gasLimit ? (gasUsed / gasLimit) * 100 : 0,
-    size: hexNumber(block.size),
-    transaction_fees: null,
-    _live: true,
-    miner: block.miner,
-  };
-}
-
-function rpcTransactions(block) {
-  if (!Array.isArray(block?.transactions)) return [];
-  const blockNumber = hexNumber(block.number);
-  const timestamp = new Date(hexNumber(block.timestamp) * 1000).toISOString();
-  return block.transactions
-    .slice(0, 50)
-    .filter((transaction) => transaction && typeof transaction === "object")
-    .map((transaction) => {
-      let value = null;
-      try {
-        if (transaction.value != null) value = BigInt(transaction.value).toString();
-      } catch {
-        /* malformed values remain unavailable */
-      }
-      return {
-        hash: transaction.hash,
-        status: null,
-        result: "confirmed",
-        block_number: blockNumber,
-        timestamp,
-        from: { hash: transaction.from },
-        to: transaction.to ? { hash: transaction.to } : null,
-        value,
-        method:
-          transaction.input && transaction.input !== "0x"
-            ? transaction.input.slice(0, 10)
-            : "transfer",
-        transaction_types: [],
-        _live: true,
-      };
-    });
-}
 
 // The rows as text, once for all the feeds: each one only compares them with what it already sent.
 let liveRows = null;
@@ -833,7 +780,7 @@ const nodeDependencies = {
   live: () => liveState,                   // the last blocks and transactions seen by this process
   networkSnapshot: () => cached("network", 5000, networkSnapshot),
   rolling: () => rollingReader.current(liveState),
-  currentTransaction, chainFacts, hasCode, readNftMetadata, withLogos, communityTags,
+  currentTransaction, chainFacts, readNftMetadata, withLogos, communityTags,
   cached, fetchJson, indexSource, explorerApi, statsApi, contractInfoApi,
   dataDir: path.join(root, "data"),
 };

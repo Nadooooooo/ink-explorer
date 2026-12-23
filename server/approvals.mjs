@@ -60,7 +60,7 @@ const KNOWN_TOKENS = 100, KNOWN_SPENDERS = 10, SPENDER_BLOCKS = 2000;
  * `indexSource` (index-source.mjs) is the only door to the index: it holds the key, the credits and the
  * closure. `chain` (chain-reader.mjs) and `knownTokens` let the node answer in part while it is closed.
  */
-export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filtersUrl, send, browserOrigin, fetcher = fetch, indexSource, chain, knownTokens = async () => [] }) {
+export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filtersUrl, send, browserOrigin, fetcher = fetch, indexSource, chain, knownTokens = async () => [], reportFailure = () => {} }) {
   const askIndex = (url, init) => indexSource ? indexSource.fetch(String(url), init) : fetcher(url, init);
   const rates = new Map(), history = new Map();
   let indexBlockedUntil = 0, indexQueue = Promise.resolve();
@@ -321,7 +321,10 @@ export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filters
       if (error instanceof HistoryBusyError) return send(res, 503, { error: error.message, retryAfter: error.retryAfter }, { "cache-control": "no-store", "retry-after": String(error.retryAfter) });
       // `indexUnavailable` is a message key, as everywhere else in the API.
       if (error instanceof IndexUnavailableError) return send(res, 503, { error: error.message, reason: error.reason }, { "cache-control": "no-store" });
-      return send(res, /^Invalid/.test(error.message) ? 400 : 502, { error: error.message }, { "cache-control": "no-store" });
+      if (/^Invalid approval/i.test(error.message)) return send(res, 400, { error: error.message }, { "cache-control": "no-store" });
+      // The words of a node or a provider are for our log: only our own message keys leave.
+      reportFailure(error);
+      return send(res, 502, { error: error.message === "invalidApiResponse" ? error.message : "Data source unavailable" }, { "cache-control": "no-store" });
     }
   };
   return { events, state, handler };

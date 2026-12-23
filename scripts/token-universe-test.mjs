@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Interface } from "ethers";
-import { createTokenUniverse, describeToken, readMarkets, TRANSFER } from "../server/node/token-universe.mjs";
+import { LOG_WINDOW, TRANSFER } from "../server/node/event-logs.mjs";
+import { createTokenUniverse, describeToken, readMarkets } from "../server/node/token-universe.mjs";
 
 const CHAIN = 763373, address = digit => `0x${String(digit).repeat(40)}`;
 const word = value => BigInt(value).toString(16).padStart(64, "0"), uint = value => `0x${word(value)}`;
@@ -134,7 +135,7 @@ test("contracts seen moving tokens join the list; later scans read only new bloc
   const cats = address(4), junk = address(5), { universe, state } = world({ contracts: { [address(4)]: erc721 }, logs: [moved(address(4), 19990), moved(address(5), 19991), { address: "bad" }] });
   await universe.refresh();
   assert.deepEqual((await universe.list()).map(token => [token.address_hash, token.type, token.decimals, token.total_supply]), [[cats, "ERC-721", null, "3"]]);
-  assert.equal(state.ranges[0][0], 10001);
+  assert.equal(state.ranges[0][0], 20000 - LOG_WINDOW + 1);
   assert.ok(state.ranges.every(([from, to]) => to - from < 250));
   state.ranges = []; state.head += 10;
   await universe.refresh();
