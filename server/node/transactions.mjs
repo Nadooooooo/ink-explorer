@@ -7,6 +7,7 @@
 import { UpstreamHttpError } from "../block-indexing.mjs";
 import { checksum } from "../canonical-feed.mjs";
 import { decodeSymbol } from "../chain-facts.mjs";
+import { isoTime } from "../chain-values.mjs";
 import { blockIdentity, integer, quantity, same, settledReceipt } from "../transaction-core.mjs";
 import { blockHeader, lastBlockAt } from "../transaction-walk.mjs";
 import { ChainUnavailableError, createChainScan, currentHead } from "./chain-scan.mjs";
@@ -18,7 +19,6 @@ const STANDARDS = ["ERC-20", "ERC-721", "ERC-1155"];
 const TRANSACTION = /^transactions\/(0x[\da-f]{64})(?:\/(logs|token-transfers))?$/i;
 const OPERATIONS = "proxy/account-abstraction/operations";
 const hex = value => `0x${value.toString(16)}`;
-const iso = seconds => new Date(seconds * 1000).toISOString();
 const text = value => { const amount = quantity(value); return amount === null ? null : String(amount); };
 
 // The first transaction of every block: the protocol itself writes the L1 attributes into L1Block.
@@ -100,7 +100,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
       _ink_source: "node",
       hash: tx.hash, type, status: settled ? settled.status === 1n ? "ok" : "error" : block ? null : "pending",
       result: settled ? settled.status === 1n ? "success" : "execution reverted" : block ? "confirmed" : "pending",
-      block_number: identity?.number ?? null, block_hash: identity?.hash ?? null, timestamp: identity ? iso(identity.timestamp) : null, position: at,
+      block_number: identity?.number ?? null, block_hash: identity?.hash ?? null, timestamp: identity ? isoTime(identity.timestamp) : null, position: at,
       confirmations: identity ? Math.max(0, head.number - identity.number) : 0, confirmation_duration: null,
       from: who(tx.from), to, created_contract: settled && receipt.contractAddress ? { ...who(receipt.contractAddress), is_contract: true } : null,
       value, nonce, method: methodOf(tx, known), raw_input: tx.input, decoded_input: null, transaction_types: kinds,
@@ -142,7 +142,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     const who = hash => hash ? parties.get(hash.toLowerCase()) || party(hash) : null;
     return {
       items: page.map(log => ({
-        _ink_source: "node", address: who(log.address), block_hash: identity.hash, block_number: identity.number, block_timestamp: iso(identity.timestamp),
+        _ink_source: "node", address: who(log.address), block_hash: identity.hash, block_number: identity.number, block_timestamp: isoTime(identity.timestamp),
         data: log.data, decoded: decodeEvent(log), index: integer(log.logIndex), smart_contract: who(tx.to || receipt.contractAddress),
         topics: Array.from({ length: 4 }, (_, index) => log.topics[index] ?? null), transaction_hash: tx.hash,
       })),
@@ -203,7 +203,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     const { tx, block, receipt } = await settledDetail(id, signal);
     if (!block) return { items: [], next_page_params: null };
     const identity = blockIdentity(block), method = methodOf(tx, await book.knownTokens());
-    const all = receipt.logs.flatMap(log => logTransfers(log).map(item => ({ ...item, log, hash: tx.hash, method, blockHash: identity.hash, blockNumber: identity.number, timestamp: iso(identity.timestamp) })))
+    const all = receipt.logs.flatMap(log => logTransfers(log).map(item => ({ ...item, log, hash: tx.hash, method, blockHash: identity.hash, blockNumber: identity.number, timestamp: isoTime(identity.timestamp) })))
       .filter(item => standards.includes(item.standard) && (!after || integer(item.log.logIndex) > after[1] || integer(item.log.logIndex) === after[1] && (item.batchIndex ?? 0) > after[2]));
     const page = all.slice(0, PAGE);
     return { items: await transferRows(page, signal), next_page_params: all.length > PAGE ? transferCursor(page.at(-1)) : null };
@@ -247,13 +247,13 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     for (const item of page) {
       const block = blocks.get(item.blockNumber), identity = blockIdentity(block), tx = block?.transactions?.find(value => same(value?.hash, item.hash));
       if (!identity || !tx || !same(identity.hash, item.blockHash)) throw new ChainUnavailableError();
-      item.timestamp = iso(identity.timestamp); item.method = methodOf(tx, known);
+      item.timestamp = isoTime(identity.timestamp); item.method = methodOf(tx, known);
     }
     if (ended) floor = height + 1;
     const oldest = blockIdentity(await chain.local("eth_getBlockByNumber", [hex(Math.min(floor, head.number)), false], signal).catch(() => null));
     const next = movements.length > PAGE ? transferCursor(page.at(-1)) : ended || height < floor ? null : { block_number: height + 1, index: 0, index_in_batch: 0 };
     return { items: await transferRows(page, signal), next_page_params: next,
-      _ink_window: { from_block: floor, to_block: head.number, blocks: head.number - floor + 1, from_timestamp: oldest ? iso(oldest.timestamp) : null } };
+      _ink_window: { from_block: floor, to_block: head.number, blocks: head.number - floor + 1, from_timestamp: oldest ? isoTime(oldest.timestamp) : null } };
   }
 
   async function operations(params, signal) {
@@ -264,7 +264,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     if (found.includes(undefined)) return undefined;
     const parties = await book.describe(found.flatMap(item => [item.sender, item.entry]), signal), identity = blockIdentity(block);
     return {
-      items: found.map(item => ({ _ink_source: "node", hash: item.hash, transaction_hash: tx.hash, block_number: String(identity.number), timestamp: iso(identity.timestamp), status: item.success, fee: item.fee,
+      items: found.map(item => ({ _ink_source: "node", hash: item.hash, transaction_hash: tx.hash, block_number: String(identity.number), timestamp: isoTime(identity.timestamp), status: item.success, fee: item.fee,
         address: parties.get(item.sender.toLowerCase()), entry_point: parties.get(item.entry.toLowerCase()), entry_point_version: item.version, exchange_rate: null, historic_exchange_rate: null })),
       next_page_params: null,
     };

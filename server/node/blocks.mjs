@@ -13,6 +13,7 @@
 import { id as topicId } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
 import { receiptFee } from "../canonical-feed.mjs";
+import { isoTime } from "../chain-values.mjs";
 import { createPartyBook, party } from "./parties.mjs";
 
 export const PAGE_SIZE = 50;
@@ -28,7 +29,6 @@ const isQuantity = value => typeof value === "string" && /^0x[\da-f]{1,64}$/i.te
 const integer = value => { const number = isQuantity(value) ? Number(BigInt(value)) : NaN; return Number.isSafeInteger(number) ? number : null; };
 const decimal = value => isQuantity(value) ? BigInt(value).toString() : null;
 const hex = value => `0x${value.toString(16)}`;
-const isoTime = seconds => new Date(seconds * 1000).toISOString().replace("Z", "000Z");
 
 /** A block this module can state exactly, or false: a cut or malformed answer is never completed by guesses. */
 export function validBlock(block) {

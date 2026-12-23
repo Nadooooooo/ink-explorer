@@ -77,6 +77,7 @@ test("the list pages to the first block without a gap or a repeat", async () => 
   assert.equal(new Set(rows.map(row => row.hash)).size, rows.length);
   assert.ok(rows.every((row, i) => !i || row.block_number < rows[i - 1].block_number || row.block_number === rows[i - 1].block_number && row.position < rows[i - 1].position));
   assert.ok(rows.every(row => row._ink_source === "node" && ["ok", "error"].includes(row.status)));
+  assert.equal(rows[0].timestamp, "2023-11-14T22:16:40.000000Z", "the time format of the index");
 });
 
 test("a filter is honoured exactly or the request is declined", async () => {
@@ -166,7 +167,7 @@ test("recent transfers stop at the edge of the kept logs and say it is a window"
   const { ask, calls } = world({ retained: 120 }), pages = await walkPages(ask, "token-transfers"), rows = pages.flatMap(page => page.items);
   assert.equal(rows.length, 120); assert.equal(rows.at(-1).block_number, HEAD - 119); assert.equal(new Set(rows.map(row => row.transaction_hash)).size, 120);
   // The node keeps less than usual here: the last page, which met the edge, states the shorter window.
-  assert.deepEqual(pages.at(-1)._ink_window, { from_block: HEAD - 119, to_block: HEAD, blocks: 120, from_timestamp: new Date((T0 + HEAD - 119) * 1000).toISOString() });
+  assert.deepEqual(pages.at(-1)._ink_window, { from_block: HEAD - 119, to_block: HEAD, blocks: 120, from_timestamp: "2023-11-14T22:14:41.000000Z" });
   assert.ok(pages.every(page => page._ink_window.to_block === HEAD)); assert.equal(calls.some(call => call.old), false);
 });
 

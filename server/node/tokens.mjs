@@ -22,6 +22,7 @@
 // index, and is asked again, with the error, when the index then fails.
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
+import { isoTime } from "../chain-values.mjs";
 import { LOG_WINDOW } from "./event-logs.mjs";
 import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./token-universe.mjs";
 
@@ -133,7 +134,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     const owner = indexed(token), started = Number(oldest?.timestamp);
     return { more,
       items: page.map(row => ({ block_hash: row.blockHash ?? null, block_number: row.block, log_index: row.index, transaction_hash: row.transaction,
-        timestamp: row.time === null ? null : new Date(row.time * 1000).toISOString(), method: null,
+        timestamp: row.time === null ? null : isoTime(row.time), method: null,
         type: row.from === ZERO ? "token_minting" : row.to === ZERO ? "token_burning" : "token_transfer",
         from: people.get(row.from), to: people.get(row.to), token: owner, token_type: token.type,
         total: row.id === undefined ? { decimals: token.decimals, value: row.value, ui_multiplier: null }
@@ -141,7 +142,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
         _ink_source: "node" })),
       next_page_params: more ? { block_number: last.block, index: last.index, ...(last.place === undefined ? {} : { index_in_batch: last.place }) } : null,
       _ink_source: "node",
-      _ink_window: { from_block: floor, to_block: head, blocks: head - floor + 1, from_timestamp: started > 0 ? new Date(started * 1000).toISOString() : null } };
+      _ink_window: { from_block: floor, to_block: head, blocks: head - floor + 1, from_timestamp: started > 0 ? isoTime(started) : null } };
   }
 
   async function instance(token, id, signal) {

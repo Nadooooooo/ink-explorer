@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getAddress } from "ethers";
+import { isoTime } from "./chain-values.mjs";
 
 const flatKeys = new Set([
   "q", "next_page_params_type", "address_hash", "block_hash", "holders_count",
@@ -36,7 +37,7 @@ const NAMES = "https://bens.services.blockscout.com/api/v1/domains:lookup";
 const PAGE = 50;
 
 const height = value => typeof value === "string" && /^0x[\da-f]{1,13}$/i.test(value) ? Number.parseInt(value, 16) : null;
-const time = block => { const seconds = height(block?.timestamp); return seconds === null ? null : new Date(seconds * 1000).toISOString(); };
+const time = block => { const seconds = height(block?.timestamp); return seconds === null ? null : isoTime(seconds); };
 const blockItem = block => ({ type: "block", block_hash: block.hash, block_number: height(block.number), block_type: "block", timestamp: time(block), priority: 3, url: `/block/${block.hash}`, _ink_source: "node" });
 const tokenItem = token => ({
   type: "token", address_hash: token.address_hash, name: token.name ?? null, symbol: token.symbol ?? null, token_type: token.type ?? null, icon_url: token.icon_url ?? null,

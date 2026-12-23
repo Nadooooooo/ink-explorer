@@ -7,6 +7,7 @@
 import { getAddress, id, Interface, zeroPadValue } from "ethers";
 import { nodeReadiness } from "../node-readiness.mjs";
 import { verifyAddressBalance } from "../address-balance.mjs";
+import { isoTime } from "../chain-values.mjs";
 import { LOG_WINDOW } from "./event-logs.mjs";
 
 const ADDRESS = /^0x[\da-f]{40}$/i, HASH = /^0x[\da-f]{64}$/i, WORD = HASH, DATA = /^0x(?:[\da-f]{2})*$/i;
@@ -80,7 +81,7 @@ function readLog(log) {
       !DATA.test(log.data) || !HASH.test(log.blockHash) || !HASH.test(log.transactionHash) || !QUANTITY.test(log.blockNumber) || !QUANTITY.test(log.logIndex)) throw unavailable();
   const time = QUANTITY.test(log.blockTimestamp) ? Number(log.blockTimestamp) : null;
   return { address: getAddress(log.address), topics, data: log.data, block: Number(log.blockNumber), index: Number(log.logIndex), blockHash: log.blockHash, hash: log.transactionHash,
-    timestamp: time === null ? null : new Date(time * 1000).toISOString() };
+    timestamp: time === null ? null : isoTime(time) };
 }
 
 // Events whose parameter names the token standards themselves define, by signature and topic count.
@@ -280,9 +281,9 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     // A cursor older than the window was given by the index: only the index can continue from it.
     if (!found || before && before.block < found.from) return undefined;
     const [first] = await chain.batch([["eth_getBlockByNumber", [hex(found.from), false]]]);
-    const since = QUANTITY.test(first?.timestamp) ? new Date(Number(first.timestamp) * 1000).toISOString() : null;
+    const since = QUANTITY.test(first?.timestamp) ? isoTime(Number(first.timestamp)) : null;
     return { items: await render(found.logs), next_page_params: found.next, _ink_source: "node",
-      _ink_window: { from_block: found.from, to_block: found.to, blocks: found.to - found.from + 1, from_timestamp: since, to_timestamp: new Date(head.timestamp * 1000).toISOString() } };
+      _ink_window: { from_block: found.from, to_block: found.to, blocks: found.to - found.from + 1, from_timestamp: since, to_timestamp: isoTime(head.timestamp) } };
   }
 
   async function logs(address, params) {

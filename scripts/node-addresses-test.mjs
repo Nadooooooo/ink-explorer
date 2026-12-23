@@ -168,6 +168,7 @@ test("transfers: every standard, newest first, once each, with the window they c
   assert.deepEqual(page.items.slice(4).map(item => [item.total.token_id, item.total.value]), [["1", "10"], ["2", "20"]]);
   assert.deepEqual([page.items[1].from.is_contract, page.items[1].to.is_contract], [false, true]);
   assert.equal(page.next_page_params, null);
+  assert.deepEqual([page.items[0].timestamp, page._ink_window.to_timestamp, page._ink_window.from_timestamp], ["2027-01-15T08:00:00.000000Z", "2027-01-15T08:00:00.000000Z", "2027-01-15T05:15:01.000000Z"]);
   assert.deepEqual([page._ink_window.from_block, page._ink_window.to_block, page._ink_window.blocks], [HEAD - LOG_WINDOW + 1, HEAD, LOG_WINDOW]);
   assert.equal((await ask(`${me}/token-transfers`, "filter=to")).items.filter(item => item.to.hash !== getAddress(me)).length, 0);
   assert.equal((await ask(`${me}/token-transfers`, "type=ERC-721")).items.length, 1);

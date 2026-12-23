@@ -80,7 +80,7 @@ test("transfers: newest first, whole pages without overlap, the window stated", 
   for (let page = 0; page < 5; page++) {
     const value = await ask(`tokens/${TOKEN}/transfers`, query);
     seen.push(...value.items.map(item => `${item.block_number}:${item.log_index}`));
-    assert.deepEqual(value._ink_window, { from_block: HEAD - LOG_WINDOW + 1, to_block: HEAD, blocks: LOG_WINDOW, from_timestamp: new Date(0x64000000 * 1000).toISOString() });
+    assert.deepEqual(value._ink_window, { from_block: HEAD - LOG_WINDOW + 1, to_block: HEAD, blocks: LOG_WINDOW, from_timestamp: "2023-03-02T01:46:40.000000Z" });
     if (!value.next_page_params) break;
     query = String(new URLSearchParams(value.next_page_params));
   }
@@ -90,6 +90,7 @@ test("transfers: newest first, whole pages without overlap, the window stated", 
   const [row] = (await ask(`tokens/${TOKEN}/transfers`)).items;
   assert.equal(row.to.is_contract, true); assert.equal(row.from.is_contract, false); assert.equal(row.method, null);
   assert.deepEqual(row.total, { decimals: "18", value: "5", ui_multiplier: null });
+  assert.equal(row.timestamp, "2023-11-15T12:06:40.000000Z");
   await assert.rejects(ask(`tokens/${TOKEN}/transfers`, "block_number=x&index=1"), status(422));
 });
 
