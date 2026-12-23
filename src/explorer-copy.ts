@@ -592,8 +592,6 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     Amount: "Quantité",
     "base units": "unités de base",
     Transfer: "Transfert",
-    "Indexed native and token movements are shown separately. Execution fees are displayed in transaction details.":
-      "Les mouvements natifs et les transferts de jetons indexés sont affichés séparément. Les frais d’exécution sont indiqués dans les détails de la transaction.",
     "Verify deployed bytecode against its original compiler input. Successful verification publishes the source code.":
       "Comparez le code déployé à ses données de compilation originales. Une vérification réussie publie le code source.",
     "Contract address": "Adresse du contrat",

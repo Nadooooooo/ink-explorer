@@ -100,7 +100,6 @@ const en: Messages = {
   newest: "Newest",
   older: "Older",
   fetching: "Fetching live records",
-  sourceIndex: "Source · Ink index",
   overview: "Overview",
   transfers: "Token transfers",
   internal: "Internal calls",
@@ -1957,15 +1956,15 @@ const pageAliases: Record<string, string> = {
 
 const chromeCopy: Record<Locale, Messages> = {
   en: {},
-  zh: { explorerHome: "Ink Explorer 首页", websocketLive: "WEBSOCKET 实时", sourceIndex: "来源 · Ink 索引" },
-  hi: { explorerHome: "Ink Explorer होम", websocketLive: "WEBSOCKET लाइव", sourceIndex: "स्रोत · Ink इंडेक्स" },
-  es: { explorerHome: "Inicio de Ink Explorer", websocketLive: "WEBSOCKET EN VIVO", sourceIndex: "Fuente · índice de Ink" },
-  fr: { explorerHome: "Accueil d’Ink Explorer", websocketLive: "WEBSOCKET EN DIRECT", sourceIndex: "Source · index Ink" },
-  ar: { explorerHome: "الصفحة الرئيسية لـ Ink Explorer", websocketLive: "WEBSOCKET مباشر", sourceIndex: "المصدر · فهرس Ink" },
-  bn: { explorerHome: "Ink Explorer হোম", websocketLive: "WEBSOCKET লাইভ", sourceIndex: "উৎস · Ink ইনডেক্স" },
-  pt: { explorerHome: "Início do Ink Explorer", websocketLive: "WEBSOCKET AO VIVO", sourceIndex: "Fonte · índice da Ink" },
-  ru: { explorerHome: "Главная Ink Explorer", websocketLive: "WEBSOCKET В РЕАЛЬНОМ ВРЕМЕНИ", sourceIndex: "Источник · индекс Ink" },
-  ja: { explorerHome: "Ink Explorer ホーム", websocketLive: "WEBSOCKET ライブ", sourceIndex: "出典 · Ink インデックス" },
+  zh: { explorerHome: "Ink Explorer 首页", websocketLive: "WEBSOCKET 实时" },
+  hi: { explorerHome: "Ink Explorer होम", websocketLive: "WEBSOCKET लाइव" },
+  es: { explorerHome: "Inicio de Ink Explorer", websocketLive: "WEBSOCKET EN VIVO" },
+  fr: { explorerHome: "Accueil d’Ink Explorer", websocketLive: "WEBSOCKET EN DIRECT" },
+  ar: { explorerHome: "الصفحة الرئيسية لـ Ink Explorer", websocketLive: "WEBSOCKET مباشر" },
+  bn: { explorerHome: "Ink Explorer হোম", websocketLive: "WEBSOCKET লাইভ" },
+  pt: { explorerHome: "Início do Ink Explorer", websocketLive: "WEBSOCKET AO VIVO" },
+  ru: { explorerHome: "Главная Ink Explorer", websocketLive: "WEBSOCKET В РЕАЛЬНОМ ВРЕМЕНИ" },
+  ja: { explorerHome: "Ink Explorer ホーム", websocketLive: "WEBSOCKET ライブ" },
 };
 
 const mobileCopy: Record<Locale, Messages> = {

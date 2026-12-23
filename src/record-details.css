@@ -498,3 +498,28 @@ html .home-overview .metric .info-button { position:relative; z-index:1; }
   /* The card just above already gives the peer count; here it would cover the rings. */
   .peer-visual .peer-count { display:none; }
 }
+
+/* A section only the index can fill, while the index is closed: quieter, with the mark of the message behind it. */
+.tabs button.tab-unavailable { display:inline-flex; align-items:center; gap:6px; }
+.tabs button.tab-unavailable:not(.active) { color:var(--muted); }
+/* A value that is missing never speaks as loud as one that is there. */
+.missing-value { color:var(--muted); font-weight:400; }
+/* A function's name, then the four bytes it stands for. */
+.method-with-selector { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 10px; max-width:100%; }
+.method-with-selector .copyable { width:auto; }
+.method-with-selector .method ~ span .copyable > .mono { color:var(--muted); font-size:12px; }
+.input-data > div:has(> strong) { flex-wrap:wrap; align-items:center; }
+@media (max-width:760px) { .detail-feed .tx-row.full-tx-row > .method { max-width:min(200px,52vw); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } }
+.status.idle { color:var(--muted); border-color:var(--line); }
+@media (min-width:761px) { .collection-summary:has(> .metric:only-child) { max-width:420px; } }
+/* What the figures of a token leave out, told once under them. */
+.node-scope.token-index-gap, .node-scope.nft-missing { margin:0 0 16px; padding:0 4px; border:0; background:none; color:var(--muted); }
+.node-scope.nft-missing { margin:16px 0 0; text-align:center; }
+/* A full address needs two lines on a phone: two equal ones, not one and four letters. */
+@media (max-width:480px) { .copyable > .full-address { max-width:21.85ch; overflow-wrap:anywhere; } }
+
+/* What a transaction page says about its own reading: the strip of a list, on its own. */
+.transaction-follow-notice { margin:12px 0; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-card); background:var(--accent-wash); color:var(--ink); font-size:13px; line-height:1.5; }
+/* A value that could not be read, with the reason beside it. */
+.unread-value { display:grid; gap:2px; }
+.unread-value > small { max-width:70ch; color:var(--muted); font-size:12px; line-height:1.5; }

@@ -78,13 +78,7 @@ export function normalizeTokenProfile(value: any, address: string, chainId: numb
 
 /** What a list read without the index can do: its orders, the one it applied, its price floor. */
 export type TokenListSource={sorts:string[];sort:string;floor:number};
-/** The recent blocks an answer of our node covers. */
-export type BlockWindow={blocks:number;since:string|null};
-export function readBlockWindow(value:any):BlockWindow|undefined {
-  const blocks=value?._ink_window?.blocks,since=value?._ink_window?.from_time;
-  if(!Number.isSafeInteger(blocks)||blocks<1)return;
-  return {blocks,since:typeof since==="string"&&Number.isFinite(Date.parse(since))?since:null};
-}
+
 export function normalizeTokenDirectory(value:any,chainId:number):{items:Record<string,any>[];next_page_params:Record<string,unknown>|null;source?:TokenListSource} {
   if(!value||typeof value!=="object"||Array.isArray(value)||!Array.isArray(value.items)||
       value.chain_id!=null&&String(value.chain_id)!==String(chainId))throw new Error("invalidApiResponse");
