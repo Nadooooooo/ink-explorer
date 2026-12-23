@@ -157,6 +157,8 @@ test("transfers: every standard, newest first, once each, with the window they c
     log(HEAD - 9000, 4, [BATCH, word(other), word(other), word(me)], batchData),
     log(HEAD - 10, 5, [SINGLE, word(me), word(other), word(target)], coder.encode(["uint256", "uint256"], [4, 6])), // operator only
     log(HEAD - 11, 6, [TRANSFER, word(me), word(other)], "0x"), // shares the signature, states no amount
+    log(HEAD - 12, 8, [TRANSFER, word(me), word(other)], `${word(1)}${"0".repeat(64)}`), // more data than the standard has
+    log(HEAD - 13, 9, [TRANSFER, word(me), word(other), word(9)], word(1)), // the same, for a token id
     log(HEAD - 9901, 7, [TRANSFER, word(me), word(other)]),
   ];
   const { ask } = setup({ logs, code: { [other]: "0x6000" }, list: [token(asset, { decimals: "6" })] });

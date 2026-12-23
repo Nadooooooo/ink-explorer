@@ -8,7 +8,7 @@ import { getAddress, id, Interface, zeroPadValue } from "ethers";
 import { nodeReadiness } from "../node-readiness.mjs";
 import { verifyAddressBalance } from "../address-balance.mjs";
 import { isoTime } from "../chain-values.mjs";
-import { LOG_WINDOW, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, WETH, ZERO } from "./event-logs.mjs";
+import { LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind, WETH } from "./event-logs.mjs";
 
 const ADDRESS = /^0x[\da-f]{40}$/i, HASH = /^0x[\da-f]{64}$/i, WORD = HASH, DATA = /^0x(?:[\da-f]{2})*$/i;
 const QUANTITY = /^0x[\da-f]{1,64}$/i;
@@ -104,17 +104,6 @@ export function decodeStandardEvent(topics, data) {
     return { abi: null, method_call: known.text, method_id: topics[0].slice(2, 10).toLowerCase(),
       parameters: known.event.inputs.map((input, index) => ({ indexed: Boolean(input.indexed), name: input.name, type: input.type, value: plain(values[index]) })) };
   } catch { return null; }
-}
-
-/** The movement a transfer event states, or null for an event that only shares a signature. */
-export function readTransfer(row) {
-  const decoded = decodeStandardEvent(row.topics, row.data);
-  if (!decoded || !/^Transfer/.test(decoded.method_call)) return null;
-  const value = name => decoded.parameters.find(parameter => parameter.name === name)?.value;
-  const movement = { from: value("from"), to: value("to") };
-  if (value("ids")) return value("ids").length === value("values").length ? { ...movement, type: "ERC-1155", ids: value("ids"), values: value("values") } : null;
-  if (value("id") !== undefined) return { ...movement, type: "ERC-1155", ids: [value("id")], values: [value("value")] };
-  return value("tokenId") !== undefined ? { ...movement, type: "ERC-721", ids: [value("tokenId")], values: [null] } : { ...movement, type: "ERC-20", value: value("value") };
 }
 
 const cursorOf = params => {
@@ -301,24 +290,26 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     // The second topic is the sender of a Transfer and the operator of an ERC-1155 event, whose parties come one place later.
     const filters = [{ ...scope, topics: [TRANSFER, me] }, { ...scope, topics: [[TRANSFER, TRANSFER_SINGLE, TRANSFER_BATCH], null, me] }, { ...scope, topics: [[TRANSFER_SINGLE, TRANSFER_BATCH], null, null, me] }];
     const side = value => value.toLowerCase() === address.toLowerCase();
+    // The movements of one log share their parties: the first one tells whether the log is wanted.
     return recent(params, filters, row => {
-      const movement = readTransfer(row);
-      return Boolean(movement) && (direction ? side(movement[direction]) : side(movement.from) || side(movement.to)) && (!types || types.includes(movement.type));
+      const [move] = logTransfers(row);
+      return Boolean(move) && (direction ? side(move[direction]) : side(move.from) || side(move.to)) && (!types || types.includes(move.standard));
     }, async rows => {
       const assets = new Map((await known()).map(item => [item.address_hash?.toLowerCase(), item]));
       const missing = [...new Set(rows.map(row => row.address.toLowerCase()))].filter(key => !assets.has(key));
       (await Promise.all(missing.map(key => tokens.get(key).catch(() => null)))).forEach((item, index) => { if (item) assets.set(missing[index], item); });
-      const movements = rows.map(row => ({ row, move: readTransfer(row) }));
-      const contract = await withCode(movements.flatMap(({ move }) => [move.from, move.to]));
+      const movements = rows.map(row => ({ row, moves: logTransfers(row) }));
+      const contract = await withCode(movements.flatMap(({ moves: [move] }) => [move.from, move.to]));
       const entity = value => party(value, contract(value), assets.get(value.toLowerCase())?.name ?? null);
-      return movements.flatMap(({ row, move }) => {
-        const asset = { ...(assets.get(row.address.toLowerCase()) || { address_hash: row.address, name: null, symbol: null, decimals: null, icon_url: null, exchange_rate: null, total_supply: null, holders_count: null, circulating_market_cap: null, volume_24h: null }), type: move.type };
-        const base = { block_hash: row.blockHash, block_number: row.block, from: entity(move.from), to: entity(move.to), log_index: row.index, method: null, timestamp: row.timestamp, token: asset, token_type: move.type,
-          transaction_hash: row.hash, type: move.from === ZERO ? "token_minting" : move.to === ZERO ? "token_burning" : "token_transfer", _ink_source: "node" };
-        if (move.type === "ERC-20") return [{ ...base, total: { decimals: asset.decimals, ui_multiplier: null, value: move.value } }];
+      return movements.flatMap(({ row, moves }) => {
+        const [move] = moves, type = move.standard;
+        const asset = { ...(assets.get(row.address.toLowerCase()) || { address_hash: row.address, name: null, symbol: null, decimals: null, icon_url: null, exchange_rate: null, total_supply: null, holders_count: null, circulating_market_cap: null, volume_24h: null }), type };
+        const base = { block_hash: row.blockHash, block_number: row.block, from: entity(move.from), to: entity(move.to), log_index: row.index, method: null, timestamp: row.timestamp, token: asset, token_type: type,
+          transaction_hash: row.hash, type: transferKind(move), _ink_source: "node" };
+        if (type === "ERC-20") return [{ ...base, total: { decimals: asset.decimals, ui_multiplier: null, value: move.value } }];
         // A very long batch stays one row, which the page unfolds; the index gives one row per token.
-        if (move.ids.length > PAGE) return [{ ...base, total: { decimals: null, token_ids: move.ids, values: move.values } }];
-        return move.ids.map((token_id, index) => ({ ...base, total: { token_id, token_instance: null, ...(move.type === "ERC-1155" ? { decimals: null, value: move.values[index] } : {}) } }));
+        if (moves.length > PAGE) return [{ ...base, total: { decimals: null, token_ids: moves.map(({ tokenId }) => tokenId), values: moves.map(({ value }) => value) } }];
+        return moves.map(({ tokenId, value }) => ({ ...base, total: { token_id: tokenId, token_instance: null, ...(type === "ERC-1155" ? { decimals: null, value } : {}) } }));
       });
     });
   }
