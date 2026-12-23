@@ -56,6 +56,19 @@ test("pages of pools become named, priced tokens, most liquid first", async () =
   assert.equal(beta.circulating_market_cap, null);
 });
 
+test("wrapped ether shows the ether price of the page header, and its cap follows", async () => {
+  const weth = "0x4200000000000000000000000000000000000006", other = address(2);
+  const { make } = world({ contracts: { [weth]: erc20("Wrapped Ether", "WETH"), [other]: erc20("Beta", "BET") }, pages: [{ items: [pool(7, weth, other)], next_page_params: null }] });
+  const keys = [], priced = make({ testnet: false, cached: async key => { keys.push(key); return "1500.05"; } });
+  await priced.refresh();
+  const token = (await priced.list()).find(item => item.symbol === "WETH");
+  assert.deepEqual([token.exchange_rate, Number(token.circulating_market_cap)], ["1500.05", 1500 * 1500.05 / 2]);
+  assert.equal((await priced.get(weth)).exchange_rate, "1500.05"); assert.ok(keys.every(key => key === "node-stats:price"), "the header's own cached answer");
+  const silent = make({ testnet: false, cached: async () => null });
+  await silent.refresh();
+  assert.equal((await silent.get(weth)).exchange_rate, "2", "a silent feed leaves the pool's price");
+});
+
 test("a thin or untraded pool gives no price and no market cap", () => {
   const a = address(1), b = address(2);
   for (const extra of [{ liquidity: "9999" }, { volume_usd_24h: "0" }, { liquidity: null }]) {

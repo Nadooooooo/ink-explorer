@@ -60,6 +60,15 @@ export function blockTime(blocks) {
   return Number.isFinite(span) && span > 0 && steps > 0 ? Math.round(span / steps) : null;
 }
 
+/**
+ * The ETH price of the page header, read at most every 30 seconds whoever asks: wrapped ether shows the
+ * same one in the token list. Null when the feed cannot be read.
+ */
+export function readEthPrice({ chain, cached, now = Date.now }, signal) {
+  return cached("node-stats:price", 30000, () => chain.batch(["latestRoundData", "decimals", "description"].map(name => ["eth_call", [{ to: PRICE_FEED, data: feed.encodeFunctionData(name) }, "latest"]]), signal)
+    .then(answers => feedPrice(answers, now())).catch(() => null));
+}
+
 export function createStatsFamily({ testnet, chain, live, cached, fetchJson, statsApi, now = Date.now }) {
   // A source that failed is not asked again for every visitor, and its absence is what gets cached: never an older value.
   const part = (key, ttl, loader) => cached(`node-stats:${key}`, ttl, () => loader().catch(() => null));
@@ -70,8 +79,7 @@ export function createStatsFamily({ testnet, chain, live, cached, fetchJson, sta
     return prices && { prices, at: new Date(now()).toISOString() };
   });
   // The test network's coin has no price.
-  const price = signal => testnet ? null : part("price", 30000, async () =>
-    feedPrice(await chain.batch(["latestRoundData", "decimals", "description"].map(name => ["eth_call", [{ to: PRICE_FEED, data: feed.encodeFunctionData(name) }, "latest"]]), signal), now()));
+  const price = signal => testnet ? null : readEthPrice({ chain, cached, now }, signal);
   const totals = () => part("totals", 15000, () => fetchJson(`${statsApi}/pages/main`, 4000, false));
 
   async function answer({ params, signal }) {
