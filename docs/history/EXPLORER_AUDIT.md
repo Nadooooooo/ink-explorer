@@ -134,7 +134,7 @@ The previous audit covers visual consistency, public explorer functionality,
 data fidelity, loading and failure states, accessibility and security on Mainnet
 and Sepolia. The page families are listed in
 [EXPLORER_PARITY.md](EXPLORER_PARITY.md); the acceptance gates are defined in
-[TEST_PROTOCOL.md](TEST_PROTOCOL.md). The candidate runs in a separate checkout
+[TEST_PROTOCOL.md](../TEST_PROTOCOL.md). The candidate runs in a separate checkout
 with isolated ports, caches and dependencies. Production workers and the public
 frontend have not been updated.
 
@@ -203,7 +203,7 @@ on isolated Mainnet and Sepolia explorer workers. The campaign ran from
 06:17:09 to 06:56:37 UTC without coverage restrictions or test timeouts. All 70
 source/configuration file hashes matched the tested snapshot, and the served
 entry assets matched the build. This validates that snapshot; a later release
-must run its own campaign using [the test protocol](TEST_PROTOCOL.md).
+must run its own campaign using [the test protocol](../TEST_PROTOCOL.md).
 
 ### Account and detail readability
 
@@ -242,7 +242,7 @@ Address ETH balances are checked against a ready local execution node at the
 indexed update height using the canonical block hash. The response retains the
 original indexed amount and identifies whether the local check matched,
 corrected or could not verify it. This check does not claim that token balances,
-NFTs or address counters are independently verified. See [the API](API.md) for
+NFTs or address counters are independently verified. See [the API](../API.md) for
 the response fields.
 
 Serving an upstream fallback preserves the snapshot's original fetch time.
