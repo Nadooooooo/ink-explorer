@@ -862,7 +862,7 @@ function Names(props: ExplorerPageProps) {
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="search"
-            placeholder="name.eth / 0x…"
+            placeholder={"name.eth / 0x…\u200e"}
             maxLength={250}
           />
         </label>

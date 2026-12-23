@@ -170,6 +170,8 @@ header.app-header { height:80px; padding:0 max(20px,calc((100vw - var(--content)
 .metric-top svg { filter:none; }
 .positive { color:var(--green); }.negative { color:var(--red); }
 :root[data-theme="dark"] .brand img { filter:brightness(0) invert(1); }
+/* The drawing keeps 16 more pixels free after the name than before the symbol. */
+html[dir="rtl"] .brand img { transform:translateX(16px); }
 :root[data-theme="dark"] :is(.token-name,.detail-card,.explorer-record,.chart-head,.method,.token-table-head,.pool-table-head,.section-title,.table-toolbar,.address-header,.contract-card,.counter-library,.chart-summary) { color:var(--ink); }
 :root[data-theme="dark"] :is(input,select,textarea) { color:var(--ink); background-color:var(--surface-field); }
 :root[data-theme="dark"] .section-picker select { background-color:var(--surface-muted); }
