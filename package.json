@@ -167,6 +167,7 @@
     "zod": "4.6.7",
     "follow-redirects": "1.16.3",
     "fast-uri": "3.1.9",
+    "es-toolkit": "1.53.1",
     "picomatch": "npm:@ryotsu/picomatch@4.0.7-a",
     "valtio": {
       "use-sync-external-store": "1.7.0"
