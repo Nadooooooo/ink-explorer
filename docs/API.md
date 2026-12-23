@@ -56,6 +56,12 @@ When the index cannot be asked and only it knows the answer, a route returns HTT
 
 Objects read from the local node carry `_ink_source: "node"`. They keep the JSON shape of the index, with `null` for what the node cannot know. Read `null` as unknown, never as zero. These answers are sent with `X-Ink-Data-Status: fresh`.
 
+A list read from the event logs the node still keeps says how far back it goes in `_ink_window`: `from_block`, `to_block`, `blocks` and `from_timestamp` (address lists add `to_timestamp`). The span is the same on every list, 9,900 blocks, so token transfers, the transfers of one token and the transfers and events of one address all stop at the same block. Older history needs the index.
+
+Times of blocks, transactions, token transfers, logs and `_ink_window` are written as the index writes them, with six decimals (`2026-12-23T22:05:54.000000Z`). The live stream, `/api/overview`, `/api/sources`, `observedAt` and `sampledAt` keep three decimals.
+
+An error never carries the internal message of a failed read. `POST /api/contract-rpc` answers `502 Contract query failed`, the approvals routes `502 Data source unavailable`, and the verification routes `verificationServiceUnavailable`; each is a message key of the site.
+
 ## When our node does not answer
 
 A route that reads the local node answers HTTP 503 with `Retry-After` when the node refuses the connection, takes too long, is not synced or sends an incomplete answer:

@@ -44,6 +44,8 @@ The browser derives its chain from the path. Mainnet uses unprefixed URLs and Se
 
 A *family* answers a group of `/api/explorer/` paths from the node, in the JSON shape of the index. A `node-first` family is asked before the index, and may leave a request to it. An `index-first` family answers when the index is closed, fails or must be spared. Objects read from the node carry `_ink_source: "node"`, and a value the node cannot know is `null`: it is never estimated. A path without a node answer needs the index. [Families](../server/node/families.mjs) · [Chain reader](../server/chain-reader.mjs)
 
+The families share what they would otherwise each write: the decoding of token transfers and standard events and the span of blocks the node keeps ([event-logs.mjs](../server/node/event-logs.mjs)), proxy detection ([proxies.mjs](../server/node/proxies.mjs)), the checks of a list's query and its page size ([query.mjs](../server/node/query.mjs)), and the address object with its names ([parties.mjs](../server/node/parties.mjs)). Outside the families: the checks of a value read from the chain and the one time format ([chain-values.mjs](../server/chain-values.mjs)), a map that keeps only its newest entries ([bounded-map.mjs](../server/bounded-map.mjs)), a JSON body refused while it is read once it passes its limit ([bounded-json.mjs](../server/bounded-json.mjs)), reads shared between identical requests ([answer-cache.mjs](../server/answer-cache.mjs)), and the public name of a failed read ([public-failure.mjs](../server/public-failure.mjs)).
+
 | Page or section | Read from |
 | --- | --- |
 | Home, blocks, block | Node |
