@@ -38,6 +38,7 @@ import "./rolling-count.css";
 import "./initial-page.css";
 import "./usage.css";
 import "./record-details.css";
+import "./states.css";
 import "./touch-comfort.css";
 
 const saved=savedLanguage();

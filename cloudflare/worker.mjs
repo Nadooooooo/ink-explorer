@@ -8,7 +8,7 @@ import { counterTitle } from "../src/counter-titles.ts";
 import { initialPageSnapshot, pageSnapshotContent } from "../server/page-snapshots.mjs";
 import { readEcosystemDocument } from "../server/ecosystem-document.mjs";
 import { recordRoute } from "../src/record-arrival.ts";
-import { loadRecordArrival, fillRecordShell, serializeRecord } from "../server/record-arrival.mjs";
+import { loadRecordArrival, fillRecordShell, serializeRecord, recordDocumentStatus } from "../server/record-arrival.mjs";
 
 const canonicalOrigin = "https://inkexplorer.xyz";
 const apiPattern = /^\/(?:testnet\/)?api\//;
@@ -163,11 +163,12 @@ export async function handleRequest(request, env) {
     return response.ok ? response.json() : null;
   });
   const page = renderPage(Buffer.from(await template.arrayBuffer()), route, { origin, basePath, initialContent, initialStyles, metadata: explorerPageMetadata(route, { basePath, locale: language, translate: key => message(language, key), format: (key, values) => formatMessage(language, key, values) }), ...ecosystem, forceNoindex: url.hostname.endsWith(".workers.dev") });
-  const body=initialRecord?page.body.toString().replace('</head>',()=>`<script id="ink-initial-record" type="application/json">${serializeRecord(initialRecord)}</script></head>`):page.body;
-  const unavailable=initialRecord?.phase==='unavailable';
+  // A missing record is not handed over: the page asks for it again, and tells it in its own words.
+  const body=initialRecord&&initialRecord.phase!=='missing'?page.body.toString().replace('</head>',()=>`<script id="ink-initial-record" type="application/json">${serializeRecord(initialRecord)}</script></head>`):page.body;
+  const record=initialRecord&&recordDocumentStatus(initialRecord);
   return new Response(request.method === "HEAD" ? null : body, {
-    status: unavailable?503:page.status,
-    headers: { ...documentHeaders, ...(env.DEPLOYMENT?.id ? { "x-ink-version": env.DEPLOYMENT.id } : {}), ...(unavailable?{'retry-after':'3'}:{}), "content-type": "text/html; charset=utf-8", "cache-control": initialRecord?'no-store':"no-cache", "x-robots-tag": url.hostname.endsWith(".workers.dev") ? "noindex, nofollow" : page.robots },
+    status: record&&record.status!==200?record.status:page.status,
+    headers: { ...documentHeaders, ...(env.DEPLOYMENT?.id ? { "x-ink-version": env.DEPLOYMENT.id } : {}), ...record?.headers, "content-type": "text/html; charset=utf-8", "cache-control": initialRecord?'no-store':"no-cache", "x-robots-tag": url.hostname.endsWith(".workers.dev") ? "noindex, nofollow" : record?.status===404 ? "noindex, follow" : page.robots },
   });
 }
 

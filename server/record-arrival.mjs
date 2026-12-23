@@ -28,8 +28,12 @@ export async function loadRecordArrival(route,env,{fetcher=fetch,timeout}={}){
     // Workers supports manual/follow only. Never follow an authenticated
     // origin redirect; the status allowlist below rejects every 3xx response.
     const response=await fetcher(env.API_ORIGIN+basePath+'/api/explorer/'+endpoint+'/'+record.id,{headers:{'x-ink-origin-token':env.ORIGIN_TOKEN,accept},redirect:'manual',signal:controller.signal});
-    if(![200,202].includes(response.status)){await response.body?.cancel();return result;}
+    if(![200,202,404,503].includes(response.status)){await response.body?.cancel();return result;}
     const value=await readBounded(response,controller.signal);
+    // The API speaks for the chain here: this record does not exist.
+    if(response.status===404&&value?.error==='Not found')return {...result,phase:'missing'};
+    // Only the index knows this record and it is closed, for an unknown time. A full queue passes by itself.
+    if(response.status===503&&value?.error==='indexUnavailable'&&value.reason!=='busy')return {...result,closed:true};
     if(response.status===202&&validRecordIndexing(record.kind,record.id,chainId,value))return {...result,issuedAt:Date.now(),phase:'indexing',data:value};
     if(response.status!==200||response.headers.get('x-ink-data-status')!=='fresh'||!validRecordData(record.kind,record.id,value,chainId))return result;
     const sourceAt=response.headers.get('x-ink-data-fetched-at');
@@ -37,14 +41,26 @@ export async function loadRecordArrival(route,env,{fetcher=fetch,timeout}={}){
     return {...result,issuedAt:Date.now(),sourceAt,phase:'ready',data:value};
   }catch{return result;}finally{clearTimeout(timer);controller.abort();}
 }
+/**
+ * What the document answers. A record that was read, or whose page says that its only source is
+ * closed, is a complete page: 200. A read that failed or ran late says so for a moment (503 with
+ * Retry-After), which keeps the page in search engines. A record that does not exist is a 404.
+ * Lasting closures must not be a 503: search engines drop a page that answers it for days.
+ */
+export function recordDocumentStatus(arrival){
+  if(arrival.phase==='missing')return {status:404,headers:{}};
+  if(arrival.phase==='unavailable'&&!arrival.closed)return {status:503,headers:{'retry-after':'3'}};
+  return {status:200,headers:{}};
+}
 export function renderRecordArrival(arrival,language,basePath=''){
   const t=key=>message(language,key),model=recordOverview(arrival,language,t,basePath),e=escapeRecordHtml;
   const header=`<section class="detail-header record-arrival-header">${model.eyebrow?`<span>${e(model.eyebrow)}</span>`:''}<div><h1${model.mono?' class="mono"':''}>${e(model.title)}</h1></div>${model.identifier?`<p class="mono"><bdi dir="ltr">${e(model.identifier)}</bdi></p>`:''}</section>`;
   const rows=model.rows.map(row=>`<div class="definition wide"><dt>${e(row.label)}</dt><dd${row.identifier?' class="mono"':''}>${row.href?`<a class="text-link" href="${e(row.href)}">`:''}<bdi${row.identifier?' dir="ltr"':''}>${e(row.value)}</bdi>${row.href?'</a>':''}</dd></div>`).join('');
   // Without a record in time, the page is about to read it again on its own: show the reading state it
   // will show next (same markup), rather than call a merely slow source unavailable. Robots still get 503 + Retry-After.
-  const label=arrival.phase==='indexing'?t(arrival.kind==='block'?'blockIndexingTitle':'Transaction indexing in progress'):t('readingChain');
-  return `<div class="record-arrival" data-record-kind="${arrival.kind}" data-record-phase="${arrival.phase}">${header}${rows?`<dl class="definitions standalone">${rows}</dl>${model.sourceAt?`<p class="record-observation">${e(t('Observation'))} · ${e(model.sourceAt)}</p>`:''}`:arrival.phase==='unavailable'?`<div class="loading" role="status"><i></i><span>${e(label)}</span></div>`:`<p class="record-arrival-status" role="status">${e(label)}</p>`}</div>`;
+  const settled=arrival.phase==='missing'?t('recordNotFoundOn').replace('{network}',arrival.chainId===763373?'Ink Sepolia':'Ink Mainnet'):arrival.closed?t('indexUnavailable'):'';
+  const label=settled||(arrival.phase==='indexing'?t(arrival.kind==='block'?'blockIndexingTitle':'Transaction indexing in progress'):t('readingChain'));
+  return `<div class="record-arrival" data-record-kind="${arrival.kind}" data-record-phase="${arrival.phase}">${header}${rows?`<dl class="definitions standalone">${rows}</dl>${model.sourceAt?`<p class="record-observation">${e(t('Observation'))} · ${e(model.sourceAt)}</p>`:''}`:arrival.phase==='unavailable'&&!settled?`<div class="loading" role="status"><i></i><span>${e(label)}</span></div>`:`<p class="record-arrival-status" role="status">${e(label)}</p>`}</div>`;
 }
 export function fillRecordShell(snapshot,arrival,language,basePath=''){
   const marker='<main id="main-content" tabindex="-1" data-record-shell=""></main>';

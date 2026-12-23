@@ -25,6 +25,25 @@ function cooldownDuration(header: string | null) {
   return Number.isFinite(duration) ? Math.max(1000, Math.min(duration, 86400000)) : 60000;
 }
 
+// Why the API could not ask its index (server/index-source.mjs). The page keeps one answer for all its
+// sections: components receive an error as text only, and the reason is the same for the whole site.
+export type IndexReason = "off" | "challenge" | "key" | "plan" | "credits" | "busy";
+export type IndexRefusal = { reason: IndexReason | null; sources: string; at: number };
+const indexReasons = new Set<unknown>(["off", "challenge", "key", "plan", "credits", "busy"]);
+const refusalListeners = new Set<() => void>();
+let indexRefusal: IndexRefusal | null = null;
+export const getIndexRefusal = () => indexRefusal;
+export function subscribeIndexRefusal(listener: () => void) {
+  refusalListeners.add(listener);
+  return () => { refusalListeners.delete(listener); };
+}
+function noteIndexRefusal(url: string, value: unknown) {
+  const reason = indexReasons.has(value) ? value as IndexReason : null;
+  indexRefusal = { reason, sources: `${requestScope(url)}sources`, at: Date.now() };
+  refusalListeners.forEach(listener => listener());
+  return reason;
+}
+
 // What the index says to this server ("Upstream returned 500") means nothing to
 // a reader. A missing record is a fact of its own, not an outage.
 function errorText(text: unknown, readOnly: boolean, status: number) {
@@ -108,6 +127,11 @@ export async function requestJson<T = any>(
     }
     if (!response.ok) {
       const problem = new Error(errorText(value?.error, readOnly, response.status));
+      if (problem.message === "indexUnavailable") {
+        // A full queue passes by itself. A closed index does not: see waitForIndex() in recovery.ts.
+        const reason = noteIndexRefusal(url, value?.reason);
+        throw Object.assign(problem, { passing: reason === "busy" ? true : "index", reason });
+      }
       throw Object.assign(problem, { passing: problem.message !== "recordNotFound" && (response.status === 429 || response.status >= 500) },
         Number.isFinite(value?.retryAfter) ? { retryAfter: value.retryAfter } : {});
     }

@@ -16,7 +16,8 @@ import { l1Explorer as l1 } from './network';
 import { formatMessage, type Locale } from './i18n';
 import { ledgerPaths, ledgerTitles, ledgerNumber, ledgerAggregate, ledgerCsv, normalizeLedger, ledgerInteger, type LedgerPage } from './ledger-data';
 import type { ExplorerPageProps } from './ExplorerPages';
-import ErrorState from './ErrorState';
+import ErrorState, { isIndexUnavailable } from './ErrorState';
+import { readUntilAnswered } from './recovery';
 import { PendingValue } from './Reading';
 
 type Row=Record<string,any>;
@@ -31,20 +32,20 @@ function Age({value}:{value?:string}){return value&&Number.isFinite(+new Date(va
 export default function LedgerPages(props:ExplorerPageProps){
   const {t}=props,page=props.page as LedgerPage,locale=document.documentElement.lang as Locale;
   const [data,setData]=useState<Row>(),[error,setError]=useState(''),[retry,setRetry]=useState(0),[total,setTotal]=useState<unknown>(),[counting,setCounting]=useState(true),[latest,setLatest]=useState<string>();
-  const [navigation,setNavigation]=useState(0),[countRevision,setCountRevision]=useState(0),pages=useCursorPages(`${page}:${navigation}`),offsets=useRef(new Map<string,number>());
+  const [navigation,setNavigation]=useState(0),[countRevision,setCountRevision]=useState(0),pages=useCursorPages(`${page}:${navigation}`),offsets=useRef(new Map<string,number>()),recovering=useRef(false);
   const offset=offsets.current.get(pages.query)||0,path=`/explorer/${ledgerPaths[page]}`;
   const number=(value:unknown)=>ledgerNumber(value,locale);
   useEffect(()=>{const restore=()=>{if(location.pathname.endsWith('/'+page)){offsets.current.clear();setNavigation(n=>n+1);}};addEventListener('popstate',restore);return()=>removeEventListener('popstate',restore);},[page]);
   useEffect(()=>{
     const controller=new AbortController();setData(undefined);setError('');if(!pages.query)setLatest(undefined);
-    props.get(path+pages.query,controller.signal).then(value=>{const next=normalizeLedger(page,value);if(controller.signal.aborted)return;setData(next);if(!pages.query)setLatest(next.items[0]?.l1_block_timestamp||next.items[0]?.l2_timestamp);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+    readUntilAnswered(()=>props.get(path+pages.query,controller.signal),controller.signal,e=>{recovering.current=true;setError(e.message);}).then(value=>{const next=normalizeLedger(page,value);if(controller.signal.aborted)return;setError('');setData(next);if(recovering.current){recovering.current=false;setCountRevision(n=>n+1);}if(!pages.query)setLatest(next.items[0]?.l1_block_timestamp||next.items[0]?.l2_timestamp);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return()=>controller.abort();
   },[page,pages.query,retry,navigation]);
   const bridge=page==='deposits'||page==='withdrawals';
   useEffect(()=>{
     if(!countRevision){setTotal(undefined);setCounting(true);}if(!bridge)return;const controller=new AbortController();props.get(path+'/count',controller.signal).then(value=>{if(!controller.signal.aborted)setTotal(typeof value==='object'?value?.count:value);}).catch(()=>{if(!controller.signal.aborted)setTotal(undefined);}).finally(()=>{if(!controller.signal.aborted)setCounting(false);});return()=>controller.abort();
   },[page,retry,navigation,countRevision]);
-  const items:Row[]=data?.items||[],pending=!data&&!error;
+  const items:Row[]=data?.items||[],pending=!data&&!error,closed=isIndexUnavailable(error,t);
   const shown=data?formatMessage(locale,'shown',{count:number(items.length)}):pending?'':'N/A',waiting=<PendingValue small locale={locale}/>;
   const applyUpdates=(next:Row)=>{setData(next);if(bridge){setLatest(next.items[0]?.l1_block_timestamp||next.items[0]?.l2_timestamp);setCountRevision(n=>n+1);}};
   const pager=<CursorPagination page={pages.page} previous={pages.previous} next={()=>{offsets.current.set(data!.next,offset+items.length);pages.next(data!.next_page_params);}} hasNext={!!data?.next&&data.next!==pages.query} pending={pending}/>;
@@ -87,15 +88,15 @@ export default function LedgerPages(props:ExplorerPageProps){
   const aggregate=ledgerAggregate(items,page==='deposits'?'l2_transaction_gas_limit':'msg_value',page==='deposits');
   const exportPage=()=>{const csv=ledgerCsv(page,items,offset);downloadCsv(`ink-${page}.csv`,csv.headers,csv.rows);};
   return <div className={`ledger-page ledger-${page}`}>
-    <div className="stats-heading"><div className="ledger-heading-title"><h1>{t(ledgerTitles[page]).replace(/\s*→\s*/g,'\u00a0→\u00a0')}</h1></div><button className="transfer-export" aria-label={t('exportPage')} title={t('exportPage')} disabled={pending||!!error||!items.length} onClick={exportPage}><Download size={19} aria-hidden="true"/></button></div>
+    <div className="stats-heading"><div className="ledger-heading-title"><h1>{t(ledgerTitles[page]).replace(/\s*→\s*/g,'\u00a0→\u00a0')}</h1></div>{!closed&&<button className="transfer-export" aria-label={t('exportPage')} title={t('exportPage')} disabled={pending||!!error||!items.length} onClick={exportPage}><Download size={19} aria-hidden="true"/></button>}</div>
     {seoDescriptions['/'+page]&&<p className="page-summary">{t(seoDescriptions['/'+page])}</p>}
-    {bridge&&<section className="bridge-summary">
+    {bridge&&!closed&&<section className="bridge-summary">
       <article>{page==='deposits'?<ArrowDownLeft aria-hidden="true"/>:<ArrowUpRight aria-hidden="true"/>}<div><span>{t(page==='deposits'?'Total deposits':'Total withdrawals')}</span><strong>{counting&&total==null?waiting:number(total)}</strong></div></article>
       <article><Clock3 aria-hidden="true"/><div><span>{t('Latest activity')}</span><strong>{pending&&!latest?waiting:<Age value={latest}/>}</strong></div></article>
       <article>{page==='deposits'?<Gauge aria-hidden="true"/>:<Coins aria-hidden="true"/>}<div><span>{t(page==='deposits'?'Average gas limit · this page':'Withdrawal value · this page')}</span><strong>{pending?waiting:page==='deposits'?number(aggregate):amount(aggregate,4)}</strong></div></article>
     </section>}
     <section className="data-ledger ledger-catalogue" aria-busy={pending}>
-      <div className="token-list-controls"><span className="ledger-row-count" title={shown||undefined}><span className="ledger-count-full">{pending?waiting:shown}</span><span className="ledger-count-compact" aria-hidden="true">{pending?waiting:data?number(items.length):'N/A'}</span></span><IndexedUpdates scope={`${page}:${navigation}:${pages.query}:${retry}`} path={path} value={data as (Row & {items:Row[]})|undefined} normalize={value=>normalizeLedger(page,value)} enabled={!!data&&!error&&!pages.query} onApply={applyUpdates} t={t}/>{pager}</div>
+      {!closed&&<div className="token-list-controls"><span className="ledger-row-count" title={shown||undefined}><span className="ledger-count-full">{pending?waiting:shown}</span><span className="ledger-count-compact" aria-hidden="true">{pending?waiting:data?number(items.length):'N/A'}</span></span><IndexedUpdates scope={`${page}:${navigation}:${pages.query}:${retry}`} path={path} value={data as (Row & {items:Row[]})|undefined} normalize={value=>normalizeLedger(page,value)} enabled={!!data&&!error&&!pages.query} onApply={applyUpdates} t={t}/>{pager}</div>}
       {error?<ErrorState t={t} error={error} onRetry={()=>setRetry(n=>n+1)}/>:pending?<LedgerSkeleton kind="records" label={t('loadingRecords')}/>:!items.length?<div className="empty">{t('noRecords')}</div>:<LedgerScroll className="ledger-scroll" label={t(ledgerTitles[page])}>
         <table role="table"><colgroup>{columns.map(c=><col key={c.key} className={`ledger-col-${c.key}`}/>)}</colgroup><thead><tr>{columns.map(c=><th key={c.key} scope="col" className={`ledger-heading-${c.key}`}>{t(c.label)}</th>)}</tr></thead><tbody>{items.map((item,index)=><tr className="ledger-record" key={`${item.hash||item.transaction_hash||item.l2_transaction_hash}:${item.index??item.msg_nonce_raw??index}`}>{columns.map(c=><td key={c.key} className={`ledger-cell-${c.key}`}><span className="cell-label" aria-hidden="true">{t(c.label)}</span><div className="cell-value">{c.cell(item,index)}</div></td>)}</tr>)}</tbody></table>
       </LedgerScroll>}

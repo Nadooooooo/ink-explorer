@@ -95,7 +95,8 @@ import {readPoolCatalogue,readPoolMarket,readPoolContract} from "./pool-market";
 import {useCurrentSnapshot} from "./useCurrentSnapshot";
 import {useAddressBalance} from "./useAddressBalance";
 import {useRankedSnapshot} from "./useRankedSnapshot";
-import SharedErrorState from "./ErrorState";
+import SharedErrorState, { isIndexUnavailable } from "./ErrorState";
+import { IndexFootnote, SourcesPanel } from "./DataSources";
 import GroupedAmount from "./GroupedAmount";
 import {normalizeAddressProfile,normalizeAddressCounters,normalizeAddressAssetCount} from "./address-data";
 import {normalizeAccountInventory} from "./inventory-data";
@@ -718,8 +719,8 @@ function Loading({ label }: { label?: string }) {
     </div>
   );
 }
-function ErrorState({ error, onRetry = () => location.reload() }: { error: string; onRetry?: () => void }) {
-  return <SharedErrorState t={t} error={error} onRetry={onRetry}/>;
+function ErrorState({ error, onRetry = () => location.reload(), compact }: { error: string; onRetry?: () => void; compact?: boolean }) {
+  return <SharedErrorState t={t} error={error} onRetry={onRetry} compact={compact}/>;
 }
 function Empty({ children }: { children?: ReactNode }) {
   return <div className="empty">{children || t("noRecords")}</div>;
@@ -3148,6 +3149,8 @@ function PoolPair({ pool, large = false }: { pool: AnyRow; large?: boolean }) {
 }
 
 function ResourceError({error,pending,onRetry}:{error:string;pending:boolean;onRetry:()=>void}) {
+  // Beside values that stay on screen, a closed index is one line, not a second alert.
+  if (isIndexUnavailable(error,t)) return <ErrorState compact error={error} onRetry={onRetry}/>;
   return <div className="resource-error" role="alert" aria-busy={pending}>
     <CircleDot aria-hidden="true"/>
     <div><strong>{error==="recordNotFound"?tf("recordNotFoundOn",{network:network.name}):t("unavailable")}</strong>
@@ -3807,11 +3810,11 @@ function AdvancedPage({ initialMode = "deposits" }: { initialMode?: string }) {
       <SectionTabs value={mode} onChange={choose} items={[["deposits",t("L1 → L2 deposits")],["withdrawals",t("L2 → L1 withdrawals")],["userops",t("User operations")]]}/>
     </>}
     <div className="table-shell advanced-list" aria-busy={pending}>
-      <div className="directory-controls">
+      {!isIndexUnavailable(error,t) && <div className="directory-controls">
         <span>{error ? t("unavailable") : data ? tf("shown",{count:num(data.items.length)}) : t("loadingRecords")}</span>
         <IndexedUpdates scope={`${path}:${resource.query}`} path={path} value={data} normalize={directoryResponse} enabled={!!data&&!error&&!resource.query} onApply={resource.apply} t={t}/>
         <LedgerPager t={t} pending={resource.pending} newest={resource.hasPrevious} previous={resource.hasPrevious} older={resource.hasNext} onNewest={resource.newest} onPrevious={resource.previous} onOlder={resource.next}/>
-      </div>
+      </div>}
       {pending ? <Loading/> : error ? <ErrorState error={t(error)} onRetry={resource.retry}/> : data?.items.length ? mode === "userops" ? <LedgerScroll className="user-operation-ledger" label={t("User operations")}>
         <div className="operation-columns">{["User operations","Status","Smart account","Included in","fee"].map(label=><span key={label}>{t(label)}</span>)}</div>
         {data.items.map(item=><ProtocolRow key={item.hash} item={item} mode={mode}/>)}
@@ -4206,6 +4209,7 @@ function NetworkPage({ live }: { live: LiveData }) {
           </dl>
         </div>
       </section>
+      <SourcesPanel t={t} locale={activeLocale}/>
       <section className="rpc-community">
         <div>
           <Network />
@@ -4283,6 +4287,7 @@ function Footer({ live }: { live: LiveData }) {
         <a href={`/testnet/${activeLocale === "en" ? "" : `?lang=${activeLocale}`}`}>Ink Sepolia</a>
       </nav>
       {!live.initialPending && !isCurrentNetwork(live) && <div className="footer-status data-unavailable" role="status"><span>{network.name}</span><span>{t("Updates unavailable")}</span></div>}
+      <IndexFootnote t={t}/>
     </footer>
   );
 }
