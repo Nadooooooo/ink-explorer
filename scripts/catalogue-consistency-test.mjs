@@ -31,12 +31,12 @@ const sameAsEnglish = {
   // File formats, product names and a technical term every language keeps.
   '*': ['solidity-metadata', 'solidity-hardhat', 'solidity-foundry', 'dex', 'nonce'],
   // The French word has the same spelling, or is the loanword French uses.
-  fr: ['transactions', 'Transactions', 'Transaction', 'usageTransaction', 'description', 'Page', 'Page {page}', 'usagePages', 'Pagination', 'Type', 'Date', 'Collection',
-    'Observation', '{count} observations', 'confirmations', 'argumentNumber', 'Source {number}', 'pageSection', 'tag:information', 'tag:note', 'Social', 'Points',
-    'average', 'Standard', 'walletConnectQr', 'pools', 's', 'Blockchain', 'Hash', 'Gas'],
+  fr: ['transactions', 'Transactions', 'Transaction', 'usageTransaction', 'description', 'Page {page}', 'usagePages', 'Pagination', 'Type', 'Date', 'Collection',
+    'Observation', 'confirmations', 'argumentNumber', 'Source {number}', 'pageSection', 'tag:information', 'tag:note', 'Social', 'Points',
+    'average', 'walletConnectQr', 'pools', 's', 'Blockchain', 'Hash', 'Gas'],
   // Spanish and Portuguese keep the crypto loanwords; "s" is the unit symbol of the second.
-  es: ['tokens', 'Tokens', 'Token', 'Token {symbol} {id}', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'Gas', 'No'],
-  pt: ['tokens', 'Tokens', 'Token', 'Token {symbol} {id}', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'logs', 'Log', 'nfts', 'DEX POOLS', 'Status', 'STATUS'],
+  es: ['tokens', 'Tokens', 'Token', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'Gas', 'No'],
+  pt: ['tokens', 'Tokens', 'Token', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'logs', 'Log', 'nfts', 'DEX POOLS', 'Status', 'STATUS'],
   // "Gas" is the usual term in Chinese interfaces.
   zh: ['Gas'],
 };
@@ -132,15 +132,51 @@ test('no text silently stays in English', () => {
   report(problems);
 });
 
-test('every text of src/source-messages has a reader', async () => {
-  // A key is read by its name in a call, or by the name of an error the server answers with.
+// Texts no call names: the key comes from a variable. Each group says where its value is made.
+const readThroughVariable = {
+  // src/Statistics.tsx translates the titles and descriptions (charts and sections) the statistics service sends with
+  // /stats/lines (seen in the answers for Ink and Ink Sepolia on 2026-12-23).
+  'statistics service': [
+    'Accounts', 'Active AA wallets', 'Active account abstraction wallets (ERC-4337) number per period', 'Active accounts',
+    'Active accounts number per period', 'Active bundlers', 'Active paymasters', 'Active user ops bundlers number per period',
+    'Active user ops paymasters number per period', 'Average amount of ETH spent on gas fees per transaction', 'Average amount of gas used per block',
+    'Average amount of reward', 'Average block gas limit', 'Average block rewards', 'Average block size', 'Average gas price',
+    'Average price (Gwei) per unit of gas', 'Average transaction fee', 'Blocks', 'Contracts', 'Cumulative EIP-7702 authorization growth over time',
+    'Cumulative account abstraction wallets (ERC-4337) growth over time', 'Cumulative account growth over time',
+    'Cumulative contract growth over time', 'Cumulative gas used over time', 'Cumulative transaction growth over time',
+    'Cumulative user operation (ERC-4337) growth over time', 'Cumulative verified contract growth over time', 'New AA wallets',
+    'New EIP-7702 authorizations', 'New accounts', 'New blocks', 'New contracts', 'New transactions', 'New user operations', 'New verified contracts',
+    'Number of AA wallets', 'Number of EIP-7702 authorizations', 'Number of ETH transfers', 'Number of accounts',
+    'Number of new EIP-7702 authorizations', 'Number of new blocks added to the chain', 'Number of new contracts in the network',
+    'Number of new transactions', 'Number of new user operations as per the ERC-4337 standard',
+    'Number of newly added account abstraction wallets (ERC-4337)', 'Number of newly added accounts', 'Number of newly verified contracts',
+    'Number of transactions', 'Number of user operations', 'Percentage of gas used compared to the gas limit',
+    'Space (in bytes) taken up by all block fields', 'Success rate for all included transactions', 'Sum of ETH spent on gas fees', 'Tokens', 'Transaction fees',
+    'Transaction success rate',
+  ],
+  // The state of a withdrawal (src/LedgerPages.tsx) or of a dispute game (src/ExplorerPages.tsx), as the index writes it.
+  'index status': [
+    'Challenger wins', 'Defender wins', 'In progress', 'Ready for relay', 'Ready to prove', 'Relayed', 'Waiting a game to resolve',
+    'Waiting for challenge period', 'Waiting for state root',
+  ],
+  // The form for a public tag (src/ExplorerPages.tsx) lists the types the index accepts, as `tag:${type}`.
+  'tag type': [
+    'tag:classifier', 'tag:factory', 'tag:generic', 'tag:information', 'tag:internal', 'tag:name', 'tag:note', 'tag:protocol', 'tag:token_reputation',
+  ],
+  // pageAliases in src/i18n.ts: "Account" is written in the calls, and takes the text of this key.
+  'alias': ['account'],
+};
+test('every text has a reader', async () => {
+  // A key is read by its name in a call, in a list of labels, or as the name of an error the server answers with.
   const code = [];
-  for (const folder of ['src/', 'server/', 'server/node/', 'cloudflare/']) for (const name of (await readdir(new URL(folder, root))).filter(name => /\.(tsx?|mjs)$/.test(name)))
+  for (const folder of ['src/', 'server/', 'server/node/', 'cloudflare/']) for (const name of (await readdir(new URL(folder, root))).filter(name => /\.(tsx?|mjs|json)$/.test(name)))
     if (!name.endsWith('-copy.ts') && name !== 'i18n.ts') code.push(await readFile(new URL(folder + name, root), 'utf8'));
-  const source = code.join('\n'), problems = [];
-  for (const [file, table] of Object.entries(pages)) for (const key of Object.keys(table.en)) {
-    if (!['"', "'", '`'].some(quote => source.includes(quote + key + quote))) problems.push(`${file}: ${key}`);
-  }
+  const source = code.join('\n'), allowed = new Set(Object.values(readThroughVariable).flat()), known = new Set(catalogueKeys()), problems = [];
+  const named = key => ['"', "'", '`'].some(quote => source.includes(quote + key + quote));
+  // "key#one" is the singular of "key", chosen by the same call.
+  for (const key of known) if (!named(key.replace(/#one$/, '')) && !allowed.has(key)) problems.push(`no reader: ${key}`);
+  // The list stays exact: an entry leaves it with its text, or when a call names it.
+  for (const key of allowed) if (!known.has(key)) problems.push(`listed, but no such text: ${key}`); else if (named(key)) problems.push(`listed, but a call names it: ${key}`);
   report(problems);
 });
 
