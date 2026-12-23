@@ -445,21 +445,28 @@ async function networkSnapshot() {
   };
 }
 
+// Every part is read on its own: one that fails is empty, and the others still reach the home page.
 async function overview() {
-  const [stats, blocks, transactions, chart, network] = await Promise.all([
-    fetchJson(`${explorerApi}/stats`, 12000, true, true),
-    fetchJson(`${explorerApi}/blocks`),
-    fetchJson(`${explorerApi}/transactions`),
-    fetchJson(`${explorerApi}/stats/charts/transactions`),
+  recordFreshness({ at: Date.now() });
+  const day = daysAgo => new Date(Date.now() - daysAgo * DAY).toISOString().slice(0, 10);
+  const family = (suffix, query) => nodeFamilies.find(suffix)?.answer({ suffix, params: new URLSearchParams(query), signal: AbortSignal.timeout(8000) });
+  const [stats, blocks, chart, network] = await Promise.all([
+    Promise.resolve(family("stats", "gas_oracle=updated")).catch(() => null),
+    // The live state is empty for a moment after a start.
+    liveState.blocks.length ? { items: liveState.blocks } : Promise.resolve(family("blocks")).catch(() => null),
+    // Complete UTC days only: today's count is still growing and would read as a fall.
+    cached("overview-chart", 15000, () => fetchJson(`${statsApi}/lines/newTxns?resolution=DAY&from=${day(31)}&to=${day(1)}`, 4000, false).catch(() => null)),
     networkSnapshot(),
   ]);
   return {
-    stats,
-    blocks: blocks.items?.slice(0, 8) || [],
-    transactions: transactions.items?.slice(0, 10) || [],
-    chart: chart.chart_data || [],
+    stats: stats || {},
+    blocks: blocks?.items?.slice(0, 8) || [],
+    transactions: liveState.transactions.slice(0, 10),
+    chart: (Array.isArray(chart?.chart) ? chart.chart : [])
+      .filter(row => /^\d{4}-\d\d-\d\d$/.test(row?.date) && row.date < day(0) && !row.is_approximate && /^\d{1,15}$/.test(row.value))
+      .map(row => ({ date: row.date, transactions_count: Number(row.value) })).reverse(),
     network,
-    source: { index: "Ink Blockscout", live: "Local OP-Reth + OP Node" },
+    source: { index: "Blockscout statistics service", live: "Local OP-Reth + OP Node" },
   };
 }
 

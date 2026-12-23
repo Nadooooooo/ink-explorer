@@ -55,7 +55,9 @@ async function review(chainId) {
       if (req.method === "POST" && url.pathname === "/rpc") {
         let text = ""; for await (const chunk of req) text += chunk;
         const body = JSON.parse(text), { method, params = [] } = body;
-        calls.push({ method, params });
+        // The proof numbers its calls 1; the node family, which looks at the block first, counts upwards.
+        const proving = body.id === 1;
+        if (proving) calls.push({ method, params });
         let result = null;
         if (method === "eth_chainId") result = quantity(state.rpcChain);
         else if (method === "eth_syncing") result = state.sync;
@@ -63,7 +65,7 @@ async function review(chainId) {
         else if (method === "eth_getBlockByNumber" && params[0] === "latest") result = blockAt(1000, true);
         else if (method === "eth_getBlockByNumber" || method === "eth_getBlockByHash") {
           const number = Number(BigInt(params[0]));
-          if (number === state.holdNumber) await new Promise(resolve => { state.releaseProof = resolve; });
+          if (proving && number === state.holdNumber) await new Promise(resolve => { state.releaseProof = resolve; });
           if (!state.unknown) {
             result = blockAt(state.wrongNumber ? number + 1 : number);
             if (state.wrongHash || (state.orphan && method === "eth_getBlockByNumber")) result.hash = hash(number + 1);
