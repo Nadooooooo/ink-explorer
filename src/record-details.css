@@ -523,3 +523,5 @@ html .home-overview .metric .info-button { position:relative; z-index:1; }
 /* A value that could not be read, with the reason beside it. */
 .unread-value { display:grid; gap:2px; }
 .unread-value > small { max-width:70ch; color:var(--muted); font-size:12px; line-height:1.5; }
+/* A name has no limit on chain; past three lines it only pushes the item away. The title keeps it whole. */
+.nft-heading h1 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }

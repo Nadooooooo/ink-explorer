@@ -3090,7 +3090,7 @@ function NftDetail({ id, tokenId }: { id: string; tokenId: string }) {
     <header className="nft-heading">
       <div className="nft-collection-line">{collectionLink(token)}
         <button type="button" className="token-refresh-button nft-refresh-button" disabled={resources.some(resource=>resource.pending)} onClick={refresh} aria-label={t("restoredPageRefresh")} title={t("restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button></div>
-      <h1>{name}</h1><span className="nft-standard">{token.type||t("nftInstance")}</span>
+      <h1 title={name}>{name}</h1><span className="nft-standard">{token.type||t("nftInstance")}</span>
     </header>
     {errors.length>0&&<div className="nft-refresh-error"><ResourceError error={[...new Set(errors.map(resource=>t(resource.error)))].join(" · ")} pending={errors.some(resource=>resource.pending)} onRetry={()=>errors.forEach(resource=>resource.retry())}/></div>}
     <SectionTabs value={tab} onChange={setTab} items={[["overview",t("overview")],["transfers",t("Transfers")],["metadata",t("metadata")]]}/>
@@ -3112,7 +3112,7 @@ function NftDetail({ id, tokenId }: { id: string; tokenId: string }) {
       {externalDestination(instance.external_app_url)&&<a className="external-action" href={externalDestination(instance.external_app_url)} target="_blank" rel="noreferrer">{t("External collection")}<ExternalLink/></a>}
     </>:tab==="transfers"?<NftTransfers key={`${id}:${tokenId}`} id={id} tokenId={tokenId}/>:<section className="nft-json">
       <div><h2>{t("metadata")}</h2><Info label={t("metadata")}>{t("Confirm the contract address before interacting. Collection owners may be able to change NFT metadata or media.")}</Info></div>
-      <pre tabIndex={0} aria-label={t("metadata")}>{JSON.stringify(instance.raw_metadata||{},null,2)}</pre>
+      {instance.raw_metadata&&Object.keys(instance.raw_metadata).length?<pre tabIndex={0} aria-label={t("metadata")}>{JSON.stringify(instance.raw_metadata,null,2)}</pre>:<Empty>{t("nftMetadataMissing")}</Empty>}
     </section>}
   </div>;
 }
