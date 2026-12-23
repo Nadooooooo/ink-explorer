@@ -2,7 +2,19 @@ import { WebSocket } from "ws";
 import { getAddress, id } from "ethers";
 
 // Same address spelling as the index, so a row keeps its text when names arrive.
-const checksum=value=>{try{return getAddress(String(value).toLowerCase());}catch{return value;}};
+// Each spelling costs a hash, and the live window names the same few accounts thousands of times
+// at every block: without this memory the hashing alone keeps the process busy.
+const spelled=new Map();
+export const checksum=value=>{
+  const key=String(value).toLowerCase(),known=spelled.get(key);
+  if(known)return known;
+  try {
+    const spelling=getAddress(key);
+    if(spelled.size>=20000)spelled.delete(spelled.keys().next().value);
+    spelled.set(key,spelling);
+    return spelling;
+  } catch {return value;}
+};
 const number = value => value == null ? null : Number(BigInt(value));
 const decimal = value => value == null ? null : BigInt(value).toString();
 const transferTopics = new Set(["Transfer(address,address,uint256)","TransferSingle(address,address,address,uint256,uint256)","TransferBatch(address,address,address,uint256[],uint256[])"].map(id));

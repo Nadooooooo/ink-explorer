@@ -50,8 +50,13 @@ function candidatePage(state:LedgerPageState, context:LedgerContext):LedgerPage|
   if(!context.streaming)return state.indexed;
   const current=isCurrentNetwork(context.live), live=current?context.live:undefined;
   const blocks=live?.blocks?.length?live.blocks:live?.block?[live.block]:[];
-  const recent=current ? context.kind==='blocks'?mergeLiveBlocks([],blocks,50):mergeLiveTransactions(state.observed || [],live?.transactions || [],blocks,context.retainObserved?500:50) : (state.visible?.items || []).slice(0,context.retainObserved?500:50);
+  const observed=current ? context.kind==='blocks'?mergeLiveBlocks([],blocks,50):mergeLiveTransactions(state.observed || [],live?.transactions || [],blocks,context.retainObserved?500:50) : (state.visible?.items || []).slice(0,context.retainObserved?500:50);
   const indexed=state.indexed?.items || [];
+  // A list read from the node can be newer than the live window. A live row
+  // under its last row belongs to the next page, which would show it again.
+  const last=context.kind==='transactions' && state.indexed?.next_page_params?indexed.at(-1):undefined;
+  const recent=last?observed.filter(row=>Number(row.block_number)>Number(last.block_number)
+    || Number(row.block_number)===Number(last.block_number) && Number(row.position || 0)>=Number(last.position || 0)):observed;
   if(!state.indexed && !recent.length)return undefined;
   const capacity=indexed.length+recent.length;
   const wanted=context.kind==='blocks'
