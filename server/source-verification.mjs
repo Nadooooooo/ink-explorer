@@ -3,7 +3,7 @@
 // Blockscout (the index's own instance) while it answers without a key: it is the service this form
 // has always used. Otherwise Sourcify. The keyed Blockscout API is not used for this: results arrive on
 // a websocket of the instance, which is closed to programs. The form says where a source goes, and the
-// visitor's consent is for that service only: a request made for the other one is refused, not redirected.
+// visitor's consent is for that service only: when Blockscout closes meanwhile, the request is refused, not redirected.
 import { randomUUID } from "node:crypto";
 import { keccak256, toUtf8Bytes } from "ethers";
 import { WebSocket } from "ws";
@@ -346,6 +346,9 @@ export function createSourceVerification({
           if (result.match) {
             verified(job);
             job.message = result.match === "exact_match" ? "verificationExactMatch" : "verificationMatch";
+          } else if (result.code === "already_verified") {
+            verified(job);
+            job.message = "verificationAlready";
           } else {
             job.status = "failed";
             job.message = result.code === "no_match" ? "verificationNoMatch" : "verificationRefused";
@@ -447,11 +450,12 @@ export function createSourceVerification({
         chunks.push(chunk);
       }
       const request = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      const destination = verificationDestination(indexSource);
+      // Sourcify is open whatever the index does: a visitor who agreed to it is never turned away
+      // because the index came back while the form was being filled in.
+      if (request?.destination === "sourcify") return await submitToSourcify(request, res);
       // Requests written before Sourcify was an option name no destination: they meant Blockscout.
-      if ((request?.destination || "blockscout") !== destination)
+      if (verificationDestination(indexSource) !== "blockscout")
         return send(res, 409, { error: "verificationDestinationChanged" });
-      if (destination === "sourcify") return await submitToSourcify(request, res);
       const value = validateVerification(request);
       const ticket = randomUUID();
       job = {

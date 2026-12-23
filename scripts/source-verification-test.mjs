@@ -82,6 +82,10 @@ test("a verification is followed until Sourcify decides", async t => {
   const failing = service({ sourcify: { job: async () => ({ done: true, match: null, code: "no_match", message: "The bytecodes don't match." }) } });
   const ticket = (await failing.post(body())).value.ticket, failed = (await failing.status(ticket)).value;
   assert.deepEqual([failed.status, failed.message, failed.detail], ["failed", "verificationNoMatch", "The bytecodes don't match."]);
+  // Sourcify can also find out only while working that it already holds as good a match.
+  const again = service({ sourcify: { job: async () => ({ done: true, match: null, code: "already_verified", message: "x" }) } });
+  const held = (await again.status((await again.post(body())).value.ticket)).value;
+  assert.deepEqual([held.status, held.message], ["verified", "verificationAlready"]);
 });
 
 test("Sourcify's refusals are told apart from its silence", async () => {
@@ -95,8 +99,9 @@ test("Sourcify's refusals are told apart from its silence", async () => {
 });
 
 test("sources never go to a service the visitor did not agree to", async () => {
-  for (const [options, value] of [[{ closed: true }, body({ destination: "blockscout" })], [{ closed: true }, body({ destination: undefined })], [{ closed: false }, body()]]) {
-    const answer = await service({ ...options, sourcify: { verifyStandardJson: async () => assert.fail("sent") } }).post(value);
+  assert.equal((await service({ closed: false }).post(body())).value.destination, "sourcify", "an index that reopened does not take what was meant for Sourcify");
+  for (const value of [body({ destination: "blockscout" }), body({ destination: undefined })]) {
+    const answer = await service({ sourcify: { verifyStandardJson: async () => assert.fail("sent") } }).post(value);
     assert.deepEqual([answer.status, answer.value.error], [409, "verificationDestinationChanged"]);
   }
 });

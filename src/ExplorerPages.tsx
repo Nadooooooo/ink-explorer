@@ -1406,7 +1406,7 @@ function Verification(props: ExplorerPageProps) {
               {!isMetadata && <div className="explorer-form-grid">
                 <label>
                   {props.t("Compiler version")}
-                  {config.data && !compilers.length ? <input value={compiler} onChange={(e) => setCompiler(e.target.value.trim())} placeholder="v0.8.28+commit.7893614a" pattern="v[0-9]+\.[0-9]+\.[0-9]+\S*" required disabled={busy} spellCheck={false} />
+                  {toSourcify && !compilers.length ? <input value={compiler} onChange={(e) => setCompiler(e.target.value.trim())} placeholder="v0.8.28+commit.7893614a" pattern="v[0-9]+\.[0-9]+\.[0-9]+\S*" required disabled={busy} spellCheck={false} />
                   : <CompilerVersionSelect
                     key={inputLanguage === "Vyper" ? "Vyper" : "Solidity"}
                     versions={compilers}
