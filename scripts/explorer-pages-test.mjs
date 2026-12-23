@@ -593,7 +593,8 @@ for (const [engine, type] of [
           await accountPager.getByRole('button',{name:'Previous page',exact:true}).click();await page.locator('.ledger-rank').filter({hasText:'#1'}).waitFor();failCursor=false;
           await visit("/gas-tracker");
           assert.match(await page.locator("main").innerText(), /0\.001000001/);
-          assert.match(await page.locator("main").innerText(), /1\.234 s/);
+          // An estimate states its priority fee: our node knows no inclusion time, and a card reads the same from both sources.
+          assert.match(await page.locator("main").innerText(), /Priority fee · 0\.0000001 Gwei/);
           legacyGas = true;
           await visit("/gas-tracker");
           assert.match(
