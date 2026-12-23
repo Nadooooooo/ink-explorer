@@ -38,7 +38,7 @@ const routes = [
   ["token", `/token/${tokens.items[0].address_hash}`],
   ["pool", `/pools/${pools.items[0].pool_id}`],
   ["nft", `/token/${nftContract}/instance/${nftInstance}`],
-  ["address-nfts", `/address/${nftHolder}`, "NFTs"],
+  ["address-nfts", `/address/${nftHolder || nftContract}`, "NFTs"],
   ["token-instances", `/token/${nftContract}`, "Token instances"],
 ].filter(([name]) => !process.env.LAYOUT_ROUTES || process.env.LAYOUT_ROUTES.split(",").includes(name));
 
@@ -309,50 +309,53 @@ try {
     await page.close();
   }
 
-  const nftPage = await browser.newPage();
-  console.log("Checking NFT pagination and media fallbacks…");
-  await nftPage.setViewport({
-    width: 390,
-    height: 844,
-    deviceScaleFactor: 1,
-    isMobile: true,
-    hasTouch: true,
-  });
-  await nftPage.goto(`${base}/address/${nftHolder}`, {
-    waitUntil: "networkidle0",
-    timeout: 30000,
-  });
-  await nftPage.waitForSelector('.section-picker select');
-  await nftPage.select('.section-picker select','nft');
-  await nftPage.waitForSelector(".nft-grid", { timeout: 15000 });
-  const firstPage=await nftPage.$$eval('.nft-item',items=>items.map(el=>el.getAttribute('href')));
-  const beforeScroll=await nftPage.evaluate(()=>scrollY);
-  await nftPage.click('.token-list-controls .cursor-pagination button[aria-label="Next page"]');
-  await nftPage.waitForFunction(first=>document.querySelector('.nft-item')?.getAttribute('href')!==first && document.querySelector('.nft-item'),{},firstPage[0]);
-  const secondPage=await nftPage.$$eval('.nft-item',items=>items.map(el=>el.getAttribute('href')));
-  if(firstPage.length!==50 || !secondPage.length || secondPage.length>50 || secondPage.some(href=>firstPage.includes(href))) failures.push('NFT cursor did not display a separate next page');
-  const height = await nftPage.evaluate(
-    () => document.documentElement.scrollHeight,
-  );
-  for (let y = beforeScroll; y < height; y += 650) {
-    await nftPage.evaluate((position) => window.scrollTo(0, position), y);
-    await new Promise((resolve) => setTimeout(resolve, 80));
-  }
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  const media = await nftPage.$$eval(".nft-item", (items) =>
-    items.map((item) => ({
-      image: Boolean(
-        item.querySelector("img")?.complete &&
-        item.querySelector("img")?.naturalWidth,
-      ),
-      placeholder: Boolean(item.querySelector(".nft-placeholder")),
-    })),
-  );
-  if (media.some((item) => !item.image && !item.placeholder))
-    failures.push(
-      "NFT media: at least one card has neither a loaded image nor a placeholder",
+  // The NFTs of an owner come from the index alone.
+  if (nftHolder) {
+    const nftPage = await browser.newPage();
+    console.log("Checking NFT pagination and media fallbacks…");
+    await nftPage.setViewport({
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 1,
+      isMobile: true,
+      hasTouch: true,
+    });
+    await nftPage.goto(`${base}/address/${nftHolder}`, {
+      waitUntil: "networkidle0",
+      timeout: 30000,
+    });
+    await nftPage.waitForSelector('.section-picker select');
+    await nftPage.select('.section-picker select','nft');
+    await nftPage.waitForSelector(".nft-grid", { timeout: 15000 });
+    const firstPage=await nftPage.$$eval('.nft-item',items=>items.map(el=>el.getAttribute('href')));
+    const beforeScroll=await nftPage.evaluate(()=>scrollY);
+    await nftPage.click('.token-list-controls .cursor-pagination button[aria-label="Next page"]');
+    await nftPage.waitForFunction(first=>document.querySelector('.nft-item')?.getAttribute('href')!==first && document.querySelector('.nft-item'),{},firstPage[0]);
+    const secondPage=await nftPage.$$eval('.nft-item',items=>items.map(el=>el.getAttribute('href')));
+    if(firstPage.length!==50 || !secondPage.length || secondPage.length>50 || secondPage.some(href=>firstPage.includes(href))) failures.push('NFT cursor did not display a separate next page');
+    const height = await nftPage.evaluate(
+      () => document.documentElement.scrollHeight,
     );
-  await nftPage.close();
+    for (let y = beforeScroll; y < height; y += 650) {
+      await nftPage.evaluate((position) => window.scrollTo(0, position), y);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const media = await nftPage.$$eval(".nft-item", (items) =>
+      items.map((item) => ({
+        image: Boolean(
+          item.querySelector("img")?.complete &&
+          item.querySelector("img")?.naturalWidth,
+        ),
+        placeholder: Boolean(item.querySelector(".nft-placeholder")),
+      })),
+    );
+    if (media.some((item) => !item.image && !item.placeholder))
+      failures.push(
+        "NFT media: at least one card has neither a loaded image nor a placeholder",
+      );
+    await nftPage.close();
+  }
 
   console.log("Checking pool filters in every locale…");
   for (const locale of [

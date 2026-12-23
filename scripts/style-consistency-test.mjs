@@ -24,7 +24,8 @@ const routes = [
   ['accounts', '/accounts'], ['name-services', '/name-services'], ['token-transfers', '/token-transfers'], ['gas-tracker', '/gas-tracker'], ['apps', '/apps'], ['app', '/apps/ecosystem-nado'],
   ['app-legacy', '/apps/across-protocol'], ['contract-verification', '/contract-verification'], ['public-tags', '/public-tags/submit'], ['approvals', '/approvals'],
   ['contract-source', '/address/0x4200000000000000000000000000000000000006', 'Contract source'],
-  ['nft-collection', `/address/${nftHolder}`, 'NFTs'],
+  // Without the index no holder is known: the NFTs tab then has only its closed state to show.
+  ['nft-collection', `/address/${nftHolder || nftContract}`, 'NFTs'],
   ['transaction-input', `/tx/${overview.transactions[0].hash}`, 'Input data'],
 ];
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });

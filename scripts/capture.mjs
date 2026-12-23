@@ -42,7 +42,7 @@ for (const shot of [
   { name: "nfts-mobile", path: `/address/${nftHolder}`, width: 390, height: 844, action: "show-nfts" },
   { name: "home-menu-small-mobile", path: "/", width: 320, height: 700, action: "open-menu" },
   { name: "contracts-small-mobile", path: "/contracts", width: 320, height: 700 },
-]) {
+].filter(shot => nftHolder || shot.action !== "show-nfts")) {
   const page = await browser.newPage();
   await page.setViewport({ width: shot.width, height: shot.height, deviceScaleFactor: 1, isMobile: shot.width <= 430, hasTouch: shot.width <= 430 });
   await page.goto(`${base}${shot.path}`, { waitUntil: "networkidle0", timeout: 30000 });
