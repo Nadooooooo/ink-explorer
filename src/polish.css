@@ -684,6 +684,7 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
 }
 
 .token-activity .token-list-controls { justify-content:flex-end; }
+.token-list-controls > .token-window { display:inline-flex; align-items:center; gap:4px; margin-inline-end:auto; color:var(--muted); font-size:14px; }
 
 .transfer-directory .stats-heading { gap:14px; }
 .transfer-export { width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center; border:1px solid var(--line); border-radius:12px; color:var(--purple); background:var(--surface-panel); }
