@@ -24,6 +24,7 @@
 //     token only until its contract is read: the contract always wins.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { boundedJson } from "../bounded-json.mjs";
 import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
 import { decodeSymbol } from "../chain-facts.mjs";
@@ -151,9 +152,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     for (let page = 0; page < MAX_POOL_PAGES; page++) {
       const response = await fetcher(`${contractInfoApi}/pools?${query}`, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(12000) });
       if (!response.ok) { await response.body?.cancel(); throw new Error(`Pools service returned ${response.status}`); }
-      const body = await response.text();
-      if (body.length > MAX_POOL_BYTES) throw new Error("Pools answer too large");
-      const value = JSON.parse(body);
+      const value = await boundedJson(response, MAX_POOL_BYTES, () => new Error("Pools answer too large"));
       if (!Array.isArray(value?.items)) throw new Error("Malformed pools answer");
       rows.push(...value.items);
       const next = value.next_page_params;

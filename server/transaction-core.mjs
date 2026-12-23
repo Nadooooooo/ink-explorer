@@ -1,4 +1,5 @@
 import {getAddress} from 'ethers';
+import {boundedJson} from './bounded-json.mjs';
 import {integer,isAddress as address,isHash as hash,isoTime,quantity,same} from './chain-values.mjs';
 import {nodeReadiness} from './node-readiness.mjs';
 
@@ -6,18 +7,6 @@ export const blockIdentity = block => {
   const number=integer(block?.number),timestamp=integer(block?.timestamp);
   return hash(block?.hash) && number!==null && timestamp!==null ? {number,timestamp,hash:block.hash.toLowerCase()} : null;
 };
-
-async function rpcBody(response,signal) {
-  const limit=2*1024*1024;
-  if(!response.ok || Number(response.headers.get('content-length'))>limit) { await response.body?.cancel(); throw Error('Invalid local RPC response'); }
-  const reader=response.body?.getReader();if(!reader)throw Error('Missing local RPC body');
-  const chunks=[];let size=0;
-  const abort=()=>void reader.cancel().catch(()=>{});signal.addEventListener('abort',abort,{once:true});
-  try {
-    for(;;){signal.throwIfAborted();const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit)throw Error('Local RPC response too large');chunks.push(value);}
-    signal.throwIfAborted();return JSON.parse(Buffer.concat(chunks,size).toString('utf8'));
-  } finally {signal.removeEventListener('abort',abort);await reader.cancel().catch(()=>{});}
-}
 
 // These amounts are exact receipt values. Unknown OP fee components and
 // post-execution refunds leave the total unavailable instead of estimating it.
@@ -60,7 +49,8 @@ export function createTransactionCore({chainId,localUrl,fetcher=fetch,now=Date.n
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(timeoutMs)]);
     const call=async(method,params=[])=>{
       const response=await fetcher(localUrl,{method:'POST',redirect:'error',headers:{'content-type':'application/json'},signal,body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
-      const body=await rpcBody(response,signal);
+      if(!response.ok){await response.body?.cancel();throw Error('Invalid local RPC response');}
+      const body=await boundedJson(response,2*1024*1024,()=>Error('Local RPC response too large'));
       if(body?.jsonrpc!=='2.0'||body.id!==1||body.error||!Object.hasOwn(body,'result'))throw Error('Malformed local RPC envelope');
       return body.result;
     };
