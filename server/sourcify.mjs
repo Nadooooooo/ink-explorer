@@ -7,6 +7,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { remember } from "./bounded-map.mjs";
 import { isAddress, isData } from "./chain-values.mjs";
 import { USER_AGENT } from "./index-source.mjs";
 
@@ -36,7 +37,6 @@ export const forgetUnknown = (chainId, address) => { unknown.delete(unknownKey(c
 const object = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const text = (value, max) => typeof value === "string" && value.length > 0 && value.length <= max ? value : null;
 const hex = value => isData(value) ? value : null;
-const remember = (map, key, value, limit) => { map.delete(key); map.set(key, value); if (map.size > limit) map.delete(map.keys().next().value); };
 
 async function boundedJson(response, limit) {
   if (Number(response.headers.get("content-length")) > limit) { await response.body?.cancel(); throw new Error("Sourcify answer too large"); }

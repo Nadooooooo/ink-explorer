@@ -11,6 +11,7 @@
 // states sooner and at any height. Replaced ("reorg") and uncle blocks are left to the
 // index: our node keeps the canonical chain only.
 import { UpstreamHttpError } from "../block-indexing.mjs";
+import { remember } from "../bounded-map.mjs";
 import { receiptFee } from "../canonical-feed.mjs";
 import { isAddress, isHash, isoTime, paddedInteger, paddedQuantity, toHex } from "../chain-values.mjs";
 import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./event-logs.mjs";
@@ -133,7 +134,6 @@ export function createBlocksFamily({ chain, live, networkSnapshot, cached, token
   const book = createPartyBook({ chain, tokens, communityTags });
   // Receipts of a block never change: keep their sums for many blocks, and the rows of the last few read.
   const sums = new Map(), details = new Map(), reading = new Map();
-  const keep = (map, key, value, limit) => { map.delete(key); map.set(key, value); if (map.size > limit) map.delete(map.keys().next().value); };
 
   // A node still catching up states old blocks exactly, but not which block is the last one.
   async function ready() {
@@ -141,9 +141,9 @@ export function createBlocksFamily({ chain, live, networkSnapshot, cached, token
     return Boolean(network?.online && network.synced);
   }
 
-  function remember(block, receipts) {
+  function keepReceipts(block, receipts) {
     const read = readReceipts(block, receipts);
-    if (read) { keep(sums, block.hash, read.totals, 5000); keep(details, block.hash, read.byHash, 60); }
+    if (read) { remember(sums, block.hash, read.totals, 5000); remember(details, block.hash, read.byHash, 60); }
     return read;
   }
 
@@ -153,7 +153,7 @@ export function createBlocksFamily({ chain, live, networkSnapshot, cached, token
     if (sums.has(block.hash) && details.has(block.hash)) return { totals: sums.get(block.hash), byHash: details.get(block.hash) };
     let job = reading.get(block.hash);
     if (!job) {
-      job = chain.read("eth_getBlockReceipts", [block.hash]).then(value => remember(block, value)).catch(() => null).finally(() => reading.delete(block.hash));
+      job = chain.read("eth_getBlockReceipts", [block.hash]).then(value => keepReceipts(block, value)).catch(() => null).finally(() => reading.delete(block.hash));
       reading.set(block.hash, job);
     }
     let timer;
@@ -178,7 +178,7 @@ export function createBlocksFamily({ chain, live, networkSnapshot, cached, token
     for (let index = 0; index < missing.length; index += 10) {
       const part = missing.slice(index, index + 10);
       const answers = await chain.batch(part.map(block => ["eth_getBlockReceipts", [block.hash]]), signal).catch(() => []);
-      part.forEach((block, at) => { const read = readReceipts(block, answers[at]); if (read) keep(sums, block.hash, read.totals, 5000); });
+      part.forEach((block, at) => { const read = readReceipts(block, answers[at]); if (read) remember(sums, block.hash, read.totals, 5000); });
     }
   }
 

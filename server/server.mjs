@@ -40,6 +40,7 @@ import {fillTokenLogos} from './token-logos.mjs';
 import {createAnswerCache} from './answer-cache.mjs';
 import {createStateBalances} from './state-balances.mjs';
 import { createIndexSource, IndexUnavailableError, USER_AGENT } from "./index-source.mjs";
+import { remember } from "./bounded-map.mjs";
 import { createChainReader } from "./chain-reader.mjs";
 import { createFamilies } from "./node/families.mjs";
 import { applyEtherPrice, createEtherPrice } from "./node/stats.mjs";
@@ -163,11 +164,6 @@ scheduleCachePrune();
 const pruneTimer = setInterval(scheduleCachePrune, 60 * 60 * 1000);
 pruneTimer.unref();
 
-function setBounded(map, key, value, limit) {
-  map.delete(key);
-  map.set(key, value);
-  if (map.size > limit) map.delete(map.keys().next().value);
-}
 const diskCachePath = (url) =>
   path.join(cacheDir, `${createHash("sha256").update(url).digest("hex")}.json`);
 
@@ -219,7 +215,7 @@ async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOrac
       const stored = JSON.parse(await readFile(diskCachePath(key), "utf8"));
       if (stored.url === key && Number.isFinite(stored.at) && stored.at <= Date.now() && Date.now() - stored.at < 7 * DAY) {
         previous = { at: stored.at, value: stored.value };
-        setBounded(upstreamCache, key, previous, 2000);
+        remember(upstreamCache, key, previous, 2000);
       }
     } catch {
       /* cold cache */
@@ -240,7 +236,7 @@ async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOrac
   try {
     const entry = await request;
     recordFreshness(entry);
-    setBounded(upstreamCache, key, entry, 2000);
+    remember(upstreamCache, key, entry, 2000);
     // A fallback is the same snapshot, not a new upstream observation. Preserve
     // its original timestamp so repeated outages cannot renew its 24h lifetime.
     if (!entry.stale)

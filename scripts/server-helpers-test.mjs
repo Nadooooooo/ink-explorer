@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { remember } from "../server/bounded-map.mjs";
 import { isAddress, isData, isHash, isoTime, integer, paddedInteger, paddedQuantity, quantity, toHex, word, wordValue } from "../server/chain-values.mjs";
 
 test("values of the chain are read exactly or not at all", () => {
@@ -12,4 +13,10 @@ test("values of the chain are read exactly or not at all", () => {
   for (const value of ["0x1", undefined, [`0x${"1".repeat(40)}`]]) { assert.equal(isAddress(value), false); assert.equal(isHash(value), false); }
   assert.equal(isData("0x0"), false);
   assert.equal(isoTime(1_700_000_000), "2023-11-14T22:13:20.000000Z");
+});
+
+test("a bounded map keeps the entries written last", () => {
+  const map = new Map();
+  for (const key of ["a", "b", "a", "c"]) remember(map, key, key, 2);
+  assert.deepEqual([...map.keys()], ["a", "c"], "writing an entry again makes it the newest");
 });

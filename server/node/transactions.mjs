@@ -5,6 +5,7 @@
 // changes need a tracing node: neither ours nor any provider traces (asked on 2026-12-23), so those
 // paths are not matched here and the page says that only the index knows them.
 import { UpstreamHttpError } from "../block-indexing.mjs";
+import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
 import { decodeSymbol } from "../chain-facts.mjs";
 import { integer, isHash, isoTime, quantity, same, toHex } from "../chain-values.mjs";
@@ -70,7 +71,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
       let receipt = proven(recent) || pastReceipts.get(key) || null;
       if (!receipt) {
         receipt = proven(await chain.history("eth_getTransactionReceipt", [id], signal).catch(() => null));
-        if (receipt && receipt.logs.length <= 1000) { pastReceipts.set(key, receipt); if (pastReceipts.size > 300) pastReceipts.delete(pastReceipts.keys().next().value); }
+        if (receipt && receipt.logs.length <= 1000) remember(pastReceipts, key, receipt, 300);
       }
       const checked = blockIdentity(await chain.local("eth_getBlockByNumber", [tx.blockNumber, false], signal));
       return checked && checked.hash === identity.hash ? { head, tx, block, receipt } : null;

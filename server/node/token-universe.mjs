@@ -24,6 +24,7 @@
 //     token only until its contract is read: the contract always wins.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
 import { decodeSymbol } from "../chain-facts.mjs";
 import { isAddress, toHex, WETH, word, wordValue, ZERO_ADDRESS } from "../chain-values.mjs";
@@ -318,8 +319,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
         const facts = await readFacts(group.map(([key]) => key));
         for (const [key, { resolve }] of group) {
           const value = facts.get(key);
-          single.delete(key); single.set(key, { value, until: now() + (value ? 300000 : 60000) });
-          if (single.size > 2000) single.delete(single.keys().next().value);
+          remember(single, key, { value, until: now() + (value ? 300000 : 60000) }, 2000);
           resolve(value);
         }
       } catch (error) { for (const [, { reject }] of group) reject(error); }

@@ -22,6 +22,7 @@
 // index, and is asked again, with the error, when the index then fails.
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
+import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
 import { isAddress, isHash, isoTime, toHex, word, wordValue, ZERO_ADDRESS } from "../chain-values.mjs";
 import { LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind } from "./event-logs.mjs";
@@ -67,7 +68,6 @@ export function transferRows(log) {
 
 export function createTokensFamily({ chain, tokens, cached, readNftMetadata, indexSource, explorerApi, metadataMs = 8000 }) {
   const code = new Map(), enumerable = new Map();
-  const remember = (map, key, value) => { map.delete(key); map.set(key, value); if (map.size > 5000) map.delete(map.keys().next().value); };
   const keyed = () => indexSource.status().mode === "keyed";
   const notFound = () => new UpstreamHttpError(404);
 
@@ -75,7 +75,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
   async function entities(addresses, signal) {
     const hashes = [...new Set(addresses)], unknown = hashes.filter(hash => !code.has(hash) && hash !== ZERO_ADDRESS);
     const answers = await chain.batch(unknown.map(hash => ["eth_getCode", [hash, "latest"]]), signal).catch(() => []);
-    unknown.forEach((hash, place) => { if (typeof answers[place] === "string") remember(code, hash, answers[place].length > 2); });
+    unknown.forEach((hash, place) => { if (typeof answers[place] === "string") remember(code, hash, answers[place].length > 2, 5000); });
     return new Map(hashes.map(hash => [hash, { hash, name: null, ens_domain_name: null, is_contract: hash === ZERO_ADDRESS ? false : code.get(hash) ?? null, is_verified: null, is_scam: null,
       implementations: [], proxy_type: null, metadata: null, private_tags: [], public_tags: [], watchlist_names: [], reputation: null }]));
   }
@@ -148,7 +148,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
   async function enumerates(token, signal) {
     const to = token.address_hash;
     if (token.type !== "ERC-721") return false;
-    if (!enumerable.has(to)) remember(enumerable, to, wordValue(await chain.local("eth_call", [{ to, data: `0x01ffc9a7${"780e9d63".padEnd(64, "0")}` }, "latest"], signal).catch(error => { if (reverted(error)) return null; throw error; })) === 1n);
+    if (!enumerable.has(to)) remember(enumerable, to, wordValue(await chain.local("eth_call", [{ to, data: `0x01ffc9a7${"780e9d63".padEnd(64, "0")}` }, "latest"], signal).catch(error => { if (reverted(error)) return null; throw error; })) === 1n, 5000);
     return enumerable.get(to) && /^\d{1,15}$/.test(token.total_supply ?? "");
   }
   /** One page of such a collection, newest first. */

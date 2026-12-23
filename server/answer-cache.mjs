@@ -1,5 +1,7 @@
 // Answers kept for a moment. Readers who ask for the same thing at the same time share one read: without
 // that, every reader of a busy page would start it again at the instant the kept answer ends.
+import { remember } from "./bounded-map.mjs";
+
 /**
  * @param {object} options
  * @param {(loader: () => Promise<any>) => Promise<{value: any, freshness: object}>} options.observe
@@ -16,8 +18,7 @@ export function createAnswerCache({ observe, record, limit = 1000, now = Date.no
       // A failed read is told to those who waited for it, and never kept.
       job = observe(loader).then(({ value, freshness }) => {
         const entry = { at: now(), value, freshness };
-        kept.delete(key); kept.set(key, entry);
-        if (kept.size > limit) kept.delete(kept.keys().next().value);
+        remember(kept, key, entry, limit);
         return entry;
       }).finally(() => reading.delete(key));
       reading.set(key, job);

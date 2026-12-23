@@ -1,6 +1,7 @@
 // Who an address is, without the index: the contracts the OP stack places at fixed addresses, the
 // tokens this explorer knows, the labels its community approved, and the node's word on whether it
 // holds code. What only the index knows (verified source, proxy target, ENS) is null.
+import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
 import { isAddress, isData } from "../chain-values.mjs";
 
@@ -55,9 +56,7 @@ export function createPartyBook({ chain, tokens, communityTags, now = Date.now, 
       part.forEach((address, position) => {
         const answer = answers[position];
         if (!isData(answer)) return;
-        code.delete(address);
-        code.set(address, { value: answer.length > 2, until: now() + keptMs });
-        if (code.size > limit) code.delete(code.keys().next().value);
+        remember(code, address, { value: answer.length > 2, until: now() + keptMs }, limit);
       });
     }
   }
