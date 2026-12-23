@@ -2337,7 +2337,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
             {!address?.is_verified && !(fromNode && address?.is_verified == null) && <Definition label={t("contractSource")}><ExplorerLink className="text-link" to={`/contract-verification?address=${id}`}>{t("Verify contract")}</ExplorerLink></Definition>}
             {pool && <Definition label={t("pool")}><ExplorerLink className="text-link" to={`/pools/${id}`}><Droplets size={16} /> {pool.base_token_symbol} / {pool.quote_token_symbol}</ExplorerLink></Definition>}
           </>}
-        </dl>{fromNode && <IndexGapNote contract={!!address?.is_contract} locale={activeLocale}/>}</>
+        </dl>{fromNode && <IndexGapNote contract={!!address?.is_contract && address.proxy_type !== "eip7702"} locale={activeLocale}/>}</>
       ) : tab === "history" ? (
         <Suspense fallback={<Loading />}><AddressHistory {...explorerProps("history", id)} /></Suspense>
       ) : tab === "userops" ? (
