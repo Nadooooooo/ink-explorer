@@ -1295,8 +1295,8 @@ function HomeData({ data, live, overview, counters }: {
               </div>
             </div>
             <div className="home-chart-slot">
-            {!overview.data ? <div className="home-resource-state">
-              {overview.error ? <><span role="status">{t("unavailable")}</span><button onClick={overview.retry} title={overview.error}><RefreshCw size={16} aria-hidden="true"/>{t("retry")}</button></> : <Loading label={t("loadingMedia")}/>}
+            {!overview.data || !chart.length ? <div className="home-resource-state">
+              {overview.error || overview.data ? <><span role="status">{t("unavailable")}</span><button onClick={overview.retry} title={overview.error}><RefreshCw size={16} aria-hidden="true"/>{t("retry")}</button></> : <Loading label={t("loadingMedia")}/>}
             </div> : <>
             <Sparkline
               points={chart.map((d: AnyRow) => finiteNumber(d.transactions_count) ?? NaN)}
@@ -1837,8 +1837,8 @@ function BlockDetail({ id, live }: { id: string; live: LiveData }) {
           <Definition label={t("baseFee")} wide>
             {unit(block.base_fee_per_gas, " wei")}
           </Definition>
-          <Definition label={<span className="definition-label-with-info">{t("l2Fees")}<Info label={t("l2Fees")}>{t("blockFeesNote")}</Info></span>} wide>
-            {exactEth(block.transaction_fees)}
+          <Definition label={<span className="definition-label-with-info">{t("l2Fees")}<Info label={t("l2Fees")}>{t(block.transaction_fees != null ? "blockFeesNote" : "blockFeesUnread")}</Info></span>} wide>
+            {block.transaction_fees != null ? exactEth(block.transaction_fees) : "N/A"}
           </Definition>
           <Definition label={t("Beneficiary")} wide>
             <span className="flow-party detail-party"><EntityMark address={miner} entity={typeof block.miner === "object" ? block.miner : undefined}/><Copyable value={miner} display={labelOf(block.miner) || short(miner)} link={miner ? `/address/${miner}` : undefined}/></span>
