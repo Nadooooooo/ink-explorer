@@ -11,8 +11,13 @@ const PRUNED = /pruned|historical state|state .*not available|missing trie node|
 // exists (eth_getTransactionByHash) before reading its receipt: an unknown hash costs a history call.
 const PRUNED_AS_NULL = new Set(["eth_getTransactionReceipt", "eth_getBlockReceipts"]);
 
+/** One call failed. The message is for our log, never for a visitor. */
 export class ChainReadError extends Error {
   constructor(message, code) { super(message); this.name = "ChainReadError"; this.code = code; }
+}
+/** The node or the providers cannot state this now. The message is a message key of the site. */
+export class ChainUnavailableError extends Error {
+  constructor(message = "Data source unavailable") { super(message); this.name = "ChainUnavailableError"; }
 }
 
 /**

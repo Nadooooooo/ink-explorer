@@ -3,16 +3,12 @@
 // fee, events) come from receipts: ours for recent blocks, a history provider's for older ones, and
 // only for the blocks that hold a row of the page, unless the search is about the result itself.
 import { blockIdentity } from "../transaction-core.mjs";
+import { ChainUnavailableError } from "../chain-reader.mjs";
 import { nodeReadiness } from "../node-readiness.mjs";
 import { integer, isHash, quantity, same, toHex } from "../chain-values.mjs";
 
 /** Above every position in a block: "start with the whole block". */
 export const BLOCK_TOP = 999999;
-
-/** The node or the providers could not answer now. The message is a message key of the site. */
-export class ChainUnavailableError extends Error {
-  constructor(message = "Data source unavailable") { super(message); this.name = "ChainUnavailableError"; }
-}
 
 /** The newest block, only while our node follows the chain: a node left behind would show an old head as new. */
 export async function currentHead({ chain, chainId, now = Date.now }, signal) {

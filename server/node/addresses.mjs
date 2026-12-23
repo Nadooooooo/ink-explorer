@@ -7,13 +7,13 @@
 import { getAddress, id, zeroPadValue } from "ethers";
 import { nodeReadiness } from "../node-readiness.mjs";
 import { verifyAddressBalance } from "../address-balance.mjs";
+import { ChainUnavailableError } from "../chain-reader.mjs";
 import { isAddress, isData, isHash, isoTime, paddedQuantity, toHex, WETH } from "../chain-values.mjs";
 import { decodeEvent, LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind } from "./event-logs.mjs";
 import { readContracts } from "./proxies.mjs";
 import { onlyKnown, position } from "./query.mjs";
 
 const PAGE = 50;
-const unavailable = () => new Error("Data source unavailable");
 const BALANCE_OF = "0x70a08231";
 const FIRST_RANGE = 500, MAX_READS = 12;
 
@@ -27,7 +27,7 @@ export async function readRecentLogs(chain, { head, filters, keep = () => true, 
   const found = new Map();
   while (to >= floor && found.size <= limit) {
     if (reads++ >= MAX_READS) {
-      if (!found.size) throw unavailable();
+      if (!found.size) throw new ChainUnavailableError();
       break;
     }
     const from = Math.max(floor, to - size + 1);
@@ -39,9 +39,9 @@ export async function readRecentLogs(chain, { head, filters, keep = () => true, 
       if (size > 1 && /exceed|too (?:large|many)|limit/i.test(failed.message)) { size = Math.max(1, Math.floor(Math.min(size, to - from + 1) / 4)); continue; }
       throw failed;
     }
-    for (const log of answers.flatMap(answer => { if (!Array.isArray(answer)) throw unavailable(); return answer; })) {
+    for (const log of answers.flatMap(answer => { if (!Array.isArray(answer)) throw new ChainUnavailableError(); return answer; })) {
       const row = readLog(log);
-      if (row.block < from || row.block > to) throw unavailable();
+      if (row.block < from || row.block > to) throw new ChainUnavailableError();
       if ((!before || row.block < before.block || row.index < before.index) && keep(row)) found.set(`${row.block}:${row.index}`, row);
     }
     to = from - 1;
@@ -57,7 +57,7 @@ export async function readRecentLogs(chain, { head, filters, keep = () => true, 
 function readLog(log) {
   const topics = log?.topics;
   if (!log || log.removed === true || !isAddress(log.address) || !Array.isArray(topics) || topics.length > 4 || topics.some(topic => !isHash(topic)) ||
-      !isData(log.data) || !isHash(log.blockHash) || !isHash(log.transactionHash) || paddedQuantity(log.blockNumber) === null || paddedQuantity(log.logIndex) === null) throw unavailable();
+      !isData(log.data) || !isHash(log.blockHash) || !isHash(log.transactionHash) || paddedQuantity(log.blockNumber) === null || paddedQuantity(log.logIndex) === null) throw new ChainUnavailableError();
   const time = paddedQuantity(log.blockTimestamp) !== null ? Number(log.blockTimestamp) : null;
   return { address: getAddress(log.address), topics, data: log.data, block: Number(log.blockNumber), index: Number(log.logIndex), blockHash: log.blockHash, hash: log.transactionHash,
     timestamp: time === null ? null : isoTime(time) };
@@ -86,7 +86,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
   async function readHead() {
     const observedAt = now();
     const [chainName, sync, block] = await chain.batch([["eth_chainId"], ["eth_syncing"], ["eth_getBlockByNumber", ["latest", false]]]);
-    if ([chainName, sync, block].some(value => value instanceof Error) || !isHash(block?.hash) || !nodeReadiness({ chain: chainName, expectedChainId: chainId, sync, block, now: observedAt }).synced) throw unavailable();
+    if ([chainName, sync, block].some(value => value instanceof Error) || !isHash(block?.hash) || !nodeReadiness({ chain: chainName, expectedChainId: chainId, sync, block, now: observedAt }).synced) throw new ChainUnavailableError();
     return { number: Number(block.number), hash: block.hash.toLowerCase(), timestamp: Number(block.timestamp), observedAt: new Date(observedAt).toISOString() };
   }
   // Every value of one answer is read at the same block.
@@ -95,10 +95,10 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
   const facts = address => shared(`${address}:facts`, 5000, async () => {
     const head = await readHead(), where = at(head);
     const [[fact], [nonce]] = await Promise.all([readContracts(chain, [address], { at: where }), chain.batch([["eth_getTransactionCount", [address, where]]])]);
-    if (fact.balance === undefined || paddedQuantity(nonce) === null || fact.code === undefined) throw unavailable();
+    if (fact.balance === undefined || paddedQuantity(nonce) === null || fact.code === undefined) throw new ChainUnavailableError();
     const result = { head, balance: fact.balance, nonce: BigInt(nonce).toString(), size: fact.code.length / 2 - 1, proxy: null };
     // An unread slot is not "no proxy".
-    if (result.size && fact.unread) throw unavailable();
+    if (result.size && fact.unread) throw new ChainUnavailableError();
     if (result.size && fact.implementation) result.proxy = { type: fact.proxyType, address: fact.implementation };
     return result;
   });
@@ -169,7 +169,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
         if (value) items.push({ token, token_id: null, token_instance: null, value: value.toString(), _ink_source: "node" });
       });
     }
-    if (unread === list.length) throw unavailable();
+    if (unread === list.length) throw new ChainUnavailableError();
     const worth = item => {
       const price = item.token.exchange_rate == null ? NaN : Number(item.token.exchange_rate), decimals = item.token.decimals == null ? NaN : Number(item.token.decimals);
       const fiat = Number(item.value) / 10 ** decimals * price;

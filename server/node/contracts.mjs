@@ -14,6 +14,7 @@
 import path from "node:path";
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
+import { ChainUnavailableError } from "../chain-reader.mjs";
 import { isAddress } from "../chain-values.mjs";
 import { createSearch } from "../search-query.mjs";
 import { verificationDestination } from "../source-verification.mjs";
@@ -142,7 +143,7 @@ export function createContractsFamily(dependencies) {
     if (!error && indexSource.usable(`${explorerApi}/${suffix}`)) return undefined;
     if (source.status === "rejected") throw source.reason;
     if (node.status === "rejected") throw node.reason;
-    if (fact.code === undefined) throw new Error("Data source unavailable");
+    if (fact.code === undefined) throw new ChainUnavailableError();
     if (fact.code === "0x") throw new UpstreamHttpError(404);
     return unverifiedContract(fact, await implementationName());
   }
