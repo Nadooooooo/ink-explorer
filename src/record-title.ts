@@ -15,7 +15,8 @@ export function documentName(value: unknown) {
 
 // A tab and a search result show little: the whole title stays within 90 letters.
 export const namedTitle = (name: string, title: string) => name ? `${shorten(name, Math.max(16, 87 - [...title].length))} · ${title}` : title;
-export const namedDescription = (name: string, description: string) => name ? `${name} · ${description}` : description;
+// A search result shows about 160 letters of a description: with the name, the whole stays within 180.
+export const namedDescription = (name: string, description: string) => name ? `${shorten(name, Math.max(16, 177 - [...description].length))} · ${description}` : description;
 
 export const tokenTitle = (token: {name?: string | null; symbol?: string | null} | null | undefined) =>
   token?.name && token.symbol && token.symbol !== token.name ? `${token.name} (${token.symbol})` : token?.name || token?.symbol;

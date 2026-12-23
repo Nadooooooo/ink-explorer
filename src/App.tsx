@@ -2286,9 +2286,10 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
               ? t("smartContract").toUpperCase()
               : t("address").toUpperCase()
         }
-        title={pool ? `${pool.base_token_symbol} / ${pool.quote_token_symbol}` : name || short(id)}
+        title={pool ? `${pool.base_token_symbol} / ${pool.quote_token_symbol}` : name || short(address.hash)}
         identifier={!pool && !name}
-        subtitle={id}
+        // The profile states the address with its checksum, whatever the letter case of the link that led here.
+        subtitle={address.hash}
         status={
           <>
             {address?.is_scam && <StatusPill ok={false}>{t("Flagged")}</StatusPill>}
