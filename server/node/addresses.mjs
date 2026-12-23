@@ -205,7 +205,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
       transactions_sent: state.size === 0 || state.proxy?.type === "eip7702" ? state.nonce : null, _ink_source: "node" };
   }
 
-  const KNOWN_TOKENS = 1000, BALANCE_BATCH = 250;
+  const KNOWN_TOKENS = 1000, BALANCE_BATCH = 250, BATCHES_AT_ONCE = 2;
   // Some tokens report the same balance for every address, to look like a gift. Nobody has the key of
   // this address, so a token that gives it a balance says nothing about its holders.
   const NOBODY = BALANCE_OF + zeroPadValue(`0x${id("ink-explorer: an address nobody holds").slice(-40)}`, 32).slice(2);
@@ -229,10 +229,11 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     if (!list.length) return null;
     const head = await readHead(), data = BALANCE_OF + zeroPadValue(address, 32).slice(2), items = [];
     let unread = 0;
-    for (let start = 0; start < list.length; start += BALANCE_BATCH) {
-      const part = list.slice(start, start + BALANCE_BATCH);
-      const answers = await chain.batch(part.map(token => ["eth_call", [{ to: token.address_hash, data, gas: "0x7a120" }, at(head)]]));
-      part.forEach((token, index) => {
+    const parts = Array.from({ length: Math.ceil(list.length / BALANCE_BATCH) }, (_, index) => list.slice(index * BALANCE_BATCH, (index + 1) * BALANCE_BATCH));
+    const read = part => chain.batch(part.map(token => ["eth_call", [{ to: token.address_hash, data, gas: "0x7a120" }, at(head)]]));
+    for (let start = 0; start < parts.length; start += BATCHES_AT_ONCE) {
+      const group = parts.slice(start, start + BATCHES_AT_ONCE), answers = (await Promise.all(group.map(read))).flat();
+      group.flat().forEach((token, index) => {
         const answer = answers[index];
         if (typeof answer !== "string" || !WORD.test(answer)) { unread++; return; }
         const value = BigInt(answer);

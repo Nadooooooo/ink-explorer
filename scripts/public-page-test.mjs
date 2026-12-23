@@ -8,7 +8,7 @@ import handler from "../api/page.mjs";
 import { documentHeaders, renderPage, robotsText, sitemapXml } from "../server/page-document.mjs";
 import { prepareVercel } from "./prepare-vercel.mjs";
 import { assertPublicSitemap } from "./assert-public-sitemap.mjs";
-import { explorerToolPrefetchMarker } from "./explorer-tool-prefetch.mjs";
+import { explorerToolPrefetchMarker, localeScriptsMarker } from "./explorer-tool-prefetch.mjs";
 
 const locales = ["en", "zh", "hi", "es", "fr", "ar", "bn", "pt", "ru", "ja"];
 const catalogues = Object.fromEntries(await Promise.all(locales.map(async language => [language, JSON.parse(await readFile(new URL(`../src/locales/${language}.json`, import.meta.url), "utf8"))])));
@@ -46,6 +46,18 @@ test("tool documents prefetch only the route chunk and its additional static dep
       const hints = [...html.matchAll(/<link rel="prefetch" as="script" crossorigin="anonymous" href="([^"]+)" \/>/g)].map(match => match[1]);
       assert.deepEqual(hints, routes.includes(route) ? expected : [], route);
     }
+  }
+});
+
+test("a document names the message file of its own language, and none in English", () => {
+  const chunk = (fileName, facadeModuleId, isEntry = false) => ({ type: "chunk", fileName, facadeModuleId, isEntry, moduleIds: [], imports: [] });
+  const bundle = { a: chunk("assets/index-a1.js", "/project/src/main.tsx", true), b: chunk("assets/module-fr-b2.js", "/project/src/locales/fr.json"), c: chunk("assets/module-ar-c3.js", "/project/src/locales/ar.json") };
+  assert.throws(() => localeScriptsMarker({ a: bundle.a }), /message files/);
+  const input = template.replace("</head>", localeScriptsMarker(bundle) + "</head>");
+  for (const [language, file] of [["fr", "/assets/module-fr-b2.js"], ["ar", "/assets/module-ar-c3.js"], ["en"], ["xx"]]) for (const basePath of ["", "/testnet"]) {
+    const url = new URL(`/blocks?lang=${language}`, "https://explorer.example"), html = renderPage(input, url, { origin: url.origin, basePath }).body.toString();
+    assert(!html.includes("ink-locale-scripts"), "Build metadata must be consumed on every route");
+    assert.deepEqual([...html.matchAll(/<link rel="prefetch" as="script" crossorigin="anonymous" href="([^"]+)" \/>/g)].map(match => match[1]), file ? [file] : []);
   }
 });
 

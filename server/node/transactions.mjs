@@ -214,6 +214,10 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
   async function recentTransfers(params, signal) {
     const standards = standardsOf(params), before = transferPosition(params, -1);
     if (!standards || before === undefined || !only(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
+    // Kept as the list of transactions is: the newest page for two seconds, a deep one longer.
+    return cached(`node:token-transfers?${params}`, before ? 30000 : 2000, () => readRecentTransfers(standards, before, signal));
+  }
+  async function readRecentTransfers(standards, before, signal) {
     const head = await currentHead({ chain, chainId, now }, signal);
     let height = Math.min(head.number, before ? before[0] : Infinity), size = 10, reads = 0, ended = false;
     const movements = [];

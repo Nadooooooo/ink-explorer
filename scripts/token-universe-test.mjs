@@ -89,6 +89,21 @@ test("a failing or emptied source keeps the list it gave before, and old prices 
   assert.ok(list.every(token => token.exchange_rate === null && token.volume_24h === null && token.circulating_market_cap === null));
 });
 
+test("the list is built once for all its readers, again when its data or the age of its prices changes, and nobody can edit it", async () => {
+  const { universe, state } = world({ contracts: { [address(1)]: erc20("Alpha", "ALP"), [address(2)]: erc20("Beta", "BET") }, pages: [{ items: [pool(7, address(1), address(2))] }] });
+  await universe.refresh();
+  const list = await universe.list();
+  assert.strictEqual(await universe.list(), list);
+  assert.throws(() => { list[0].name = "Edited"; }, TypeError);
+  assert.throws(() => list.push({}), TypeError);
+  state.contracts[address(1)].supply = uint(500n * 10n ** 18n);
+  await universe.refresh();
+  assert.equal((await universe.list()).find(token => token.name === "Alpha").total_supply, String(500n * 10n ** 18n));
+  // The service is silent: the prices leave the list although no refresh changed it.
+  state.pages = [new Error("offline")]; state.clock += 15 * 60000;
+  assert.equal((await universe.list()).find(token => token.name === "Alpha").exchange_rate, null);
+});
+
 test("nothing answers: an empty list, never an exception", async () => {
   const { universe, state } = world({ pages: [new Error("offline")] });
   state.down = true;
