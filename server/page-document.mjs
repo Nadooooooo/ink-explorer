@@ -1,5 +1,5 @@
 import { canonicalExplorerPath, pageStructuredData, parseExplorerPath, socialPageMetadata, usesExplorerTools } from "../src/page-seo.ts";
-import { defaultPageMetadata, notFoundPageCopy } from "../src/page-metadata.ts";
+import { defaultPageMetadata, explorerPageMetadata, notFoundPageCopy } from "../src/page-metadata.ts";
 import { ecosystemAppId } from "../src/ink-ecosystem-route.ts";
 import ecosystemIndex from "../src/ink-ecosystem-index.json" with { type: "json" };
 import localeMeta from "../src/locales/meta.json" with { type: "json" };
@@ -15,6 +15,26 @@ export const documentHeaders = {
 };
 
 const supportedLanguages = localeMeta.locales;
+
+// The API server and the Vercel function render a page without the message catalogue in memory. They
+// read the one the build writes for the browser, once per language. The edge worker has no file
+// system: it brings its own translated metadata, so nothing is looked up there.
+const catalogues = new Map();
+function catalogue(language) {
+  if (!catalogues.has(language)) {
+    let messages = null;
+    try {
+      const { readFileSync } = globalThis.process.getBuiltinModule("node:fs");
+      messages = JSON.parse(readFileSync(new URL(`../src/locales/${language}.json`, import.meta.url), "utf8"));
+    } catch { /* No catalogue here: the English texts remain. */ }
+    catalogues.set(language, messages);
+  }
+  return catalogues.get(language);
+}
+function translatedMetadata(requestUrl, basePath, language) {
+  const messages = language === "en" ? null : catalogue(language);
+  return messages && explorerPageMetadata(requestUrl, { basePath, locale: language, translate: key => messages[key] ?? key });
+}
 const sitemapPaths = [
   "/",
   "/blocks",
@@ -60,7 +80,7 @@ export function renderPage(template, requestUrl, { origin, basePath = "", metada
   const defaultMetadata = defaultPageMetadata(requestUrl.pathname, basePath).map(value => value.replaceAll("Ink Mainnet", networkName));
   const missing = defaultMetadata[0].startsWith("Page not found");
   const [missingHeading, missingDescription] = notFoundPageCopy(language);
-  const [rawTitle, description] = missing ? [`${missingHeading} — Ink Explorer`, missingDescription] : metadata || defaultMetadata;
+  const [rawTitle, description] = missing ? [`${missingHeading} — Ink Explorer`, missingDescription] : metadata || translatedMetadata(requestUrl, basePath, language) || defaultMetadata;
   // Distinct Mainnet and Sepolia URLs need distinct titles in both the HTTP
   // shell and browser metadata, even when the translated route label is shared.
   const title = basePath === "/testnet" && !rawTitle.includes(networkName)

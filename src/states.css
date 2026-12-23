@@ -1,0 +1,41 @@
+/* A section whose only source, the index, is closed. Nothing is broken: neutral surface, no red. */
+.error-state.index-closed { border-color:var(--line); background:var(--surface-panel); color:var(--ink); }
+.error-state.index-closed > svg { flex:none; color:var(--purple); }
+.error-state.index-closed p { color:var(--muted); }
+.error-state.index-closed > div { max-width:58ch; }
+.error-state.index-closed strong { font-size:16px; }
+.error-state.index-closed:not(.compact) p { font-size:14px; line-height:1.6; }
+main .error-state.index-closed:not(.compact) { min-height:260px; }
+
+/* The next sections of the same page say it in one line. */
+main .error-state.index-closed.compact { min-height:0; padding:12px 16px; flex-flow:row nowrap; justify-content:flex-start; gap:12px; text-align:start; }
+.error-state.index-closed.compact > svg { width:20px; height:20px; }
+.error-state.index-closed.compact p { flex:1 1 auto; min-width:0; margin:0; font-size:13px; line-height:1.5; }
+.error-state.index-closed button { border-color:var(--line); color:var(--purple); }
+.error-state.index-closed button:hover { background:var(--surface-hover); }
+.error-state.index-closed.compact button { flex:none; margin:0; }
+.requested-record { margin:0 0 16px; color:var(--muted); font-size:14px; overflow-wrap:anywhere; }
+
+/* Where the values come from, on the network page. */
+.data-sources { margin-block:24px; padding:24px; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--surface-panel); box-shadow:var(--shadow-panel); }
+.data-sources h2 { margin:0; font-size:18px; line-height:1.4; }
+.data-sources dl { margin:12px 0 0; }
+.data-sources dl > div { display:grid; grid-template-columns:minmax(180px,.4fr) 1fr; gap:8px 24px; align-items:center; padding-block:16px; border-block-start:1px solid var(--line); }
+.data-sources dl > div:first-child { border:0; }
+.data-sources dl > div:last-child { padding-block-end:0; }
+.data-sources dt { display:flex; align-items:center; gap:10px; margin:0; font-size:14px; font-weight:600; color:var(--ink); }
+.data-sources dt svg { flex:none; width:20px; height:20px; color:var(--purple); }
+.data-sources dd { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0; }
+.data-sources dd p { margin:0; color:var(--muted); font-size:14px; line-height:1.6; }
+.data-sources dd small { display:block; font-size:12px; color:var(--muted); }
+.data-sources dd .status { flex:none; }
+.data-sources .status.idle i { background:currentColor; }
+.site-footer .footer-sources { flex-basis:100%; display:flex; align-items:center; gap:10px; color:var(--muted); }
+.site-footer .footer-sources > svg { flex:none; width:16px; height:16px; }
+.site-footer .footer-sources > p { margin:0; font-size:12px; line-height:1.6; }
+.site-footer .footer-sources a { display:inline; min-height:0; font-size:inherit; text-decoration:underline; text-underline-offset:3px; }
+@media (max-width:760px) {
+  .data-sources { padding:18px; }
+  .data-sources dl > div { grid-template-columns:1fr; }
+  .data-sources dd { flex-wrap:wrap; gap:10px; }
+}

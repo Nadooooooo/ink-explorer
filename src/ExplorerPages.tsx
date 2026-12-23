@@ -17,6 +17,7 @@ import { EntityMark } from "./EntityMark";
 import { labelOf } from "./entity-label";
 import { requestJson, FILTER_TIMEOUT } from "./api-request";
 import { downloadCsv } from "./activity-data";
+import { isIndexUnavailable } from "./ErrorState";
 import { labelled, percent } from "./label";
 
 type Row = Record<string, any>;
@@ -121,7 +122,7 @@ function List({
       className={`table-shell explorer-list explorer-list-${props.page}`}
       aria-busy={state.data === undefined && !state.error}
     >
-      <div className="table-toolbar">
+      {!isIndexUnavailable(listError, props.t) && <div className="table-toolbar">
         <span>
           {props.t("Page")} {position + 1}
         </span>
@@ -144,7 +145,7 @@ function List({
         >
           <Download size={16} aria-hidden="true" /> CSV
         </button>
-      </div>
+      </div>}
       <State {...state} error={listError} t={props.t}>
         {visibleItems.length ? (
           visibleItems.map((item: Row, index: number) => (
@@ -252,6 +253,8 @@ function Accounts(props: ExplorerPageProps) {
 }
 
 function RecordCount({ state, label, t }: { state: ReturnType<typeof useData>; label: string; t: ExplorerPageProps["t"] }) {
+  // The list under the count tells the same closure, with its retry.
+  if (isIndexUnavailable(state.error, t)) return null;
   return <div className="explorer-count" aria-live="polite">
     <span>{labelled(label)}{state.data === undefined && !state.error ? t("loadingRecords") : integer(state.data)}</span>
     {state.error && <><span role="alert">{state.error}</span><button className="text-link" onClick={state.retry}>{t("retry")}</button></>}
@@ -323,6 +326,10 @@ function Batches(props: ExplorerPageProps) {
   );
 }
 
+/** Which record was asked for, while the closed index cannot show it. */
+const Requested = ({ error, props }: { error: string; props: ExplorerPageProps }) => isIndexUnavailable(error, props.t)
+  ? <p className="requested-record mono"><bdi dir="ltr">{props.page === "op" ? props.id : `#${integer(props.id)}`}</bdi></p> : null;
+
 function Batch(props: ExplorerPageProps) {
   const state = useData(props, `/explorer/optimism/batches/${props.id}`);
   const [tab, setTab] = useState(() =>
@@ -333,6 +340,7 @@ function Batch(props: ExplorerPageProps) {
   const item = state.data;
   return (
     <Page title="Transaction batch" props={props}>
+      <Requested error={state.error} props={props}/>
       <State {...state} t={props.t}>
         <dl className="explorer-detail">
           <Field label={props.t("Batch ID")}>{integer(props.id)}</Field>
@@ -485,6 +493,7 @@ function Operation(props: ExplorerPageProps) {
   const address = (value: any) => <Party value={value} props={props} full/>;
   return (
     <Page title="User operation" props={props}>
+      <Requested error={state.error} props={props}/>
       <State {...state} t={props.t}>
         {props.tabs(tab, [["details", props.t("overview")], ["transfers", props.t("Token transfers")], ["logs", props.t("logs")], ["raw", props.t("Raw operation")]], setTab)}
         {tab === "details" && (

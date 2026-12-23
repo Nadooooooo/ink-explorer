@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { initialBuildAssets } from "./initial-build-assets.mjs";
 import {AbiCoder} from 'ethers';
+import { checkActivity, checkIndexOnly, checkOverview, checkSources, checkStats } from './monitor-checks.mjs';
 
 if (!process.env.BASE_URL) throw new Error("BASE_URL must explicitly identify the deployment to test");
 const base = new URL(process.env.BASE_URL);
@@ -136,6 +137,46 @@ for (const [prefix, chainId] of [["", 57073], ["/testnet", 763373]]) {
     assert.equal(network.derivation?.synced, true);
     return { chainId, head: network.head, sampledAt: network.sampledAt, online: network.online, synced: network.synced, stale: network.stale, derivationReady: network.derivation.online && network.derivation.synced };
   });
+  // The index may be closed to programs for days. What our node answers must stay whole meanwhile,
+  // and what only the index knows must say so instead of failing with an unexplained error.
+  const api = async route => {
+    const { response, bytes } = await get(`${prefix}/api/${route}`);
+    let data = null;
+    try { data = JSON.parse(String(bytes)); } catch { /* the status below tells the failure */ }
+    return { status: response.status, retryAfter: response.headers.get("retry-after"), freshness: response.headers.get("x-ink-data-status"), data };
+  };
+  let head, index;
+  await check(`data sources ${chainId}`, async () => {
+    const { status, data } = await api("sources");
+    assert.equal(status, 200);
+    index = checkSources(data);
+    head = data.node.head;
+    assert.equal(data.node.synced, true, "Local node not synced");
+    return index;
+  });
+  for (const [route, verify] of [["overview", checkOverview], ["explorer/blocks", checkActivity], ["explorer/transactions", checkActivity], ["explorer/stats", checkStats]])
+    await check(`node-backed ${prefix}/api/${route}`, async () => {
+      const { status, freshness, data } = await api(route);
+      assert.equal(status, 200, `HTTP ${status}, whatever the state of the index (${index?.state ?? "unread"})`);
+      const details = verify(data, { chainId, head });
+      assert(!freshness || freshness === "fresh", `Data source ${freshness}`);
+      return details;
+    });
+  for (const route of ["explorer/optimism/batches", "explorer/addresses/0x4200000000000000000000000000000000000006/transactions"])
+    await check(`index-only ${prefix}/api/${route}`, async () => {
+      const answer = await api(route);
+      // The state may have changed since it was read: the route itself may be what found the index closed.
+      const state = answer.status === 200 ? index?.state : (await api("sources")).data?.index?.state;
+      return checkIndexOnly(answer, state);
+    });
+  for (const [route, lang] of [["/block/1", ""], ["/address/0x4200000000000000000000000000000000000006", ""], ["/token/0x4200000000000000000000000000000000000006", ""], ["/blocks", "fr"]])
+    await check(`record document ${prefix}${route}${lang && `?lang=${lang}`}`, async () => {
+      const read = async language => { const { response, bytes } = await get(`${prefix}${route}${language && `?lang=${language}`}`); return { status: response.status, title: String(bytes).match(/<title>([^<]+)<\/title>/)?.[1] }; };
+      const page = await read(lang);
+      assert.equal(page.status, 200);
+      if (lang) assert.notEqual(page.title, (await read("en")).title, "Document title not translated");
+      return page;
+    });
   await check(`QR remains disabled ${chainId}`, async () => {
     const { response, bytes } = await get(`${prefix}/api/wallet/config`);
     assert.equal(response.status, 200);
