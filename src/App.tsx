@@ -1058,6 +1058,8 @@ function StatusPill({ ok, children }: { ok: boolean; children: ReactNode }) {
 
 function Method({ tx }: { tx: AnyRow }) {
   const type = tx.method || tx.transaction_types?.[0] || "transfer";
+  // Four raw bytes are not a name: they look different, and the hint says what they are.
+  if (/^0x[\da-f]{8}$/i.test(type)) return <span className="method method-selector" title={tf("methodSelector", { selector: type })}>{type}</span>;
   return <span className="method" title={String(type).replaceAll("_", " ")}>{String(type).replaceAll("_", " ")}</span>;
 }
 
@@ -1972,6 +1974,7 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
       />
       {replaced && <p className="notice transaction-follow-notice" role="status">{t("transactionReorganized")}</p>}
       {checking && !replaced && <p className="notice transaction-follow-notice" role="status">{t("transactionInclusionChecking")}</p>}
+      {tx._ink_receipt === "unavailable" && tx.status == null && !replaced && !checking && <p className="notice transaction-follow-notice" role="status">{t("receiptUnavailable")}</p>}
       {error && <p className="notice transaction-follow-notice" role="status">{t("transactionRefreshUnavailable")} <button className="text-link" onClick={retry}>{t("retry")}</button></p>}
       <SectionTabs value={tab} onChange={setTab} items={[
         ["overview", t("overview")], ["transfers", t("transfers")],

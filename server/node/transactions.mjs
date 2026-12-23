@@ -278,7 +278,8 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     // Many readers open the same page: the newest one is read again after two seconds, a deep one stays longer.
     return cached(`node:transactions?${params}`, place ? 30000 : 2000, async () => {
       const page = await scan.page({ head: await currentHead({ chain, chainId, now }, signal), before: place && { block_number: place[0], transaction_index: place[1] }, limit: PAGE, ...filter, softDeadline: now() + 8000, signal });
-      return { items: await records(page.items.map(item => ({ ...item, head: page.head })), signal), next_page_params: page.next && { block_number: page.next.block_number, index: page.next.transaction_index } };
+      return { items: await records(page.items.map(item => ({ ...item, head: page.head })), signal), next_page_params: page.next && (page.items.length === PAGE ? { block_number: integer(page.items.at(-1).block.number), index: integer(page.items.at(-1).tx.transactionIndex) }
+        : { block_number: page.next.block_number, index: page.next.transaction_index }) };
     });
   }
 
