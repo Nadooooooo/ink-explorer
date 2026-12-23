@@ -14,6 +14,7 @@ import { blockHeader, lastBlockAt } from "../transaction-walk.mjs";
 import { ChainUnavailableError, createChainScan, currentHead } from "./chain-scan.mjs";
 import { decodeEvent, LOG_WINDOW, logTransfers, logUserOperation, transferKind, transferStandard, transferTopics } from "./event-logs.mjs";
 import { createPartyBook, party } from "./parties.mjs";
+import { onlyKnown, position } from "./query.mjs";
 
 const PAGE = 50;
 const STANDARDS = ["ERC-20", "ERC-721", "ERC-1155"];
@@ -37,13 +38,6 @@ function methodOf(tx, tokens) {
   return isL1Attributes(tx) && L1_ATTRIBUTES[selector] || TOKEN_METHODS[tokens.get(tx.to.toLowerCase())?.type]?.[selector] || selector;
 }
 
-/** A page position from the parameters of the index: both parts, or neither. undefined: not understood. */
-function position(params, names) {
-  const values = names.map(name => params.get(name));
-  if (values.every(value => value === null)) return null;
-  return values.every(value => /^\d{1,15}$/.test(value ?? "")) ? values.map(Number) : undefined;
-}
-const only = (params, names) => [...params.keys()].every(key => names.includes(key));
 function standardsOf(params) {
   const wanted = params.get("type") ? params.get("type").split(",").map(value => value.trim()) : STANDARDS;
   return wanted.every(value => STANDARDS.includes(value)) ? wanted : null;
@@ -134,7 +128,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
 
   async function logs(id, params, signal) {
     const after = position(params, ["block_number", "index"]);
-    if (after === undefined || !only(params, ["block_number", "index", "items_count"])) return undefined;
+    if (after === undefined || !onlyKnown(params, ["block_number", "index", "items_count"])) return undefined;
     const { tx, block, receipt } = await settledDetail(id, signal);
     if (!block) return { items: [], next_page_params: null };
     const rest = receipt.logs.filter(log => !after || integer(log.logIndex) > after[1]), page = rest.slice(0, PAGE);
@@ -199,7 +193,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
 
   async function transactionTransfers(id, params, signal) {
     const standards = standardsOf(params), after = transferPosition(params, Infinity);
-    if (!standards || after === undefined || !only(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
+    if (!standards || after === undefined || !onlyKnown(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
     const { tx, block, receipt } = await settledDetail(id, signal);
     if (!block) return { items: [], next_page_params: null };
     const identity = blockIdentity(block), method = methodOf(tx, await book.knownTokens());
@@ -213,7 +207,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
   // tells the page to say so: the end of this list is not the beginning of the chain.
   async function recentTransfers(params, signal) {
     const standards = standardsOf(params), before = transferPosition(params, -1);
-    if (!standards || before === undefined || !only(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
+    if (!standards || before === undefined || !onlyKnown(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
     // Kept as the list of transactions is: the newest page for two seconds, a deep one longer.
     return cached(`node:token-transfers?${params}`, before ? 30000 : 2000, () => readRecentTransfers(standards, before, signal));
   }
@@ -258,7 +252,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
 
   async function operations(params, signal) {
     const id = params.get("transaction_hash");
-    if (!isHash(id) || !only(params, ["transaction_hash"])) return undefined;
+    if (!isHash(id) || !onlyKnown(params, ["transaction_hash"])) return undefined;
     const { tx, block, receipt } = await settledDetail(id.toLowerCase(), signal);
     const found = block ? receipt.logs.map(logUserOperation).map((item, index) => item && { ...item, entry: receipt.logs[index].address }).filter(item => item !== null) : [];
     if (found.includes(undefined)) return undefined;
@@ -272,7 +266,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
 
   /** What each filter of the list means on the chain; null when the node cannot honour one of them exactly. */
   function listFilter(params) {
-    if (!only(params, ["block_number", "index", "items_count", "filter", "type", "method"]) || params.has("filter") && params.get("filter") !== "validated") return null;
+    if (!onlyKnown(params, ["block_number", "index", "items_count", "filter", "type", "method"]) || params.has("filter") && params.get("filter") !== "validated") return null;
     const types = (params.get("type") || "").split(",").filter(Boolean), methods = (params.get("method") || "").toLowerCase().split(",").filter(Boolean);
     if (types.some(type => !["coin_transfer", "contract_creation"].includes(type)) || methods.some(method => !/^0x[\da-f]{8}$/.test(method))) return null;
     if (!types.length && !methods.length) return {};

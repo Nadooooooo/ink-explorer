@@ -10,6 +10,7 @@ import { verifyAddressBalance } from "../address-balance.mjs";
 import { isAddress, isData, isHash, isoTime, paddedQuantity, toHex, WETH } from "../chain-values.mjs";
 import { decodeEvent, LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind } from "./event-logs.mjs";
 import { readContracts } from "./proxies.mjs";
+import { onlyKnown, position } from "./query.mjs";
 
 const PAGE = 50;
 const unavailable = () => new Error("Data source unavailable");
@@ -61,13 +62,6 @@ function readLog(log) {
   return { address: getAddress(log.address), topics, data: log.data, block: Number(log.blockNumber), index: Number(log.logIndex), blockHash: log.blockHash, hash: log.transactionHash,
     timestamp: time === null ? null : isoTime(time) };
 }
-
-const cursorOf = params => {
-  const block = params.get("block_number"), index = params.get("index");
-  if (block === null && index === null) return null;
-  return /^\d{1,12}$/.test(block || "") && /^\d{1,9}$/.test(index || "") ? { block: Number(block), index: Number(index) } : undefined;
-};
-const onlyKnown = (params, names) => [...params.keys()].every(name => names.includes(name));
 
 export function createAddressesFamily({ chainId, chain, tokens, communityTags, cached, sourcify, now = Date.now }) {
   // A contract whose source Sourcify holds is verified. Unknown there is not "unverified" (another
@@ -210,8 +204,9 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
 
   /** A page of recent logs with the window it covers; undefined when only the index can answer. */
   async function recent(params, filters, keep, render) {
-    const before = cursorOf(params);
-    if (before === undefined) return undefined;
+    const place = position(params, ["block_number", "index"]);
+    if (place === undefined) return undefined;
+    const before = place && { block: place[0], index: place[1] };
     const head = await readHead(), found = await readRecentLogs(chain, { head: head.number, filters, keep, before });
     // A cursor older than the window was given by the index: only the index can continue from it.
     if (!found || before && before.block < found.from) return undefined;

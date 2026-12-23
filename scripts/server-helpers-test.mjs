@@ -4,6 +4,7 @@ import { boundedJson } from "../server/bounded-json.mjs";
 import { remember } from "../server/bounded-map.mjs";
 import { createChainReader } from "../server/chain-reader.mjs";
 import { isAddress, isData, isHash, isoTime, integer, paddedInteger, paddedQuantity, quantity, toHex, word, wordValue } from "../server/chain-values.mjs";
+import { onlyKnown, position } from "../server/node/query.mjs";
 import { createTransactionCore } from "../server/transaction-core.mjs";
 
 test("values of the chain are read exactly or not at all", () => {
@@ -60,4 +61,11 @@ test("the first record of a new transaction is read from bounded answers of the 
   assert.deepEqual([record.hash, record.block_number, record.status, record.value, record.timestamp], [id, 16, "ok", "5", "2023-11-14T22:13:19.000000Z"]);
   assert.equal(await read(() => endless().response), null);
   assert.equal(await read(() => new Response("busy", { status: 503 })), null);
+});
+
+test("a page position is whole, absent or not understood; an unknown parameter is seen", () => {
+  const read = query => position(new URLSearchParams(query), ["block_number", "index"]);
+  assert.deepEqual(read("block_number=12&index=0"), [12, 0]); assert.equal(read("filter=to"), null);
+  for (const query of ["block_number=12", "index=1", "block_number=-1&index=0", "block_number=1e3&index=0", `block_number=${"9".repeat(16)}&index=0`, "block_number=&index="]) assert.equal(read(query), undefined, query);
+  assert.equal(onlyKnown(new URLSearchParams("a=1&b=2"), ["a", "b"]), true); assert.equal(onlyKnown(new URLSearchParams("a=1&c=2"), ["a", "b"]), false);
 });
