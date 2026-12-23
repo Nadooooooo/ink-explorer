@@ -265,10 +265,11 @@ try {
         let clicked=false;
         const picker=await page.$('.section-picker select');
         if(picker && await picker.evaluate(el=>el.getClientRects().length>0)) {
-          const value=await picker.evaluate((el,label)=>[...el.options].find(option=>option.textContent.trim()===label)?.value,action);
+          // A section whose only source is the closed index carries a mark after its label.
+          const value=await picker.evaluate((el,label)=>[...el.options].find(option=>option.textContent.trim()===label || option.textContent.trim().startsWith(label+' · '))?.value,action);
           if(value){await page.select('.section-picker select',value);clicked=true;}
         } else for(const button of await page.$$('.tabs button')) {
-          if(await button.evaluate((el,label)=>el.textContent.trim()===label && el.getClientRects().length>0,action)){await button.click();clicked=true;break;}
+          if(await button.evaluate((el,label)=>(el.textContent.trim()===label || el.classList.contains('tab-unavailable') && el.firstChild?.textContent?.trim()===label) && el.getClientRects().length>0,action)){await button.click();clicked=true;break;}
         }
         if (!clicked)
           failures.push(
