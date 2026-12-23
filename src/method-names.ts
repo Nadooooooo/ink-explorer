@@ -110,11 +110,11 @@ const signatures: Record<string, string> = {
   "0x6fadcf72": "forward(address,bytes)",
 };
 
-export const isSelector = (value: unknown): value is string => typeof value === "string" && /^0x[\da-f]{8}$/i.test(value);
+export const isSelector = (value: unknown): boolean => typeof value === "string" && /^0x[\da-f]{8}$/i.test(value);
 
 /** The full signature behind a selector, or undefined when the table does not know it. */
 export function methodSignature(value: unknown): string | undefined {
-  const selector = isSelector(value) ? value.toLowerCase() : "";
+  const selector = isSelector(value) ? String(value).toLowerCase() : "";
   return Object.hasOwn(signatures, selector) ? signatures[selector] : undefined;
 }
 
