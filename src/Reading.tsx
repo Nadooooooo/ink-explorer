@@ -17,5 +17,5 @@ export function PendingValue({small = false, locale}: {small?: boolean; locale: 
 
 /** Stands for a value that is not shown: still being read, or not available. */
 export function MissingValue({locale, small = true}: {locale: Locale; small?: boolean}) {
-  return useContext(ReadingContext) ? <PendingValue small={small} locale={locale}/> : <>N/A</>;
+  return useContext(ReadingContext) ? <PendingValue small={small} locale={locale}/> : <span className="missing-value">N/A</span>;
 }

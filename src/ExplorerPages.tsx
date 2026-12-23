@@ -767,9 +767,7 @@ export function AssetFlows(props: ExplorerPageProps & { tx: Row }) {
     <section className="asset-flows">
       <h2>{props.t("Asset flows")}</h2>
       <p>
-        {props.t(
-          "Indexed native and token movements are shown separately. Execution fees are displayed in transaction details.",
-        )}
+        {props.t("assetFlowsNote")}
       </p>
       {nativeTransfer && from && to && (
         <article className="explorer-record">

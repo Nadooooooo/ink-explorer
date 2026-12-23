@@ -162,12 +162,17 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
   const row = (id, token) => ({ id, is_unique: token.type === "ERC-721" ? true : null, owner: null, metadata: null, image_url: null, animation_url: null, media_url: null,
     external_app_url: null, image_media_type: null, animation_media_type: null, media_type: null, thumbnails: null });
 
-  /** One page of a collection that lists its own tokens (ERC-721 Enumerable), newest first. */
-  async function instances(token, params, signal) {
-    if (token.type !== "ERC-721" || params.has("unique_token")) return undefined;
+  /** Whether a collection lists its own tokens (ERC-721 Enumerable). Kept, since a contract does not change its mind. */
+  async function enumerates(token, signal) {
     const to = token.address_hash;
+    if (token.type !== "ERC-721") return false;
     if (!enumerable.has(to)) remember(enumerable, to, integer(await chain.local("eth_call", [{ to, data: `0x01ffc9a7${"780e9d63".padEnd(64, "0")}` }, "latest"], signal).catch(error => { if (reverted(error)) return null; throw error; })) === 1n);
-    if (!enumerable.get(to) || !/^\d{1,15}$/.test(token.total_supply ?? "")) return undefined;
+    return enumerable.get(to) && /^\d{1,15}$/.test(token.total_supply ?? "");
+  }
+  /** One page of such a collection, newest first. */
+  async function instances(token, params, signal) {
+    if (params.has("unique_token") || !await enumerates(token, signal)) return undefined;
+    const to = token.address_hash;
     const total = Number(token.total_supply), start = params.has("token_index") ? whole(params.get("token_index")) : total;
     if (start === null) throw new UpstreamHttpError(422);
     const end = Math.min(start, total), first = Math.max(0, end - PAGE);
@@ -186,7 +191,9 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     let burned = [null, null];
     if (token.type === "ERC-20") burned = (await chain.batch([ZERO, DEAD].map(holder => ["eth_call", [{ to: token.address_hash, data: `0x70a08231${word(holder)}` }, "latest"]]), signal).catch(() => [])).map(integer);
     const known = burned.length === 2 && burned.every(value => value !== null), sum = known ? burned[0] + burned[1] : null, supply = token.total_supply === null ? null : BigInt(token.total_supply);
-    return { ...indexed(token), _ink_floor: tokens.floor, burned_supply: known ? String(sum) : null,
+    // Tells the page whether the list of items needs the index. null: the contract did not answer.
+    const listed = token.type === "ERC-20" ? {} : { _ink_enumerable: await enumerates(token, signal).catch(() => null) };
+    return { ...indexed(token), ...listed, _ink_floor: tokens.floor, burned_supply: known ? String(sum) : null,
       burn_address_balances: known ? [{ address_hash: ZERO, value: String(burned[0]) }, { address_hash: getAddress(DEAD), value: String(burned[1]) }] : null,
       calculated_circulating_supply: known && supply !== null && supply >= sum ? String(supply - sum) : null };
   }

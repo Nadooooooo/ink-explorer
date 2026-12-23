@@ -26,10 +26,10 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { checksum } from "../canonical-feed.mjs";
 import { decodeSymbol } from "../chain-facts.mjs";
-import { readEthPrice } from "./stats.mjs";
+import { createEtherPrice, WRAPPED_ETHER } from "./stats.mjs";
 import knownLogos from "../known-logos.json" with { type: "json" };
 
-const ADDRESS = /^0x[\da-f]{40}$/i, ZERO = `0x${"0".repeat(40)}`, WETH = "0x4200000000000000000000000000000000000006";
+const ADDRESS = /^0x[\da-f]{40}$/i, ZERO = `0x${"0".repeat(40)}`;
 export const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 export const TRANSFER_SINGLE = "0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62";
 export const TRANSFER_BATCH = "0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb";
@@ -119,7 +119,7 @@ export function readMarkets(pools, chainId) {
 /**
  * @param {object} dependencies  see `nodeDependencies` in server.mjs; `fetcher`, `now` and `pause` are for tests
  */
-export function createTokenUniverse({ chain, chainId, testnet = false, contractInfoApi, dataDir, withLogos = value => value, cached,
+export function createTokenUniverse({ chain, chainId, testnet = false, contractInfoApi, dataDir, withLogos = value => value, cached = (_key, _ttl, load) => load(),
   fetcher = fetch, now = Date.now, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), background = true, log = console.warn }) {
   const file = dataDir ? path.join(dataDir, `token-universe-${chainId}.json`) : null;
   const book = testnet ? [] : Object.keys(knownLogos).filter(address => address !== ZERO);
@@ -130,6 +130,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
   let built = null;
   const single = new Map(), waiting = new Map();
   let flushing = null, ready;
+  const etherPrice = createEtherPrice({ testnet, chain, cached, now });
   const listed = new Promise(resolve => { ready = resolve; });
 
   // ---- reading contracts ----
@@ -279,26 +280,24 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
 
   // ---- the token object ----
 
-  // Wrapped ether is ether: its price is the one in the page header, not that of a pool read minutes ago.
-  const etherPrice = () => testnet || !cached ? null : readEthPrice({ chain, cached, now }).catch(() => null);
-
   function token(address, facts, ether = null) {
     const market = now() - marketsAt < MARKET_LIFE ? markets.get(address) : undefined;
     // The service gives the value of the whole supply on Ink, not the price of one unit. The contract
     // gives that supply, read within the same refresh, so the division restores the pool's price.
     const supply = facts.supply && facts.decimals !== null ? Number(facts.supply) / 10 ** Number(facts.decimals) : 0;
-    const traded = market?.valuation && supply > 0 ? plain(market.valuation / supply) : null;
-    const price = address === WETH && ether ? ether : traded;
+    const traded = market?.valuation && supply > 0 ? market.valuation / supply : null;
+    // One WETH is redeemed for one ETH by its contract: it has the price of ETH in the page header, not that
+    // of a pool read minutes ago. When the feed is silent it has no price, like the header.
+    const wrapped = !testnet && address === WRAPPED_ETHER, price = wrapped ? ether : traded && plain(traded);
     return withLogos({ address_hash: checksum(address), name: facts.name, symbol: facts.symbol, decimals: facts.decimals, type: facts.type,
       icon_url: market?.icon ?? markets.get(address)?.icon ?? null, exchange_rate: price, total_supply: facts.supply, holders_count: null,
-      circulating_market_cap: traded && market.cap ? plain(market.cap * (Number(price) / Number(traded))) : null,
+      circulating_market_cap: price && traded && market.cap ? plain(wrapped ? market.cap / traded * Number(ether) : market.cap) : null,
       volume_24h: market?.volume > 0 ? plain(market.volume) : market?.volume === 0 ? "0" : null });
   }
 
   async function list() {
     try {
-      await known();
-      const ether = await etherPrice();
+      const [, ether] = await Promise.all([known(), etherPrice()]);
       // Market values are left out once they are old, and wrapped ether follows the price of ether,
       // although nothing else changed.
       const current = now() - marketsAt < MARKET_LIFE;
@@ -337,7 +336,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     if (typeof address !== "string" || !ADDRESS.test(address)) return null;
     restored ||= restore(); await restored;
     const key = address.toLowerCase(), facts = tokens.get(key)?.facts ?? await factsOf(key);
-    return facts ? token(key, facts, key === WETH ? await etherPrice() : null) : null;
+    return facts ? token(key, facts, key === WRAPPED_ETHER ? await etherPrice() : null) : null;
   }
   async function current(address) {
     const value = await get(address);

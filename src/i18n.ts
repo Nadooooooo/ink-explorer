@@ -1772,16 +1772,16 @@ const pageAliases: Record<string, string> = {
 };
 
 const chromeCopy: Record<Locale, Messages> = {
-  en: { explorerHome: "Ink Explorer home", sourceIndex: "Source · Ink index" },
-  zh: { explorerHome: "Ink Explorer 首页", sourceIndex: "来源 · Ink 索引" },
-  hi: { explorerHome: "Ink Explorer होम", sourceIndex: "स्रोत · Ink इंडेक्स" },
-  es: { explorerHome: "Inicio de Ink Explorer", sourceIndex: "Fuente · índice de Ink" },
-  fr: { explorerHome: "Accueil d’Ink Explorer", sourceIndex: "Source · index Ink" },
-  ar: { explorerHome: "الصفحة الرئيسية لـ Ink Explorer", sourceIndex: "المصدر · فهرس Ink" },
-  bn: { explorerHome: "Ink Explorer হোম", sourceIndex: "উৎস · Ink ইনডেক্স" },
-  pt: { explorerHome: "Início do Ink Explorer", sourceIndex: "Fonte · índice da Ink" },
-  ru: { explorerHome: "Главная Ink Explorer", sourceIndex: "Источник · индекс Ink" },
-  ja: { explorerHome: "Ink Explorer ホーム", sourceIndex: "出典 · Ink インデックス" },
+  en: { explorerHome: "Ink Explorer home" },
+  zh: { explorerHome: "Ink Explorer 首页" },
+  hi: { explorerHome: "Ink Explorer होम" },
+  es: { explorerHome: "Inicio de Ink Explorer" },
+  fr: { explorerHome: "Accueil d’Ink Explorer" },
+  ar: { explorerHome: "الصفحة الرئيسية لـ Ink Explorer" },
+  bn: { explorerHome: "Ink Explorer হোম" },
+  pt: { explorerHome: "Início do Ink Explorer" },
+  ru: { explorerHome: "Главная Ink Explorer" },
+  ja: { explorerHome: "Ink Explorer ホーム" },
 };
 
 const mobileCopy: Record<Locale, Messages> = {

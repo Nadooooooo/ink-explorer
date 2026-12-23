@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { Interface } from "ethers";
 import { createTokenUniverse, describeToken, readMarkets, TRANSFER } from "../server/node/token-universe.mjs";
 
 const CHAIN = 763373, address = digit => `0x${String(digit).repeat(40)}`;
@@ -33,7 +34,7 @@ function world({ contracts = {}, pages = [{ items: [] }], logs = [], head = 2000
   };
   const fetcher = async url => { state.requests.push(url); const page = state.pages[(state.requests.length - 1) % state.pages.length]; if (page instanceof Error) throw page; return new Response(typeof page === "string" ? page : JSON.stringify(page)); };
   const make = extra => createTokenUniverse({ chain, chainId: CHAIN, testnet: true, contractInfoApi: "https://pools.example", fetcher, now: () => state.clock, pause: async () => {}, background: false, log: () => {}, ...options, ...extra });
-  return { state, make, universe: make() };
+  return { state, chain, make, universe: make() };
 }
 const moved = (token, block) => ({ address: token, blockNumber: `0x${block.toString(16)}`, topics: [TRANSFER] });
 
@@ -70,7 +71,8 @@ test("wrapped ether shows the ether price of the page header, and its cap follow
   assert.equal((await priced.list()).find(item => item.symbol === "WETH").exchange_rate, "1600", "a new ether price rebuilds the kept list");
   const silent = make({ testnet: false, cached: async () => null });
   await silent.refresh();
-  assert.equal((await silent.get(weth)).exchange_rate, "2", "a silent feed leaves the pool's price");
+  const quiet = await silent.get(weth);
+  assert.deepEqual([quiet.exchange_rate, quiet.circulating_market_cap], [null, null], "a silent feed leaves no price, like the page header: never that of a pool");
 });
 
 test("a thin or untraded pool gives no price and no market cap", () => {
@@ -177,4 +179,29 @@ test("a contract is a token only on its own statements", () => {
   assert.equal(describeToken({ erc721: uint(1), erc1155: uint(1), invalid: uint(1) }), null);
   // Traded tokens whose units also mint pictures stay divisible tokens.
   assert.equal(describeToken({ ...erc20("Beast", "BEAST"), erc721: uint(1), invalid: uint(0) }).type, "ERC-20");
+});
+
+test("wrapped ETH has the ETH price of the page header, never that of a pool", async () => {
+  const weth = "0x4200000000000000000000000000000000000006", other = address(2);
+  const abi = new Interface(["function latestRoundData() view returns (uint80,int256,uint256,uint256,uint80)", "function decimals() view returns (uint8)", "function description() view returns (string)"]);
+  let answer = 150005000000n;
+  const { chain: node, make } = world({ testnet: false, contracts: { [weth]: erc20("Wrapped Ether", "WETH", 10n ** 18n), [other]: erc20("Other", "OTH") },
+    pages: [{ items: [pool(7, weth, other, { base_token_fully_diluted_valuation_usd: "1526.12", base_token_market_cap_usd: "1526.12" })] }],
+    cached: async (key, _ttl, load) => { assert.equal(key, "node-stats:price"); return load(); } });
+  // The feed is one more contract behind the same node.
+  const chain = { ...node, batch: async calls => {
+    const name = ["latestRoundData", "decimals", "description"].find(item => calls[0][1][0].data === abi.getFunction(item).selector);
+    if (!name || calls.length !== 3) return node.batch(calls);
+    if (answer === null) throw new Error("feed down");
+    return [abi.encodeFunctionResult("latestRoundData", [1, answer, 1_000_000, 1_000_000, 1]), abi.encodeFunctionResult("decimals", [8]), abi.encodeFunctionResult("description", ["ETH / USD"])];
+  } };
+  const priced = make({ chain });
+  await priced.refresh();
+  const find = async () => (await priced.list()).find(token => token.address_hash === weth);
+  assert.equal((await find()).exchange_rate, "1500.05");
+  assert.equal((await find()).circulating_market_cap, "1500.05");
+  assert.equal((await priced.get(weth)).exchange_rate, "1500.05");
+  assert.equal((await priced.get(other)).exchange_rate, "0.5", "other tokens keep the price of their pool");
+  answer = null;
+  assert.equal((await find()).exchange_rate, null, "no ETH price: no other price is put in its place");
 });

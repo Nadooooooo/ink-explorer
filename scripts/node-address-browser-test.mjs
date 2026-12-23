@@ -35,8 +35,10 @@ try {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 500 });
     const t = key => message(locale, key), errors = [];
     await ignoreDocumentRecord(context);
+    let index = "closed";
     await context.route("**/api/**", route => {
       const url = new URL(route.request().url()), fresh = { "x-ink-data-status": "fresh", "x-ink-data-fetched-at": new Date().toISOString(), date: new Date().toUTCString() };
+      if (url.pathname === "/api/sources") return route.fulfill({ headers: fresh, json: { node: { source: "node", head: 9999, synced: true }, index: { state: index, reason: index === "open" ? null : "challenge" } } });
       if (url.pathname.endsWith("/check")) return route.fulfill({ headers: fresh, json: null });
       if (/\/approvals\/0x[\da-f]{40}\/events$/.test(url.pathname)) return route.fulfill({ headers: fresh, json: { chainId: 57073, owner: account, items: [], from: 0, through: 9999, snapshot: 9999, next: null, complete: false, partial: true, source: "node", window: windowRead, pairs: { tokens: 100, spenders: 10, checked: 1000 } } });
       const value = url.pathname.startsWith("/api/explorer/") ? answer(url.pathname) : undefined;
@@ -58,6 +60,18 @@ try {
     assert.equal(await page.locator(".section-picker select").inputValue(), "overview", "the page opens on what is known");
     assert(seen.text.includes(t("addressSent")) && seen.text.includes(t("addressIndexGap")));
     assert.equal(seen.alerts, 0);
+    // The sections only the index fills say so before the click, in words and not by colour alone.
+    const only = ["transactions", "history", "userops", "nft", "internal-transactions"], marked = () => page.evaluate(words => ({
+      options: [...document.querySelectorAll(".section-picker option")].filter(option => option.textContent.includes(words)).map(option => option.value),
+      tabs: [...document.querySelectorAll(".section-navigation .tab-unavailable")].filter(tab => tab.textContent.includes(words) && tab.title && tab.querySelector("svg")).length,
+    }), t("tabUnavailable"));
+    await page.locator(".section-navigation .tab-unavailable").first().waitFor({ state: "attached" });
+    assert.deepEqual(await marked(), { options: only, tabs: only.length });
+    index = "open";
+    await open(account, "", ".address-summary");
+    await page.waitForTimeout(500);
+    assert.deepEqual(await marked(), { options: [], tabs: 0 }, "nothing is marked while the index answers");
+    index = "closed";
     seen = await open(contract, "", ".address-index-gap");
     assert(seen.text.includes(t("addressCodeSize")) && seen.text.includes("EIP-1967") && seen.text.includes(t("contractIndexGap")));
     assert(!seen.text.includes(t("addressSent")), "a contract sends no transaction");

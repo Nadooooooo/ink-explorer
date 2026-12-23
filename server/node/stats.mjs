@@ -35,6 +35,31 @@ export function feedPrice([round, decimals, description], now = Date.now()) {
 }
 
 /**
+ * The ETH price every page shows: the header, wrapped ETH and balances in dollars read this one value.
+ * One cached entry for all of them. The test network's coin has no price.
+ */
+export const createEtherPrice = ({ testnet, chain, cached, now = Date.now }) => signal => testnet ? Promise.resolve(null)
+  : cached("node-stats:price", 30000, async () => {
+    const calls = ["latestRoundData", "decimals", "description"].map(name => ["eth_call", [{ to: PRICE_FEED, data: feed.encodeFunctionData(name) }, "latest"]]);
+    // A failure is kept like an answer: the feed is not asked again for every visitor.
+    return chain.batch(calls, signal).then(answers => feedPrice(answers, now()), () => null);
+  });
+
+export const WRAPPED_ETHER = "0x4200000000000000000000000000000000000006";
+/** The index has its own price for ETH: its answers take the one the rest of the site shows. Changes `value`. */
+export function applyEtherPrice(value, price) {
+  let seen = 0;
+  const visit = (item, depth) => {
+    if (!item || typeof item !== "object" || depth > 8 || seen++ > 20000) return;
+    const priced = !Array.isArray(item) && "exchange_rate" in item && ("coin_balance" in item || String(item.address_hash).toLowerCase() === WRAPPED_ETHER);
+    if (priced) item.exchange_rate = price;
+    for (const entry of Array.isArray(item) ? item : Object.values(item)) if (entry && typeof entry === "object") visit(entry, depth + 1);
+  };
+  visit(value, 0);
+  return value;
+}
+
+/**
  * Prices paid lately: the base fee of the next block plus a tip. The tip is the median, over the last
  * blocks where somebody paid one, of the 35th, 60th and 90th percentile of the tips in the block.
  */
@@ -60,15 +85,6 @@ export function blockTime(blocks) {
   return Number.isFinite(span) && span > 0 && steps > 0 ? Math.round(span / steps) : null;
 }
 
-/**
- * The ETH price of the page header, read at most every 30 seconds whoever asks: wrapped ether shows the
- * same one in the token list. Null when the feed cannot be read.
- */
-export function readEthPrice({ chain, cached, now = Date.now }, signal) {
-  return cached("node-stats:price", 30000, () => chain.batch(["latestRoundData", "decimals", "description"].map(name => ["eth_call", [{ to: PRICE_FEED, data: feed.encodeFunctionData(name) }, "latest"]]), signal)
-    .then(answers => feedPrice(answers, now())).catch(() => null));
-}
-
 export function createStatsFamily({ testnet, chain, live, cached, fetchJson, statsApi, now = Date.now }) {
   // A source that failed is not asked again for every visitor, and its absence is what gets cached: never an older value.
   const part = (key, ttl, loader) => cached(`node-stats:${key}`, ttl, () => loader().catch(() => null));
@@ -78,8 +94,7 @@ export function createStatsFamily({ testnet, chain, live, cached, fetchJson, sta
     const prices = gasPrices(history, tip);
     return prices && { prices, at: new Date(now()).toISOString() };
   });
-  // The test network's coin has no price.
-  const price = signal => testnet ? null : readEthPrice({ chain, cached, now }, signal);
+  const price = createEtherPrice({ testnet, chain, cached, now });
   const totals = () => part("totals", 15000, () => fetchJson(`${statsApi}/pages/main`, 4000, false));
 
   async function answer({ params, signal }) {

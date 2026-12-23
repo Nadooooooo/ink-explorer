@@ -1,4 +1,5 @@
 import { cloneElement, useEffect, useMemo, useState } from 'react';
+import {MethodLabel} from './MethodLabel';
 import { LedgerScroll } from './LedgerViewport';
 import { IndexedUpdates } from './IndexedUpdates';
 import { Download } from 'lucide-react';
@@ -65,7 +66,7 @@ export default function TokenTransfers(props:ExplorerPageProps & {locale:Locale}
             const nfts=transferNfts(item),decimals=item.total?.decimals??item.token.decimals,raw=item.total?.value,fiat=tokenFiatValue(raw,decimals,item.token.exchange_rate),quantity=formatChainAmount(raw,decimals??0,locale,8);
             return <tr className={nfts.length?'transfer-record transfer-record-nft':'transfer-record'} key={`${item.transaction_hash}:${item.log_index??index}:${item.token_transfer_batch_index??index}`}>
               <td className="transfer-transaction"><div className="cell-value">{props.identity(item.transaction_hash,`/tx/${item.transaction_hash}`,short(item.transaction_hash))}<small><LiveAge timestamp={item.timestamp}/></small></div></td>
-              <td className="transfer-method"><div className="cell-value"><span className={/^0x[\da-f]{8}$/i.test(item.method||'')?'method method-selector':'method'} title={/^0x[\da-f]{8}$/i.test(item.method||'')?formatMessage(locale,'methodSelector',{selector:item.method}):item.method}>{item.method||'N/A'}</span></div></td>
+              <td className="transfer-method"><div className="cell-value">{item.method?<MethodLabel value={item.method} locale={locale}/>:<span className="method">N/A</span>}</div></td>
               <td className="transfer-block"><span className="cell-label" aria-hidden="true">{t('block')}</span><div className="cell-value">{item.block_number!=null?<ExplorerLink className="text-link" to={`/block/${item.block_number}`}>{new Intl.NumberFormat(locale).format(item.block_number)}</ExplorerLink>:'N/A'}</div></td>
               <td className="transfer-from"><span className="cell-label" aria-hidden="true">{t('from')}</span><div className="cell-value">{identity(item.from)}</div></td>
               <td className="transfer-to"><span className="cell-label" aria-hidden="true">{t('to')}</span><div className="cell-value">{identity(item.to)}</div></td>

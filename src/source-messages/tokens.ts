@@ -8,7 +8,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "Volume traded over 24 hours in the Ink pools that hold this token, as reported by the pool data source.",
     tokenNodeSupply: "Token supply on this network multiplied by the price. This is not the global circulating market cap.",
     tokenWindowEmpty: "No transfers in the last {count} blocks.",
-    tokenIndexCounts: "The blockchain does not keep this total. It is not available for now.",
     tokenNodeNoMatch: "No known token matches. Paste a contract address to find any token.",
   },
   zh: {
@@ -16,7 +15,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "持有该代币的 Ink 资金池在 24 小时内的交易量，由资金池数据源提供。",
     tokenNodeSupply: "该网络上的代币供应量乘以价格。这不是全球流通市值。",
     tokenWindowEmpty: "最近 {count} 个区块内没有转账。",
-    tokenIndexCounts: "区块链本身不保存此总数，暂不可用。",
     tokenNodeNoMatch: "没有匹配的已知代币。粘贴合约地址即可查找任意代币。",
   },
   hi: {
@@ -24,7 +22,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "इस टोकन वाले Ink पूल में 24 घंटे का ट्रेड वॉल्यूम, पूल डेटा स्रोत के अनुसार।",
     tokenNodeSupply: "इस नेटवर्क पर टोकन की आपूर्ति गुणा कीमत। यह वैश्विक परिसंचारी मार्केट कैप नहीं है।",
     tokenWindowEmpty: "पिछले {count} ब्लॉक में कोई ट्रांसफ़र नहीं।",
-    tokenIndexCounts: "ब्लॉकचेन यह कुल संख्या नहीं रखता। यह अभी उपलब्ध नहीं है।",
     tokenNodeNoMatch: "कोई ज्ञात टोकन मेल नहीं खाता। कोई भी टोकन खोजने के लिए कॉन्ट्रैक्ट पता चिपकाएँ।",
   },
   es: {
@@ -32,7 +29,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "Volumen negociado en 24 horas en los pools de Ink que contienen este token, según la fuente de datos de los pools.",
     tokenNodeSupply: "Suministro del token en esta red multiplicado por el precio. No es la capitalización global en circulación.",
     tokenWindowEmpty: "No hay transferencias en los últimos {count} bloques.",
-    tokenIndexCounts: "La cadena de bloques no guarda este total. No está disponible por ahora.",
     tokenNodeNoMatch: "Ningún token conocido coincide. Pega la dirección de un contrato para encontrar cualquier token.",
   },
   fr: {
@@ -40,7 +36,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "Volume échangé en 24 heures dans les pools d’Ink qui contiennent ce jeton, tel que le communique la source des pools.",
     tokenNodeSupply: "Offre du jeton sur ce réseau, multipliée par le prix. Ce n’est pas la capitalisation mondiale en circulation.",
     tokenWindowEmpty: "Aucun transfert dans les {count} derniers blocs.",
-    tokenIndexCounts: "La blockchain ne conserve pas ce total. Il n’est pas disponible pour le moment.",
     tokenNodeNoMatch: "Aucun jeton connu ne correspond. Collez une adresse de contrat pour trouver n’importe quel jeton.",
   },
   ar: {
@@ -48,7 +43,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "حجم التداول خلال 24 ساعة في مجمعات Ink التي تضم هذا الرمز، وفق مصدر بيانات المجمعات.",
     tokenNodeSupply: "معروض الرمز على هذه الشبكة مضروبًا في السعر. هذه ليست القيمة السوقية المتداولة عالميًا.",
     tokenWindowEmpty: "لا توجد تحويلات في آخر الكتل ({count}).",
-    tokenIndexCounts: "لا تحتفظ سلسلة الكتل بهذا الإجمالي. وهو غير متاح حاليًا.",
     tokenNodeNoMatch: "لا يوجد رمز معروف مطابق. الصق عنوان عقد للعثور على أي رمز.",
   },
   bn: {
@@ -56,7 +50,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "এই টোকেন থাকা Ink পুলগুলোতে ২৪ ঘণ্টার লেনদেনের পরিমাণ, পুলের ডেটা উৎস অনুযায়ী।",
     tokenNodeSupply: "এই নেটওয়ার্কে টোকেনের সরবরাহকে দাম দিয়ে গুণ করা। এটি বৈশ্বিক প্রচলিত মার্কেট ক্যাপ নয়।",
     tokenWindowEmpty: "শেষ {count}টি ব্লকে কোনো স্থানান্তর নেই।",
-    tokenIndexCounts: "ব্লকচেইন এই মোট সংখ্যা রাখে না। এটি এখন পাওয়া যাচ্ছে না।",
     tokenNodeNoMatch: "পরিচিত কোনো টোকেন মেলেনি। যেকোনো টোকেন খুঁজতে কন্ট্র্যাক্টের ঠিকানা পেস্ট করুন।",
   },
   pt: {
@@ -64,7 +57,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "Volume negociado em 24 horas nos pools da Ink que contêm este token, conforme a fonte de dados dos pools.",
     tokenNodeSupply: "Oferta do token nesta rede multiplicada pelo preço. Não é a capitalização global em circulação.",
     tokenWindowEmpty: "Nenhuma transferência nos últimos {count} blocos.",
-    tokenIndexCounts: "A blockchain não guarda este total. Ele não está disponível no momento.",
     tokenNodeNoMatch: "Nenhum token conhecido corresponde. Cole o endereço de um contrato para encontrar qualquer token.",
   },
   ru: {
@@ -72,7 +64,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "Объём торгов за 24 часа в пулах Ink с этим токеном по данным источника пулов.",
     tokenNodeSupply: "Предложение токена в этой сети, умноженное на цену. Это не мировая капитализация в обращении.",
     tokenWindowEmpty: "В последних блоках ({count}) переводов нет.",
-    tokenIndexCounts: "Блокчейн не хранит это число. Сейчас оно недоступно.",
     tokenNodeNoMatch: "Среди известных токенов совпадений нет. Вставьте адрес контракта, чтобы найти любой токен.",
   },
   ja: {
@@ -80,7 +71,6 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeVolume: "このトークンを含む Ink のプールでの 24 時間の取引高です。プールのデータ提供元の値です。",
     tokenNodeSupply: "このネットワーク上の供給量に価格を掛けた値です。世界全体の流通時価総額ではありません。",
     tokenWindowEmpty: "直近 {count} ブロックに転送はありません。",
-    tokenIndexCounts: "ブロックチェーンはこの合計を保持していません。現在利用できません。",
     tokenNodeNoMatch: "一致する既知のトークンはありません。コントラクトアドレスを貼り付けると、どのトークンでも見つかります。",
   },
 };
