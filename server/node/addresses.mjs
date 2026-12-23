@@ -196,6 +196,21 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
   }
 
   const KNOWN_TOKENS = 1000, BALANCE_BATCH = 250;
+  // Some tokens report the same balance for every address, to look like a gift. Nobody has the key of
+  // this address, so a token that gives it a balance says nothing about its holders.
+  const NOBODY = BALANCE_OF + zeroPadValue(`0x${id("ink-explorer: an address nobody holds").slice(-40)}`, 32).slice(2);
+  const genuine = new Map();
+  async function leaveOutFakes(items, head) {
+    const key = item => item.token.address_hash.toLowerCase();
+    const unknown = items.filter(item => !(genuine.get(key(item))?.until > now()));
+    for (let start = 0; start < unknown.length; start += BALANCE_BATCH) {
+      const part = unknown.slice(start, start + BALANCE_BATCH);
+      const answers = await chain.batch(part.map(item => ["eth_call", [{ to: item.token.address_hash, data: NOBODY, gas: "0x7a120" }, at(head)]]));
+      if (genuine.size > 5000) genuine.clear();
+      part.forEach((item, index) => { if (WORD.test(answers[index])) genuine.set(key(item), { value: BigInt(answers[index]) === 0n, until: now() + 3600000 }); });
+    }
+    return items.filter(item => genuine.get(key(item))?.value !== false);
+  }
   /** Balances of the known tokens. Each call has its own gas, so that a hostile token only fails itself. */
   const holdings = address => shared(`${address}:holdings`, 10000, async () => {
     // An ERC-1155 contract only answers for one token number at a time.
@@ -220,8 +235,9 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
       const fiat = Number(item.value) / 10 ** decimals * price;
       return Number.isFinite(fiat) ? fiat : -1;
     };
-    const ranked = items.map(item => ({ item, fiat: worth(item) })).sort((a, b) => b.fiat - a.fiat).map(entry => entry.item);
-    return { items: ranked, scope: { checked: list.length - unread, unread, beyond: all.length - list.length, block_number: head.number } };
+    const held = await leaveOutFakes(items, head);
+    const ranked = held.map(item => ({ item, fiat: worth(item) })).sort((a, b) => b.fiat - a.fiat).map(entry => entry.item);
+    return { items: ranked, scope: { checked: list.length - unread, unread, faked: items.length - held.length, beyond: all.length - list.length, block_number: head.number } };
   });
 
   async function inventory(address, params) {
@@ -291,7 +307,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
         const asset = { ...(assets.get(row.address.toLowerCase()) || { address_hash: row.address, name: null, symbol: null, decimals: null, icon_url: null, exchange_rate: null, total_supply: null, holders_count: null, circulating_market_cap: null, volume_24h: null }), type: move.type };
         const base = { block_hash: row.blockHash, block_number: row.block, from: entity(move.from), to: entity(move.to), log_index: row.index, method: null, timestamp: row.timestamp, token: asset, token_type: move.type,
           transaction_hash: row.hash, type: move.from === ZERO ? "token_minting" : move.to === ZERO ? "token_burning" : "token_transfer", _ink_source: "node" };
-        if (move.type === "ERC-20") return [{ ...base, total: { decimals: asset.decimals, value: move.value } }];
+        if (move.type === "ERC-20") return [{ ...base, total: { decimals: asset.decimals, ui_multiplier: null, value: move.value } }];
         // A very long batch stays one row, which the page unfolds; the index gives one row per token.
         if (move.ids.length > PAGE) return [{ ...base, total: { decimals: null, token_ids: move.ids, values: move.values } }];
         return move.ids.map((token_id, index) => ({ ...base, total: { token_id, token_instance: null, ...(move.type === "ERC-1155" ? { decimals: null, value: move.values[index] } : {}) } }));

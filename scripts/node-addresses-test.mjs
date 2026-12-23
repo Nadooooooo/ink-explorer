@@ -28,7 +28,7 @@ function setup({ code = {}, slots = {}, nonce = "0x7", balances = {}, logs = [],
     if (method === "eth_getTransactionCount") return nonce;
     if (method === "eth_getCode") return code[params[0].toLowerCase()] || "0x";
     if (method === "eth_getStorageAt") return slots[params[1]] || word(0);
-    if (method === "eth_call") return balances[params[0].to.toLowerCase()] ?? word(0);
+    if (method === "eth_call") return params[0].data.startsWith("0x70a08231") && !params[0].data.endsWith(me.slice(2)) ? word(0) : balances[params[0].to.toLowerCase()] ?? word(0);
     if (method === "eth_getLogs") return logs.filter(item => matches(item, params[0]));
     throw new Error(`Unexpected ${method}`);
   };
@@ -111,19 +111,27 @@ test("holdings: non-zero balances, a reverted balanceOf is counted, the most val
   const { ask, calls } = setup({ list, balances });
   const page = await ask(`${me}/tokens`);
   assert.deepEqual(page.items.map(item => item.token.address_hash), [address(7), address(6), address(5), asset]);
-  assert.deepEqual(page._ink_scope, { checked: 4, unread: 1, beyond: 0, block_number: HEAD });
+  assert.deepEqual(page._ink_scope, { checked: 4, unread: 1, faked: 0, beyond: 0, block_number: HEAD });
   has(page.items[0], ["token", "token_id", "token_instance", "value"]);
   assert(calls.filter(([method]) => method === "eth_call").every(([, params]) => params[0].gas && params[1].blockHash), "bounded gas, one block");
   assert.deepEqual((await ask(`${me}/token-balances`)).map(item => item.value), page.items.map(item => item.value));
   assert.equal((await ask(`${me}/tokens`, "type=ERC-721")).items.length, 1);
 });
 
+test("a token that reports a balance for every address is left out and counted", async () => {
+  const list = [token(address(5)), token(address(6))];
+  const { ask } = setup({ list, override: (method, [call]) => method === "eth_call" && call.to === address(5) ? word(99) : undefined, balances: { [address(6)]: word(3) } });
+  const page = await ask(`${me}/tokens`);
+  assert.deepEqual(page.items.map(item => item.token.address_hash), [address(6)]);
+  assert.equal(page._ink_scope.faked, 1);
+});
+
 test("holdings of a huge list stay bounded, are paged, and an unreadable list is not an empty one", async () => {
   const list = Array.from({ length: 1500 }, (_, index) => token(`0x${(index + 1).toString(16).padStart(40, "0")}`));
-  const { ask, calls, batches } = setup({ list, override: method => method === "eth_call" ? word(1) : undefined });
+  const { ask, calls, batches } = setup({ list, override: (method, [call]) => method === "eth_call" && call.data.endsWith(me.slice(2)) ? word(1) : undefined });
   const first = await ask(`${me}/tokens`);
-  assert.equal(calls.filter(([method]) => method === "eth_call").length, 1000);
-  assert(batches() <= 5);
+  assert.equal(calls.filter(([method]) => method === "eth_call").length, 2000, "each non-zero balance is checked once against an address nobody holds");
+  assert(batches() <= 9);
   assert.deepEqual([first.items.length, first.next_page_params, first._ink_scope.beyond], [50, { items_count: 50 }, 500]);
   const second = await ask(`${me}/tokens`, "items_count=50");
   assert.notEqual(second.items[0].token.address_hash, first.items[0].token.address_hash);
@@ -150,7 +158,7 @@ test("transfers: every standard, newest first, once each, with the window they c
   const page = await ask(`${me}/token-transfers`);
   assert.deepEqual(page.items.map(item => [item.log_index, item.token_type, item.type]), [[1, "ERC-20", "token_transfer"], [0, "ERC-20", "token_transfer"], [2, "ERC-721", "token_minting"], [3, "ERC-1155", "token_burning"], [4, "ERC-1155", "token_transfer"], [4, "ERC-1155", "token_transfer"]]);
   page.items.forEach(item => { has(item, TRANSFER_KEYS); has(item.from, PARTY_KEYS); has(item.to, PARTY_KEYS); });
-  assert.deepEqual(page.items[1].total, { decimals: "6", value: "77" });
+  assert.deepEqual(page.items[1].total, { decimals: "6", ui_multiplier: null, value: "77" });
   assert.equal(page.items[2].total.token_id, "9");
   assert.deepEqual(page.items.slice(4).map(item => [item.total.token_id, item.total.value]), [["1", "10"], ["2", "20"]]);
   assert.deepEqual([page.items[1].from.is_contract, page.items[1].to.is_contract], [false, true]);

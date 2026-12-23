@@ -4,7 +4,7 @@ import { formatMessage, message, type Locale } from "./i18n";
 import "./node-scope.css";
 
 export type BlockWindow = { from_block: number; to_block: number; blocks: number; from_timestamp?: string | null };
-export type HoldingScope = { checked: number; unread: number; block_number: number };
+export type HoldingScope = { checked: number; unread: number; faked?: number; block_number: number };
 const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
 
 export function readBlockWindow(value: any): BlockWindow | undefined {
@@ -26,6 +26,7 @@ export function HoldingScopeNote({ scope, locale }: { scope: HoldingScope; local
   return <p className="node-scope" role="note">
     <span>{formatMessage(locale, "nodeHoldingsNote", { count: scope.checked.toLocaleString(locale), block: scope.block_number.toLocaleString(locale) })}</span>
     {scope.unread > 0 && <small>{formatMessage(locale, "nodeHoldingsUnread", { count: scope.unread.toLocaleString(locale) })}</small>}
+    {scope.faked! > 0 && <small>{formatMessage(locale, "nodeHoldingsFaked", { count: scope.faked!.toLocaleString(locale) })}</small>}
   </p>;
 }
 
