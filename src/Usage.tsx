@@ -90,7 +90,8 @@ export default function Usage({ t, locale }: { t: Translate; locale: Locale }) {
     onStart: () => {},
     load: async signal => readUsageReport(await requestJson(`${API}/usage?range=${range}`, { signal }, 12_000), range),
     onValue: value => { setReport(value); setError(""); },
-    onError: problem => { setError(t(problem instanceof Error ? problem.message : "Data source unavailable")); },
+    // No record is missing here: a host without counters has no such route.
+    onError: problem => setError(problem instanceof Error && problem.message !== "recordNotFound" ? problem.message : "Data source unavailable"),
   }), [range, retry]);
   // Figures of the previous range stay while the next one loads, never under its name once it failed.
   const data = error && report?.range !== range ? undefined : report;

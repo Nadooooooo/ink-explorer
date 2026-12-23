@@ -5,7 +5,7 @@
 .error-state.index-closed > div { max-width:58ch; }
 .error-state.index-closed strong { font-size:16px; }
 .error-state.index-closed:not(.compact) p { font-size:14px; line-height:1.6; }
-main .error-state.index-closed:not(.compact) { min-height:260px; align-content:center; }
+main .error-state.index-closed:not(.compact) { min-height:260px; }
 .error-state.index-closed .index-look { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:14px; }
 .error-state.index-closed .index-look button { margin:0; }
 .error-state.index-closed small { color:var(--muted); font-size:12px; line-height:1.5; }

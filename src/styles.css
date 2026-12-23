@@ -991,6 +991,7 @@ main > .empty {
   background: var(--surface-error);
   display: flex;
   align-items: center;
+  align-content: center;
   justify-content: center;
   gap: 14px;
   color: var(--red);
