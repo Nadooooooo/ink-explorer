@@ -11,14 +11,12 @@
 //                                        the bytecode of our node, never "not verified anywhere".
 //   smart-contracts/verification/config  the index while verifications are sent to it, otherwise what
 //                                        Sourcify needs (see source-verification.mjs).
-import path from "node:path";
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
 import { ChainUnavailableError } from "../chain-reader.mjs";
 import { isAddress } from "../chain-values.mjs";
 import { createSearch } from "../search-query.mjs";
 import { verificationDestination } from "../source-verification.mjs";
-import { createSourcify } from "../sourcify.mjs";
 import { readContracts } from "./proxies.mjs";
 
 const LIST = "smart-contracts", CONFIG = "smart-contracts/verification/config";
@@ -105,8 +103,7 @@ async function mapFew(items, width, work) {
 }
 
 export function createContractsFamily(dependencies) {
-  const { chain, chainId, cached, fetchJson, indexSource, explorerApi, dataDir } = dependencies;
-  const sourcify = dependencies.sourcify || createSourcify({ chainId, directory: path.join(dataDir, "sourcify") });
+  const { chain, chainId, cached, fetchJson, indexSource, explorerApi, sourcify } = dependencies;
 
   async function list(params, signal) {
     const given = [...params].filter(([, value]) => value !== "");
@@ -177,6 +174,6 @@ export function createContractsFamily(dependencies) {
       return address ? detail(address, suffix, error, signal) : undefined;
     },
     // `/api/search` needs the token universe and Sourcify, which only the families receive.
-    search: createSearch({ ...dependencies, sourcify }),
+    search: createSearch(dependencies),
   };
 }

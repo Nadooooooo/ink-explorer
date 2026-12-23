@@ -42,6 +42,7 @@ import {createStateBalances} from './state-balances.mjs';
 import { createIndexSource, IndexUnavailableError, USER_AGENT } from "./index-source.mjs";
 import { remember } from "./bounded-map.mjs";
 import { createChainReader } from "./chain-reader.mjs";
+import { createSourcify } from "./sourcify.mjs";
 import { createFamilies } from "./node/families.mjs";
 import { applyEtherPrice, createEtherPrice } from "./node/stats.mjs";
 import { fromOwnNode, NODE_RETRY_SECONDS, NodeUnavailableError, publicFailure } from "./public-failure.mjs";
@@ -97,7 +98,9 @@ const approvals = createApprovals({ localUrl: rpcUrl, chainId,
   browserOrigin, send: json, indexSource, chain,
   // Asked at the first visit, once the families below exist.
   knownTokens: () => nodeFamilies.families.find(family => family.name === "addresses").knownTokens() });
-const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json,indexSource,chainId});
+const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json,indexSource,chainId,
+  // Its own reader: a busy hour on the pages must not use up what a visitor needs to send a source.
+  sourcify:createSourcify({chainId})});
 const communityTags = communityTagStore(path.join(root,"data","community-tags",String(chainId)));
 const submitCommunityTag = createTagSubmission({store:communityTags,browserOrigin,send:json});
 const l1FailoverStatusUrl =

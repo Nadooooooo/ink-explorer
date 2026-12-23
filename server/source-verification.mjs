@@ -10,7 +10,7 @@ import { WebSocket } from "ws";
 import { clientAddress } from "./client-address.mjs";
 import { isAddress, isHash } from "./chain-values.mjs";
 import { IndexUnavailableError } from "./index-source.mjs";
-import { createSourcify, forgetUnknown, SourcifyRefusal, SourcifyUnavailableError } from "./sourcify.mjs";
+import { forgetUnknown, SourcifyRefusal, SourcifyUnavailableError } from "./sourcify.mjs";
 
 
 /** "blockscout" or "sourcify": where a verification submitted now is sent. */
@@ -306,7 +306,7 @@ export function createSourceVerification({
   makeSocket = (url) => new WebSocket(url),
   indexSource,
   chainId,
-  sourcify = createSourcify({ chainId }),
+  sourcify,
 }) {
   const jobs = new Map(),
     limits = new Map();
