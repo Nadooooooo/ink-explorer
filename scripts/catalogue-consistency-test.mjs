@@ -8,6 +8,11 @@ registerHooks({ resolve(specifier, context, next) { try { return next(specifier,
 
 const root = new URL('../', import.meta.url);
 const { locales, message, catalogueKeys, catalogueTables } = await import('../src/i18n.ts');
+const { homeGuideCopy, homeDataCopy, homePageTitles } = await import('../src/home-guide-copy.ts');
+const { frenchSpacing } = await import('../src/french-spacing.ts');
+const { seoDescriptions } = await import('../src/seo-descriptions.ts');
+const { explorerCopy } = await import('../src/explorer-copy.ts');
+const { notFoundPageCopy } = await import('../src/page-metadata.ts');
 const translated = locales.filter(locale => locale !== 'en');
 const pages = {};
 for (const file of (await readdir(new URL('src/source-messages/', root))).filter(name => name.endsWith('.ts')).sort()) {
@@ -31,25 +36,16 @@ const sameAsEnglish = {
     'average', 'Standard', 'walletConnectQr', 'pools', 's', 'Blockchain', 'Hash', 'Gas'],
   // Spanish and Portuguese keep the crypto loanwords; "s" is the unit symbol of the second.
   es: ['tokens', 'Tokens', 'Token', 'Token {symbol} {id}', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'Gas', 'No'],
-  pt: ['tokens', 'Tokens', 'Token', 'Token {symbol} {id}', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'logs', 'Log', 'nfts', 'DEX POOLS'],
+  pt: ['tokens', 'Tokens', 'Token', 'Token {symbol} {id}', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'logs', 'Log', 'nfts', 'DEX POOLS', 'Status', 'STATUS'],
   // "Gas" is the usual term in Chinese interfaces.
   zh: ['Gas'],
 };
 
 const keepsEnglish = (locale, key) => sameAsEnglish['*'].includes(key) || Boolean(sameAsEnglish[locale]?.includes(key));
 
-// Keys written in two older files. message() reads one of them first; the other text is
-// never shown. This list must only get shorter.
-const shadowed = new Set([
-  'User operation',
-  'Source code',
-  'Updated',
-  'Average transaction fee',
-]);
-
 test('every file of src/source-messages is joined into the interface', async () => {
   for (const [file, table] of Object.entries(pages)) for (const locale of locales) for (const key of Object.keys(table[locale] || {})) {
-    assert.equal(message(locale, key), table[locale][key], `${file} · ${locale} · ${key}: another text is shown`);
+    assert.equal(message(locale, key), locale === 'fr' ? frenchSpacing(table.fr[key]) : table[locale][key], `${file} · ${locale} · ${key}: another text is shown`);
   }
 });
 
@@ -83,9 +79,40 @@ test('a key has one text', () => {
   for (const [index, name] of names.entries()) for (const other of names.slice(index + 1)) for (const locale of locales) {
     for (const [key, text] of Object.entries(tables[name][locale] || {})) {
       const second = tables[other][locale]?.[key];
-      if (second !== undefined && second !== text && !shadowed.has(key)) problems.push(`${locale} · ${key}: "${text}" in ${name}, "${second}" in ${other}`);
+      if (second !== undefined && second !== text) problems.push(`${locale} · ${key}: "${text}" in ${name}, "${second}" in ${other}`);
     }
   }
+  report(problems);
+});
+
+test('a French line never starts with a punctuation mark', async () => {
+  const ordinary = / [:;?!%»]|« |\d \d{3}(?!\d)/;
+  assert.equal(frenchSpacing('Durée : 10 000 blocs ; « Ink » ? 95 % !'), 'Durée\u00a0: 10\u00a0000 blocs\u00a0; «\u00a0Ink\u00a0»\u00a0? 95\u00a0%\u00a0!');
+  for (const code of ['https://inkexplorer.xyz/api?x=1', 'src/Token.sol:Token', '{"error":"indexUnavailable"}', 'le 12 mai 2026 à 10:30', '3 blocs']) assert.equal(frenchSpacing(code), code);
+  const problems = [];
+  // What scripts/generate-locales.mjs writes for the browser is message() for each of these keys.
+  const generator = await readFile(new URL('scripts/generate-locales.mjs', root), 'utf8');
+  assert.match(generator, /keys\.map\(key=>\[key,message\(locale,key\)\]\)/);
+  for (const key of catalogueKeys()) {
+    const text = message('fr', key);
+    if (ordinary.test(text)) problems.push(`${key}: ${text}`);
+  }
+  // Texts read without message(): write the no-break space in them if one ever needs it.
+  const summaries = JSON.parse(await readFile(new URL('src/ecosystem-summaries/fr.json', root), 'utf8'));
+  for (const text of [...homeGuideCopy.fr, ...homeDataCopy.fr, homePageTitles.fr, ...notFoundPageCopy('fr'), ...Object.values(summaries),
+    ...Object.values(seoDescriptions).map(key => explorerCopy.fr[key] || '')]) if (ordinary.test(text)) problems.push(text);
+  report(problems);
+});
+
+// Portuguese is Brazilian on the whole site. These are the European forms found in the older files.
+const europeanPortuguese = /utilizador|ficheiro|sec[cç]?ção|\bregist(?:os?|ad[oa]s?|ar)\b|percentagem|contact[oe]|\bpartilh|telemóvel|ecrã|\bequipa\b|\bsítio\b|\bquota|em direto|de momento|(?:está|estão|continua|continuam) a \p{L}+r\b|^a \p{L}+(?:ar|er|ir)\b|ligação|ligar|descarregar|definições|descodific|detet[aá]|eletrónic|aspeto|retrospetiv|transac[cç]|\b(?:in)?activ|colecção|saltar|levantamento|\bnoutr|aplicaç(?:ão|ões)|\bnum(?:a)?\b|pedidos?\b/iu;
+test('Portuguese keeps to its Brazilian form', () => {
+  const problems = [];
+  for (const [name, table] of Object.entries(tables)) for (const [key, text] of Object.entries(table.pt || {})) {
+    const found = text.match(europeanPortuguese);
+    if (found) problems.push(`${name} · ${key}: "${found[0]}" in "${text}"`);
+  }
+  for (const text of [...homeGuideCopy.pt, ...homeDataCopy.pt, homePageTitles.pt, ...notFoundPageCopy('pt')]) if (europeanPortuguese.test(text)) problems.push(text);
   report(problems);
 });
 
@@ -93,6 +120,27 @@ test('no text silently stays in English', () => {
   const problems = [];
   for (const key of catalogueKeys()) for (const locale of translated) {
     if (message(locale, key) === message('en', key) && !keepsEnglish(locale, key)) problems.push(`${locale} · ${key}: ${message('en', key)}`);
+  }
+  report(problems);
+});
+
+test('every text of src/source-messages has a reader', async () => {
+  // A key is read by its name in a call, or by the name of an error the server answers with.
+  const code = [];
+  for (const folder of ['src/', 'server/', 'server/node/', 'cloudflare/']) for (const name of (await readdir(new URL(folder, root))).filter(name => /\.(tsx?|mjs)$/.test(name)))
+    if (!name.endsWith('-copy.ts') && name !== 'i18n.ts') code.push(await readFile(new URL(folder + name, root), 'utf8'));
+  const source = code.join('\n'), problems = [];
+  for (const [file, table] of Object.entries(pages)) for (const key of Object.keys(table.en)) {
+    if (!['"', "'", '`'].some(quote => source.includes(quote + key + quote))) problems.push(`${file}: ${key}`);
+  }
+  report(problems);
+});
+
+test('a text never writes how many blocks our node keeps', () => {
+  // The server gives the number with its answer; a text takes it as {count} or {blocks}.
+  const window = /(?<!\p{Nd})(?:10|१०|١٠|১০)[.,٬\s]?(?:000|०००|٠٠٠|০০০)(?!\p{Nd})|(?<!\p{Nd})(?:9|९|٩|৯)[.,٬\s]?(?:9|९|٩|৯)\p{Nd}{2}(?!\p{Nd})|[1一]\s?万/u, problems = [];
+  for (const [name, table] of Object.entries(tables)) for (const [locale, rows] of Object.entries(table)) for (const [key, text] of Object.entries(rows)) {
+    if (window.test(text)) problems.push(`${name} · ${locale} · ${key}: ${text}`);
   }
   report(problems);
 });
