@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 const base = process.env.BASE_URL || 'http://127.0.0.1:4188';
 const address = '0x' + '1'.repeat(40), hash = '0x' + '2'.repeat(64), hash2 = '0x' + '3'.repeat(64);
 const tx = {hash, block_number:100, status:'ok', timestamp:'2026-09-30T12:00:00Z', from:{hash:address}, to:{hash:address}, fee:{type:'actual',value:'24003533088'},l1_fee:'23371143287',gas_used:'264709',gas_price:'2389',value:'0'};
-const block = {height:100,hash,parent_hash:hash2,timestamp:tx.timestamp,transactions_count:2};
+const block = {height:100,hash,parent_hash:hash2,timestamp:tx.timestamp,transactions_count:2,transaction_fees:'21000000000000'};
 const browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 try {
   for (const width of [320,390,1440]) {

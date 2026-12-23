@@ -69,7 +69,7 @@ Conserver cet ordre et vérifier les styles calculés sur le rendu compilé apr�
 un changement de tokens. Ne pas déplacer les règles de géométrie ni multiplier
 les nouvelles palettes dans les composants.
 
-La [revue du 17 octobre](POLISH_2026-10-17.md) reste un historique de l'ancienne
+La [revue du 17 octobre](history/POLISH_2026-10-17.md) reste un historique de l'ancienne
 présentation ; ses surfaces violettes et valeurs ne définissent plus la palette
 courante.
 

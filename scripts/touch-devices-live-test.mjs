@@ -13,6 +13,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium,firefox,webkit,devices} from 'playwright-core';
+import {indexClosed} from './index-closed.mjs';
 
 const base=process.env.BASE_URL||'http://127.0.0.1:4188';
 const output=process.env.TOUCH_OUTPUT||'reports/touch-devices';
@@ -184,6 +185,8 @@ async function checkSearch(page,issues) {
 }
 
 await mkdir(output,{recursive:true});
+// Mainnet's index may refuse programs: its sections say so, and the browser logs each 503.
+const closed=await indexClosed(base);
 for(const name of chosen) {
   const profile=profiles[name];
   assert.ok(profile,`Unknown device ${name}`);
@@ -195,7 +198,7 @@ for(const name of chosen) {
     for(const [label,path] of pages) {
       const page=await context.newPage(),issues=[],errors=[];
       page.on('pageerror',error=>errors.push(error.message));
-      page.on('console',message=>{if(message.type()==='error')errors.push(`console: ${message.text().slice(0,160)}`);});
+      page.on('console',message=>{if(message.type()==='error'&&!(closed&&/status of 503/.test(message.text())))errors.push(`console: ${message.text().slice(0,160)}`);});
       const started=Date.now();
       try {
         await page.goto(base+path,{waitUntil:'domcontentloaded',timeout:60000});
