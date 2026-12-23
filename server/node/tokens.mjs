@@ -23,12 +23,11 @@
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
 import { isoTime } from "../chain-values.mjs";
-import { LOG_WINDOW } from "./event-logs.mjs";
-import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./token-universe.mjs";
+import { LOG_WINDOW, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, ZERO } from "./event-logs.mjs";
 
 const PAGE = 50, FIRST_SPAN = 200, MAX_BATCH_IDS = 1000;
 const PATH = /^tokens(?:\/(0x[\da-f]{40})(?:\/(transfers|holders|counters|instances)(?:\/([\w.-]{1,160})(?:\/(transfers|transfers-count))?)?)?)?$/i;
-const ZERO = `0x${"0".repeat(40)}`, DEAD = `0x${"0".repeat(36)}dead`;
+const DEAD = `0x${"0".repeat(36)}dead`;
 const SORTS = { circulating_market_cap: "circulating_market_cap", fiat_value: "exchange_rate", volume_24h: "volume_24h" };
 const word = value => BigInt(value).toString(16).padStart(64, "0");
 const hex = value => `0x${value.toString(16)}`;

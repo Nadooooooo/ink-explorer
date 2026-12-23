@@ -8,12 +8,10 @@ import { getAddress, id, Interface, zeroPadValue } from "ethers";
 import { nodeReadiness } from "../node-readiness.mjs";
 import { verifyAddressBalance } from "../address-balance.mjs";
 import { isoTime } from "../chain-values.mjs";
-import { LOG_WINDOW } from "./event-logs.mjs";
+import { LOG_WINDOW, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, WETH, ZERO } from "./event-logs.mjs";
 
 const ADDRESS = /^0x[\da-f]{40}$/i, HASH = /^0x[\da-f]{64}$/i, WORD = HASH, DATA = /^0x(?:[\da-f]{2})*$/i;
 const QUANTITY = /^0x[\da-f]{1,64}$/i;
-const ZERO = `0x${"0".repeat(40)}`;
-const WETH = "0x4200000000000000000000000000000000000006";
 const PAGE = 50;
 const hex = number => `0x${number.toString(16)}`;
 const unavailable = () => new Error("Data source unavailable");
@@ -108,7 +106,6 @@ export function decodeStandardEvent(topics, data) {
   } catch { return null; }
 }
 
-const TRANSFER = id("Transfer(address,address,uint256)"), SINGLE = id("TransferSingle(address,address,address,uint256,uint256)"), BATCH = id("TransferBatch(address,address,address,uint256[],uint256[])");
 /** The movement a transfer event states, or null for an event that only shares a signature. */
 export function readTransfer(row) {
   const decoded = decodeStandardEvent(row.topics, row.data);
@@ -302,7 +299,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     if (!onlyKnown(params, ["block_number", "index", "filter", "type", "token", "items_count"]) || direction !== null && !["from", "to"].includes(direction) || token !== null && !ADDRESS.test(token)) return undefined;
     const me = zeroPadValue(address, 32), scope = token ? { address: token } : {};
     // The second topic is the sender of a Transfer and the operator of an ERC-1155 event, whose parties come one place later.
-    const filters = [{ ...scope, topics: [TRANSFER, me] }, { ...scope, topics: [[TRANSFER, SINGLE, BATCH], null, me] }, { ...scope, topics: [[SINGLE, BATCH], null, null, me] }];
+    const filters = [{ ...scope, topics: [TRANSFER, me] }, { ...scope, topics: [[TRANSFER, TRANSFER_SINGLE, TRANSFER_BATCH], null, me] }, { ...scope, topics: [[TRANSFER_SINGLE, TRANSFER_BATCH], null, null, me] }];
     const side = value => value.toLowerCase() === address.toLowerCase();
     return recent(params, filters, row => {
       const movement = readTransfer(row);

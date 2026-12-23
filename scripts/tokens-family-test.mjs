@@ -3,9 +3,8 @@ import test from "node:test";
 import { getAddress } from "ethers";
 import { createTokensFamily, selectTokens, transferRows } from "../server/node/tokens.mjs";
 import { createAddressesFamily } from "../server/node/addresses.mjs";
-import { LOG_WINDOW } from "../server/node/event-logs.mjs";
+import { LOG_WINDOW, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "../server/node/event-logs.mjs";
 import { createTransactionsFamily } from "../server/node/transactions.mjs";
-import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "../server/node/token-universe.mjs";
 
 const word = value => BigInt(value).toString(16).padStart(64, "0"), uint = value => `0x${word(value)}`;
 const address = value => getAddress(`0x${value.toString(16).padStart(40, "0")}`), topic = value => uint(value);

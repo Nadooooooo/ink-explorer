@@ -26,14 +26,11 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { checksum } from "../canonical-feed.mjs";
 import { decodeSymbol } from "../chain-facts.mjs";
-import { LOG_WINDOW } from "./event-logs.mjs";
+import { LOG_WINDOW, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, ZERO } from "./event-logs.mjs";
 import { createEtherPrice, WRAPPED_ETHER } from "./stats.mjs";
 import knownLogos from "../known-logos.json" with { type: "json" };
 
-const ADDRESS = /^0x[\da-f]{40}$/i, ZERO = `0x${"0".repeat(40)}`;
-export const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-export const TRANSFER_SINGLE = "0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62";
-export const TRANSFER_BATCH = "0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb";
+const ADDRESS = /^0x[\da-f]{40}$/i;
 
 // A price needs a pool holding at least this many dollars, and at least MIN_TRADED traded in a day.
 // On Ink (2026-12-23) some 120 of 260 traded tokens sit in launchpad pools of $5,000 to $9,000 that

@@ -1,6 +1,7 @@
 // Balance changes of a transaction, read from our own node for recent blocks while the index has
 // not fetched them yet. See createStateBalances() for when the index figures are trusted again.
-const TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',ZERO='0x'+'0'.repeat(40);
+import {TRANSFER,ZERO} from './node/event-logs.mjs';
+
 const ADDRESS=/^0x[\da-f]{40}$/i,WORD=/^0x[\da-f]{64}$/i,INTEGER=/^-?\d+$/;
 const integer=value=>typeof value==='number'&&Number.isSafeInteger(value)?BigInt(value):typeof value==='string'&&INTEGER.test(value)?BigInt(value):null;
 const quantity=value=>typeof value==='string'&&/^0x[\da-f]{1,64}$/i.test(value)?BigInt(value):null;

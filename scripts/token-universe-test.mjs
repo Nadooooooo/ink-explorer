@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Interface } from "ethers";
-import { LOG_WINDOW } from "../server/node/event-logs.mjs";
-import { createTokenUniverse, describeToken, readMarkets, TRANSFER } from "../server/node/token-universe.mjs";
+import { LOG_WINDOW, TRANSFER } from "../server/node/event-logs.mjs";
+import { createTokenUniverse, describeToken, readMarkets } from "../server/node/token-universe.mjs";
 
 const CHAIN = 763373, address = digit => `0x${String(digit).repeat(40)}`;
 const word = value => BigInt(value).toString(16).padStart(64, "0"), uint = value => `0x${word(value)}`;

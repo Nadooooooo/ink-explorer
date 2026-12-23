@@ -10,10 +10,10 @@
 // The pages show none of the null ones, so asking the index would spend scarce credits on what our node
 // states sooner and at any height. Replaced ("reorg") and uncle blocks are left to the
 // index: our node keeps the canonical chain only.
-import { id as topicId } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
 import { receiptFee } from "../canonical-feed.mjs";
 import { isoTime } from "../chain-values.mjs";
+import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./event-logs.mjs";
 import { createPartyBook, party } from "./parties.mjs";
 
 export const PAGE_SIZE = 50;
@@ -21,7 +21,7 @@ export const PAGE_SIZE = 50;
 const RECENT_RECEIPTS = 9000;
 // A record page is written within 2.5 s: receipts that take longer are shown at the next look.
 const RECEIPTS_WAIT = 1500;
-const TRANSFERS = new Set(["Transfer(address,address,uint256)", "TransferSingle(address,address,address,uint256,uint256)", "TransferBatch(address,address,address,uint256[],uint256[])"].map(topicId));
+const TRANSFERS = new Set([TRANSFER, TRANSFER_SINGLE, TRANSFER_BATCH]);
 
 const isHash = value => typeof value === "string" && /^0x[\da-f]{64}$/i.test(value);
 const isAddress = value => typeof value === "string" && /^0x[\da-f]{40}$/i.test(value);
