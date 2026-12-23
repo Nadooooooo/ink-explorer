@@ -54,8 +54,8 @@ function candidatePage(state:LedgerPageState, context:LedgerContext):LedgerPage|
   const indexed=state.indexed?.items || [];
   // A list read from the node can be newer than the live window. A live row
   // under its last row belongs to the next page, which would show it again.
-  const last=context.kind==='transactions' && state.indexed?.next_page_params?indexed.at(-1):undefined;
-  const recent=last?observed.filter(row=>Number(row.block_number)>Number(last.block_number)
+  const last=state.indexed?.next_page_params?indexed.at(-1):undefined;
+  const recent=last?observed.filter(row=>context.kind==='blocks'?Number(row.height)>=Number(last.height):Number(row.block_number)>Number(last.block_number)
     || Number(row.block_number)===Number(last.block_number) && Number(row.position || 0)>=Number(last.position || 0)):observed;
   if(!state.indexed && !recent.length)return undefined;
   const capacity=indexed.length+recent.length;
