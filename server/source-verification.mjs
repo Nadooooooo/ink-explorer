@@ -307,6 +307,7 @@ export function createSourceVerification({
   indexSource,
   chainId,
   sourcify,
+  reportFailure = () => {},
 }) {
   const jobs = new Map(),
     limits = new Map();
@@ -576,6 +577,7 @@ export function createSourceVerification({
         )
       )
         return send(res, 400, { error: error.message });
+      reportFailure(error);
       return send(res, 502, { error: "verificationServiceUnavailable" });
     }
   };

@@ -88,10 +88,10 @@ const opNodeRpc = process.env.INK_OP_NODE_RPC || `http://127.0.0.1:${testnet ? 9
 const metricsUrl = process.env.INK_METRICS_URL || `http://127.0.0.1:${testnet ? 9101 : 9001}/metrics`;
 const nodeDataDir = process.env.INK_NODE_DATA_DIR?.trim();
 const receiptArchive=createReceiptArchive({url:process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com")});
-const contractRpc = createContractRpc({ localUrl: rpcUrl, chainId,
+const contractRpc = createContractRpc({ reportFailure, localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   browserOrigin });
-const approvals = createApprovals({ localUrl: rpcUrl, chainId,
+const approvals = createApprovals({reportFailure, localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   logsUrl: process.env.BLOCKSCOUT_LOGS_API || new URL("/api", explorerApi).href,
   filtersUrl: `${explorerApi.replace(/\/$/, "")}/advanced-filters`,
@@ -100,7 +100,7 @@ const approvals = createApprovals({ localUrl: rpcUrl, chainId,
   knownTokens: () => nodeFamilies.families.find(family => family.name === "addresses").knownTokens() });
 const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json,indexSource,chainId,
   // Its own reader: a busy hour on the pages must not use up what a visitor needs to send a source.
-  sourcify:createSourcify({chainId})});
+  sourcify:createSourcify({chainId}),reportFailure});
 const communityTags = communityTagStore(path.join(root,"data","community-tags",String(chainId)));
 const submitCommunityTag = createTagSubmission({store:communityTags,browserOrigin,send:json});
 const l1FailoverStatusUrl =
