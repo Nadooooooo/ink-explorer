@@ -24,3 +24,14 @@ export function explorerToolPrefetchMarker(bundle) {
   }
   return paths.length ? `<!-- ink-tool-scripts: ${paths.join(" ")} -->` : "";
 }
+
+const assetPath = /^\/assets\/[a-zA-Z0-9_-]+\.js$/;
+/** The message file of each language but English, which the entry holds. renderPage names the one its document needs. */
+export function localeScriptsMarker(bundle) {
+  const files = Object.values(bundle).filter(file => file.type === "chunk").flatMap(chunk => {
+    const language = /\/src\/locales\/([a-z]{2})\.json$/.exec((chunk.facadeModuleId ?? "").replaceAll("\\", "/"))?.[1];
+    return language && !chunk.isEntry ? [`${language}=/${chunk.fileName}`] : [];
+  }).sort();
+  if (!files.length || files.some(entry => !assetPath.test(entry.slice(3)))) throw new Error("Cannot find the message files in the browser bundle");
+  return `<!-- ink-locale-scripts: ${files.join(" ")} -->`;
+}

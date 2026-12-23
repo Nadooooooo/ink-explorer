@@ -114,6 +114,11 @@ export function renderPage(template, requestUrl, { origin, basePath = "", metada
       // can survive a reload in WebKit and block the later native import.
       return scripts.map(path => `<link rel="prefetch" as="script" crossorigin="anonymous" href="${path}" />`).join("");
     })
+    // The application asks for its messages only once it runs: the document already knows which ones.
+    .replace(/<!-- ink-locale-scripts: ([^>]*?) -->/, (_, files) => {
+      const path = files.split(" ").find(entry => entry.startsWith(`${language}=`))?.slice(3) ?? "";
+      return /^\/assets\/[a-zA-Z0-9_-]+\.js$/.test(path) ? `<link rel="prefetch" as="script" crossorigin="anonymous" href="${path}" />` : "";
+    })
     .replace(
       /<html lang="[^"]+"(?: dir="[^"]+")?>/,
       `<html lang="${language}" dir="${language === "ar" ? "rtl" : "ltr"}"${forceNoindex ? ' data-robots-policy="noindex"' : ""}>`,
