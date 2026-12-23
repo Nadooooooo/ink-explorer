@@ -65,6 +65,13 @@ test("names: the exact symbol first, then the most liquid; the limit is stated",
   assert.equal(items.at(-1).type, "metadata_tag"); assert.equal(_ink_scope, "known");
 });
 
+test("a symbol written with special letters is found by the plain ones, and the other way round", async () => {
+  const { ask } = search({ tokens: [token("USD₮0", "USD₮0"), token("café", "Café", OTHER.slice(0, 42))] });
+  for (const query of ["usdt", "USDT0", "usd₮0"]) assert.equal((await ask(query)).items[0]?.symbol, "USD₮0", query);
+  assert.equal((await ask("cafe")).items.length, 1);
+  assert.deepEqual((await ask("\u0301")).items, [], "a lone accent is not a search for everything");
+});
+
 test("long results page without the index", async () => {
   const tokens = Array.from({ length: 70 }, (_, index) => token(`T${index}`, "Test", `0x${(index + 1).toString(16).padStart(40, "0")}`));
   const { ask, asked } = search({ tokens });

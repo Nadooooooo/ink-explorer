@@ -46,13 +46,17 @@ const tokenItem = token => ({
 });
 const identity = item => [item?.type, item?.address_hash || item?.transaction_hash || item?.block_hash || item?.user_operation_hash || "", item?.type === "metadata_tag" ? item.metadata?.slug : item?.ens_info?.name || ""].join(":").toLowerCase();
 
+// Letters as a visitor types them: USD₮0 is found by "usdt0", an accent or a full-width letter by its plain one.
+const LOOKALIKES = { "₮": "t", "₿": "b" };
+const plain = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[₮₿]/g, letter => LOOKALIKES[letter]).toLowerCase() || value;
+
 // The best answer first: the exact symbol or name, then the start of one, then any part of it.
 // Within a rank the order of the universe (most liquid first) is kept.
 function rankTokens(tokens, query) {
-  const wanted = query.toLowerCase(), ranks = [[], [], []];
+  const wanted = plain(query), ranks = [[], [], []];
   for (const token of tokens) {
     if (!ADDRESS.test(token?.address_hash)) continue;
-    const words = [token.symbol, token.name].filter(value => typeof value === "string").map(value => value.toLowerCase());
+    const words = [token.symbol, token.name].filter(value => typeof value === "string").map(plain);
     const rank = words.includes(wanted) ? 0 : words.some(value => value.startsWith(wanted)) ? 1 : words.some(value => value.includes(wanted)) ? 2 : -1;
     if (rank >= 0) ranks[rank].push(token);
   }
@@ -107,7 +111,7 @@ export function createSearch({ chain, chainId, cached, fetchJson, indexSource, e
     return HASH.test(block?.hash) ? [blockItem(block)] : [];
   }
 
-  const byLabel = async query => (await labels()).filter(({ tag }) => tag.name.toLowerCase().includes(query.toLowerCase()))
+  const byLabel = async query => (await labels()).filter(({ tag }) => plain(tag.name).includes(plain(query)))
     .map(({ address, tag }) => ({ type: "metadata_tag", address_hash: getAddress(address.toLowerCase()), name: tag.name, metadata: { name: tag.name, slug: tag.slug ?? null, tagType: tag.tagType ?? null, ordinal: tag.ordinal ?? null, meta: tag.meta ?? {} },
       ens_info: null, is_smart_contract_address: null, is_smart_contract_verified: null, certified: null, reputation: null, priority: 0, url: `/address/${address}`, _ink_source: "node" }));
 
