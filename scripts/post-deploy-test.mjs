@@ -17,6 +17,8 @@ const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const template = await readFile(path.join(dist, "index.html"));
 const assets = [...new Set([...String(template).matchAll(/(?:src|href)="(\/assets\/[^"?#]+)"/g)].map((match) => match[1]))];
 assert(assets.length > 0, "Expected built entry assets are required");
+// A document in another language than English also names the message file of that language.
+const localeScripts = Object.fromEntries((String(template).match(/<!-- ink-locale-scripts: ([^>]*?) -->/)?.[1] ?? "").split(" ").filter(Boolean).map((entry) => entry.split("=")));
 const initialAssets = await initialBuildAssets(dist, assets);
 const brandResources = {
   "/favicon.ico": ["image/x-icon", "image/vnd.microsoft.icon"],
@@ -100,7 +102,8 @@ for (const [prefix, chainId] of [["", 57073], ["/testnet", 763373]]) {
       if (route.includes("lang=ar")) assert(html.includes('<html lang="ar" dir="rtl">'));
       if (/^\/(?:search|missing-)/.test(route)) assert(html.includes('<meta name="robots" content="noindex,follow"'));
       const servedAssets = [...new Set([...html.slice(0, html.indexOf("</head>")).matchAll(/(?:src|href)="(\/assets\/[^"?#]+)"/g)].map((match) => match[1]))];
-      assert.deepEqual(servedAssets, assets, "Page references a different frontend build");
+      const messages = localeScripts[new URLSearchParams(route.split("?")[1] || "").get("lang")];
+      assert.deepEqual(servedAssets, messages ? [...assets, messages] : assets, "Page references a different frontend build");
       return { status: response.status, title: html.match(/<title>([^<]+)<\/title>/)?.[1], assets: servedAssets };
     });
   }
