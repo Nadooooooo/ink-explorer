@@ -1,4 +1,4 @@
-import { cloneElement, useEffect, useState } from 'react';
+import { cloneElement, useEffect, useMemo, useState } from 'react';
 import { LedgerScroll } from './LedgerViewport';
 import { IndexedUpdates } from './IndexedUpdates';
 import { Download } from 'lucide-react';
@@ -10,9 +10,8 @@ import { CursorPagination, useCursorPages } from './CursorPagination';
 import { EntityMark } from './EntityMark';
 import { TokenMark } from './TokenMark';
 import { TransferNfts } from './TransferNfts';
-import { transferNfts } from './transfer-data';
+import { burnedNfts, transferNfts } from './transfer-data';
 import { LiveAge } from './LiveAge';
-import { Info } from './Info';
 import { ExplorerLink } from './ExplorerLink';
 import { formatChainAmount } from './explorer-data';
 import { tokenFiatValue, tokenUsd } from './token-data';
@@ -20,6 +19,8 @@ import {UsdValue} from './UsdValue';
 import { formatMessage, type Locale } from './i18n';
 import type { ExplorerPageProps } from './ExplorerPages';
 import ErrorState from './ErrorState';
+import LedgerSkeleton from './LedgerSkeleton';
+import { BlockWindowNote, readBlockWindow } from './NodeScope';
 import GroupedAmount from './GroupedAmount';
 
 type Row=Record<string,any>;
@@ -43,7 +44,7 @@ export default function TokenTransfers(props:ExplorerPageProps & {locale:Locale}
     get(path,controller.signal).then(value=>{const next=normalizeTransfers(value,state.filters.transaction_types);if(!controller.signal.aborted)setData(next);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return()=>controller.abort();
   },[path,retry,invalid?.message,navigation]);
-  const items:Row[]=data?.items||[],pending=!data&&!error;
+  const items:Row[]=data?.items||[],pending=!data&&!error,span=readBlockWindow(data?._ink_window),burned=useMemo(()=>burnedNfts(items),[data]);
   const pager=<CursorPagination page={pages.page} previous={pages.previous} next={()=>pages.next(data!.next_page_params)} hasNext={!!data?.next&&data.next!==pages.query} pending={pending}/>;
   const identity=(value:any)=>{
     const hash=address(value),label=name(value);if(!/^0x[\da-f]{40}$/i.test(hash||''))return <span>N/A</span>;
@@ -57,8 +58,8 @@ export default function TokenTransfers(props:ExplorerPageProps & {locale:Locale}
     <TransactionFilters locale={locale} kind="transfers" value={state} onApply={value=>{setState(normalizeTransactionFilters(value.filters));pages.reset();}}/>
     <section className="data-ledger transfer-ledger" aria-busy={pending}>
       <div className="token-list-controls"><span className="transfer-count"><span className="transfer-count-full">{data?formatMessage(locale,'shown',{count:new Intl.NumberFormat(locale).format(items.length)}):pending?'…':'N/A'}</span><span className="transfer-count-compact" aria-hidden="true">{data?new Intl.NumberFormat(locale).format(items.length):pending?'…':'—'}</span></span><IndexedUpdates scope={`${path}:${navigation}:${retry}`} path={path} value={data as (Row & {items:Row[]})|undefined} normalize={value=>normalizeTransfers(value,state.filters.transaction_types)} enabled={!!data&&!error&&!pages.query} onApply={setData} t={t}/>{pager}</div>
-      {data?._ink_recent_window&&<aside className="ledger-history-notice"><Info label={t('recentTransfersOnly')} showLabel>{t('recentTransfersHelp')}</Info></aside>}
-      {error?invalid?<div className="empty" role="alert">{t(error)}</div>:<ErrorState t={t} error={error} onRetry={()=>setRetry(n=>n+1)}/>:pending?<div className="transfer-loading" role="status" aria-label={t('loadingRecords')}>{Array.from({length:8},(_,index)=><div className="transfer-loading-card" aria-hidden="true" key={index}><span className="transfer-loading-line short"/><span className="transfer-loading-line medium"/><span className="transfer-loading-line long"/><span className="transfer-loading-line medium"/></div>)}</div>:!items.length?<div className="empty">{t('noRecords')}</div>:<LedgerScroll className="ledger-scroll" label={t('Token transfers')}>
+      {span&&<BlockWindowNote window={span} locale={locale}/>}
+      {error?invalid?<div className="empty" role="alert">{t(error)}</div>:<ErrorState t={t} error={error} onRetry={()=>setRetry(n=>n+1)}/>:pending?<LedgerSkeleton kind="records" label={t('loadingRecords')}/>:!items.length?<div className="empty">{t('noRecords')}</div>:<LedgerScroll className="ledger-scroll" label={t('Token transfers')}>
         <table role="table"><colgroup>{['transaction','method','block','from','to','asset','value'].map(key=><col key={key} className={`transfer-col-${key}`}/>)}</colgroup><thead><tr><th scope="col">{t('transactionHash')}</th><th scope="col">{t('method')}</th><th scope="col">{t('block')}</th><th scope="col">{t('from')}</th><th scope="col">{t('to')}</th><th scope="col">{t('Token')}</th><th scope="col">{t('Amount')}</th></tr></thead>
           <tbody>{items.map((item,index)=>{
             const nfts=transferNfts(item),decimals=item.total?.decimals??item.token.decimals,raw=item.total?.value,fiat=tokenFiatValue(raw,decimals,item.token.exchange_rate),quantity=formatChainAmount(raw,decimals??0,locale,8);
@@ -69,7 +70,7 @@ export default function TokenTransfers(props:ExplorerPageProps & {locale:Locale}
               <td className="transfer-from"><span className="cell-label" aria-hidden="true">{t('from')}</span><div className="cell-value">{identity(item.from)}</div></td>
               <td className="transfer-to"><span className="cell-label" aria-hidden="true">{t('to')}</span><div className="cell-value">{identity(item.to)}</div></td>
               <td className="transfer-asset"><div className="cell-value"><TokenMark token={item.token}/><div><ExplorerLink className="text-link" to={`/token/${item.token.address_hash}`} title={item.token.name||item.token.symbol}>{item.token.symbol||item.token.name||short(item.token.address_hash)}</ExplorerLink><small>{item.token.type}</small></div></div></td>
-              <td className="transfer-value"><div className="cell-value">{nfts.length?<TransferNfts item={item} get={get} locale={locale} t={t}/>:<span className="token-amount"><strong title={formatChainAmount(raw,decimals??0,locale)}><bdi dir="ltr">{quantity==='—'?'N/A':<GroupedAmount text={String(quantity)}/>}</bdi></strong><small>{decimals==null?t('base units'):item.token.symbol}</small>{item.token.exchange_rate!=null&&<small className="transfer-fiat" title={tokenUsd(fiat,locale)}><UsdValue value={fiat} locale={locale} mode="cap"/></small>}</span>}</div></td>
+              <td className="transfer-value"><div className="cell-value">{nfts.length?<TransferNfts item={item} burned={burned} get={get} locale={locale} t={t}/>:<span className="token-amount"><strong title={formatChainAmount(raw,decimals??0,locale)}><bdi dir="ltr">{quantity==='—'?'N/A':<GroupedAmount text={String(quantity)}/>}</bdi></strong><small>{decimals==null?t('base units'):item.token.symbol}</small>{item.token.exchange_rate!=null&&<small className="transfer-fiat" title={tokenUsd(fiat,locale)}><UsdValue value={fiat} locale={locale} mode="cap"/></small>}</span>}</div></td>
             </tr>;
           })}</tbody>
         </table>

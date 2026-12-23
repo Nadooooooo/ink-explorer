@@ -12,6 +12,7 @@ import { blockHeader, lastBlockAt } from "../transaction-walk.mjs";
 import { ChainUnavailableError, createChainScan, currentHead } from "./chain-scan.mjs";
 import { decodeEvent, logTransfers, logUserOperation, transferKind, transferStandard, transferTopics } from "./event-logs.mjs";
 import { createPartyBook, party } from "./parties.mjs";
+import { LOG_WINDOW } from "./token-universe.mjs";
 
 const PAGE = 50;
 const STANDARDS = ["ERC-20", "ERC-721", "ERC-1155"];
@@ -209,16 +210,16 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     return { items: await transferRows(page, signal), next_page_params: all.length > PAGE ? transferCursor(page.at(-1)) : null };
   }
 
-  // Every token movement, newest first, as far back as our node keeps event logs. `_ink_recent_window`
+  // Every token movement, newest first, in the blocks whose event logs our node keeps. `_ink_window`
   // tells the page to say so: the end of this list is not the beginning of the chain.
   async function recentTransfers(params, signal) {
     const standards = standardsOf(params), before = transferPosition(params, -1);
     if (!standards || before === undefined || !only(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
     const head = await currentHead({ chain, chainId, now }, signal);
-    let height = Math.min(head.number, before ? before[0] : Infinity), size = 10, reads = 0, ended = false;
+    let height = Math.min(head.number, before ? before[0] : Infinity), size = 10, reads = 0, ended = false, floor = Math.max(0, head.number - LOG_WINDOW + 1);
     const movements = [];
-    while (height >= 0 && movements.length <= PAGE && reads < 12 && !ended) {
-      const from = Math.max(0, height - size + 1);
+    while (height >= floor && movements.length <= PAGE && reads < 12 && !ended) {
+      const from = Math.max(floor, height - size + 1);
       let found;
       reads++;
       try { found = await chain.local("eth_getLogs", [{ fromBlock: hex(from), toBlock: hex(height), topics: [transferTopics(standards)] }], signal); }
@@ -245,8 +246,11 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
       if (!identity || !tx || !same(identity.hash, item.blockHash)) throw new ChainUnavailableError();
       item.timestamp = iso(identity.timestamp); item.method = methodOf(tx, known);
     }
-    const next = movements.length > PAGE ? transferCursor(page.at(-1)) : ended || height < 0 ? null : { block_number: height + 1, index: 0, index_in_batch: 0 };
-    return { items: await transferRows(page, signal), next_page_params: next, _ink_recent_window: true };
+    if (ended) floor = height + 1;
+    const oldest = blockIdentity(await chain.local("eth_getBlockByNumber", [hex(Math.min(floor, head.number)), false], signal).catch(() => null));
+    const next = movements.length > PAGE ? transferCursor(page.at(-1)) : ended || height < floor ? null : { block_number: height + 1, index: 0, index_in_batch: 0 };
+    return { items: await transferRows(page, signal), next_page_params: next,
+      _ink_window: { from_block: floor, to_block: head.number, blocks: head.number - floor + 1, from_timestamp: oldest ? iso(oldest.timestamp) : null } };
   }
 
   async function operations(params, signal) {

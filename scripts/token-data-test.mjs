@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import{readTokenFilters,tokenCursorQuery,tokenListQuery,tokenOnchainCap,tokenUsd,normalizeTokenProfile,normalizeTokenDirectory}from'../src/token-data.ts';
+import test from 'node:test';import assert from 'node:assert/strict';import{readTokenFilters,tokenCursorQuery,tokenListQuery,tokenOnchainCap,tokenUsd,normalizeTokenProfile,normalizeTokenDirectory,tokenColumns,tokenSupply,tokensArePriced}from'../src/token-data.ts';
 test('token queries keep applied filters across cursors and normalize unsupported URL inputs',()=>{
  const filters=readTokenFilters(new URLSearchParams('type=ERC-404&q=  NFT &sort=holders_count&order=asc'));
  assert.deepEqual(filters,{standard:'ERC-404',search:'NFT',sort:'holders_count',order:'desc'});
@@ -58,4 +58,24 @@ test('ranked token pages reject duplicates and malformed cursors while retaining
  assert.equal(normalizeTokenDirectory({items:[],next_page_params:{}},57073).next_page_params,null);
  for(const data of [null,[],{}, {items:[null]}, {items:[token,{...token,address_hash:token.address_hash.toUpperCase().replace('0X','0x')}]}, {items:[token],chain_id:763373}, ...[[],false,'cursor',{invalid:{}},{invalid:Infinity}].map(next_page_params=>({items:[token],next_page_params}))])
   assert.throws(()=>normalizeTokenDirectory(data,57073),/invalidApiResponse/);
+});
+
+test('a token list shows only the columns one of its rows can fill',()=>{
+ const priced={type:'ERC-20',decimals:'6',total_supply:'5000000',exchange_rate:'2',circulating_market_cap:'9',volume_24h:'3',holders_count:'4'},bare={type:'ERC-20',decimals:'6',total_supply:'5000000'};
+ assert.deepEqual(tokenColumns([bare,priced],true),['price','volume','cap']);
+ assert.deepEqual(tokenColumns([priced,bare],false),['price','holders','cap']);
+ // Without any market value the supply is the figure left, and holders when the index gave them.
+ assert.deepEqual(tokenColumns([{type:'ERC-721',total_supply:null},{type:'ERC-721',total_supply:'7603'}],true),['supply']);
+ assert.deepEqual(tokenColumns([{...bare,holders_count:'12'}],false),['holders','supply']);
+ assert.deepEqual(tokenColumns([{type:'ERC-1155',total_supply:null}],true),[]);assert.deepEqual(tokenColumns([],true),[]);
+ // Zero is a value.
+ assert.deepEqual(tokenColumns([{...bare,exchange_rate:'0',volume_24h:'0'}],true),['price','volume','cap']);
+});
+test('supplies are whole units and stay unknown without decimals',()=>{
+ assert.equal(tokenSupply({type:'ERC-20',decimals:'6',total_supply:'3242970655812'}),3242970n);assert.equal(tokenSupply({type:'ERC-721',total_supply:'7603'}),7603n);
+ assert.equal(tokenSupply({type:'ERC-20',total_supply:'10'}),undefined);assert.equal(tokenSupply({type:'ERC-721',total_supply:null}),undefined);assert.equal(tokenSupply({type:'ERC-20',decimals:'1.5',total_supply:'10'}),undefined);
+});
+test('market orders are offered only where prices exist',()=>{
+ assert.equal(tokensArePriced('',false),true);assert.equal(tokensArePriced('ERC-20',false),true);
+ for(const [standard,testnet] of [['ERC-721',false],['ERC-1155',false],['',true],['ERC-20',true]])assert.equal(tokensArePriced(standard,testnet),false);
 });

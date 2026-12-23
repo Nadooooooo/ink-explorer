@@ -28,7 +28,6 @@ import "./nft-detail.css";
 import "./footer.css";
 import "./select-controls.css";
 import "./mobile-ledger-cards.css";
-import "./transfer-loading.css";
 import "./ledger-skeleton.css";
 import "./touch-tablet-type.css";
 import "./gauge-clarity.css";

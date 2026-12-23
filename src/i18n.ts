@@ -133,7 +133,7 @@ const en: Messages = {
   poolDirectory: "Liquidity pools",
   poolIntro: "Liquidity, 24-hour volume and fee tiers for pools found on Ink.",
   tokenDirectory:
-    "Tokens and NFT collections on {network}, with supply, holders and transfers.",
+    "Tokens and NFT collections on {network}.",
   contractDirectory:
     "Verified contracts with source code, compiler details and deployment data.",
   nftInstance: "NFT instance",
