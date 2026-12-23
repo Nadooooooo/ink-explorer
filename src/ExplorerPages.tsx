@@ -613,9 +613,10 @@ export function AddressHistory(props: ExplorerPageProps) {
   return (
     <section className="balance-history">
       <h2>{props.t("Account history")}</h2>
-      <State {...chart} t={props.t}>
+      {/* The chart and the list come from the same index: when it is closed, the list says it once. */}
+      {chart.error !== props.t("indexUnavailable") && <State {...chart} t={props.t}>
         {chartItems.length > 0 && props.historyChart?.(chartItems)}
-      </State>
+      </State>}
       <List
         props={props}
         endpoint={`/explorer/addresses/${props.id}/coin-balance-history`}

@@ -1,0 +1,6 @@
+/* The scope of a list read from our own node, on the same strip as a list's own controls. */
+.node-scope { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 16px; margin:0; padding:12px 14px; border-bottom:1px solid var(--line); background:var(--accent-wash); color:var(--ink); font-size:13px; line-height:1.5; }
+.node-scope > span { flex:1 1 320px; min-width:0; }
+.node-scope > small { color:var(--muted); font-size:12px; }
+.address-index-gap { margin-top:10px; padding:0 4px; border:0; background:none; color:var(--muted); }
+.approvals-page > .node-scope { margin-block:12px; border:1px solid var(--line); border-radius:var(--radius-card); }

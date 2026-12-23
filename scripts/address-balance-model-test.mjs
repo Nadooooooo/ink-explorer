@@ -16,6 +16,10 @@ test('A disconnected, replaced, wrong-network or expired frame cannot prove a cu
  const f=frame();f.network.head=101;f.block={height:101,hash:fork};assert(currentAddressBalance(data(),f,57073,now));
  f.blocks=[];assert.equal(currentAddressBalance(data(),f,57073,now),undefined);
  assert.equal(currentAddressBalance(data(),frame(),57073,now+15000),undefined);
+ // Read one block ahead of the stream: shown, until the stream names another block at that height.
+ const behind=frame();behind.network.head=99;behind.block={height:99,hash:fork};behind.blocks=[behind.block];
+ assert(currentAddressBalance(data(),behind,57073,now));
+ assert.equal(currentAddressBalance(data(),{...behind,connected:false},57073,now),undefined);
 });
 test('Only explicitly current-head profile evidence can bridge initial socket startup',()=>{
  const d=data(),profile={hash:id,coin_balance:d.balance,balance_check:{status:'matched',scope:'head',block_number:100,block_hash:hash,block_timestamp:now/1000,checked_at:d.observedAt,source:'local'}};

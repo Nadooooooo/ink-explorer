@@ -134,6 +134,7 @@ import { isEcosystemAppId } from "./ink-ecosystem-route";
 import { isEcosystemPath, loadEcosystem } from "./ecosystem-catalogue";
 import { resolveSearchDestination, searchResultDestination, searchResultTitle, searchCursorQuery } from "./search";
 import { followIndex, stillIndexing } from "./index-progress";
+import { BlockWindowNote, HoldingScopeNote, IndexGapNote, readBlockWindow, readHoldingScope } from "./NodeScope";
 import { poolContractAddress } from "./pool-identity";
 import { PageBoundary } from "./PageBoundary";
 import { pageFrom, prepareOnIntent, preparePage, prepareTabs } from "./page-files";
@@ -2131,7 +2132,8 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
   const counts = useCurrentSnapshot(readers.counters, 60000);
   const assets = useCurrentSnapshot(readers.assets, 60000);
   const indexedAddress = profile.data;
-  const failed = [profile, counts, assets].filter(resource => resource.error);
+  // Holdings that only the closed index could give are named in the Assets tab, not as a failure here.
+  const failed = [profile, counts, assets].filter(resource => resource.error && resource.error !== "indexUnavailable");
   const retrySummary = () => failed.forEach(resource => resource.retry());
   // A value still being read is not a missing one: "N/A" is kept for a failed
   // or absent source.
@@ -2141,6 +2143,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
   const [data, setData] = useState<any>();
   const [pool, setPool] = useState<any>();
   const [tab, setTab] = useState(() => addressSection());
+  const fromNode = indexedAddress?._ink_source === "node";
   const currentBalance=useAddressBalance(id,network.chainId,API,live,indexedAddress,!["contract","read","write"].includes(tab));
   const address=indexedAddress || (currentBalance.data ? {hash:id} : undefined);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -2157,6 +2160,10 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
     setTab(addressSection());
     setData(undefined);
   }, [id]);
+  useEffect(() => {
+    // The transaction list is the index's. Without it, open on what our node knows unless a tab was asked for.
+    if (fromNode && !new URLSearchParams(location.search).get("tab")) setTab(current => current === "transactions" ? "overview" : current);
+  }, [id, fromNode]);
   useEffect(() => {
     const controller = new AbortController();
     setPool(undefined);
@@ -2268,18 +2275,27 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
         <Metric
           label={t("ETH balance")}
           value={<span data-address-balance={balance ?? ""} data-balance-block={currentBalance.data?.block.number ?? ""} data-balance-hash={currentBalance.data?.block.hash ?? ""}>{balance != null ? <bdi dir="ltr">{formatChainAmount(balance,18,activeLocale,6)}<span className="balance-unit"> ETH</span></bdi> : currentBalance.pending ? <PendingValue/> : "N/A"}</span>}
-          note={currentBalance.pending || balance != null && isReading(profile) ? <PendingValue small/> : money(tokenFiatValue(balance,18,profile.current ? address.exchange_rate : undefined))}
+          note={currentBalance.pending || balance != null && isReading(profile) ? <PendingValue small/> : balance != null && profile.current && address.exchange_rate == null ? t("No price data") : money(tokenFiatValue(balance,18,profile.current ? address.exchange_rate : undefined))}
           help={balance == null ? currentBalance.pending ? t("loadingRecords") : "N/A" : <>
             <bdi dir="ltr">{exactEth(balance)}</bdi><br />
             {t("balanceNodeSource")}
             {currentBalance.data && <> · <ExplorerLink to={`/block/${currentBalance.data.block.hash}`}>{t("block")} #{formatChainAmount(currentBalance.data.block.number,0,activeLocale)}</ExplorerLink></>}
           </>}
         />
-        <Metric
+        {counts.current && counts.data?.transactions_sent != null ? <Metric
+          label={t("addressSent")}
+          value={<bdi dir="ltr">{count("transactions_sent")}</bdi>}
+          note={t("addressSentNote")}
+          help={t("addressSentHelp")}
+        /> : fromNode && counts.data?.transactions_count == null && address.is_contract && !isReading(counts) ? <Metric
+          label={t("addressCodeSize")}
+          value={bytes(address.code_size)}
+          note={address.token?.type || (address.proxy_type ? proxyLabel(address.proxy_type) : t("smartContract"))}
+        /> : <Metric
           label={t("Transactions")}
           value={<bdi dir="ltr">{count("transactions_count")}</bdi>}
           note={isReading(counts) ? <PendingValue small/> : counted("{count} token transfers", counts.current ? counts.data?.token_transfers_count : null, count("token_transfers_count") as string)}
-        />
+        />}
         <Metric
           label={t("Token holdings")}
           value={<bdi dir="ltr">{assets.current ? num(assets.data) : isReading(assets) ? <PendingValue/> : "N/A"}</bdi>}
@@ -2302,11 +2318,12 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
         ] as [string, string][] : []),
       ]} />
       {tab === "approvals" ? <Suspense fallback={<Loading />}><Approvals address={id} locale={activeLocale} embedded /></Suspense> : tab === "overview" ? (
-        <dl className="definitions standalone address-facts">
+        <><dl className="definitions standalone address-facts">
           <Definition label={t("address")} wide><Copyable value={id} display={id} /></Definition>
           {address?.ens_domain_name && <Definition label="ENS"><bdi>{address.ens_domain_name}</bdi></Definition>}
-          <Definition label={t("transfers")}>{<bdi dir="ltr">{count("token_transfers_count")}</bdi>}</Definition>
-          <Definition label={t("Gas consumed")}>{<bdi dir="ltr">{count("gas_usage_count")}</bdi>} <small>{t("sourceIndex")}</small></Definition>
+          {!fromNode && <Definition label={t("transfers")}>{<bdi dir="ltr">{count("token_transfers_count")}</bdi>}</Definition>}
+          {!fromNode && <Definition label={t("Gas consumed")}>{<bdi dir="ltr">{count("gas_usage_count")}</bdi>} <small>{t("sourceIndex")}</small></Definition>}
+          {fromNode && address?.nonce != null && <Definition label="Nonce"><bdi dir="ltr">{formatChainAmount(address.nonce, 0, activeLocale)}</bdi> <small>{t("balanceNodeSource")}</small></Definition>}
           {address?.metadata?.tags?.length > 0 && <Definition label={t("Public labels")} wide><ul className="address-labels">{address.metadata.tags.map((tag:AnyRow,index:number)=><li key={tag.slug || index}><strong>{tag.name}</strong>{tag.meta?.tooltipDescription && <span> · {tag.meta.tooltipDescription}</span>}</li>)}</ul></Definition>}
           {address?.is_contract && <>
             {address?.name && <Definition label={t("smartContract")}>{address.name}</Definition>}
@@ -2317,10 +2334,10 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
             </Definition>)}
             {ADDRESS.test(address?.creator_address_hash) && <Definition label={t("creator")}><Copyable value={address.creator_address_hash} link={`/address/${address.creator_address_hash}`} /></Definition>}
             {TX.test(address?.creation_transaction_hash) && <Definition label={t("creationTx")}><Copyable value={address.creation_transaction_hash} link={`/tx/${address.creation_transaction_hash}`} /></Definition>}
-            {!address?.is_verified && <Definition label={t("contractSource")}><ExplorerLink className="text-link" to={`/contract-verification?address=${id}`}>{t("Verify contract")}</ExplorerLink></Definition>}
+            {!address?.is_verified && !(fromNode && address?.is_verified == null) && <Definition label={t("contractSource")}><ExplorerLink className="text-link" to={`/contract-verification?address=${id}`}>{t("Verify contract")}</ExplorerLink></Definition>}
             {pool && <Definition label={t("pool")}><ExplorerLink className="text-link" to={`/pools/${id}`}><Droplets size={16} /> {pool.base_token_symbol} / {pool.quote_token_symbol}</ExplorerLink></Definition>}
           </>}
-        </dl>
+        </dl>{fromNode && <IndexGapNote contract={!!address?.is_contract} locale={activeLocale}/>}</>
       ) : tab === "history" ? (
         <Suspense fallback={<Loading />}><AddressHistory {...explorerProps("history", id)} /></Suspense>
       ) : tab === "userops" ? (
@@ -2331,6 +2348,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
             <Loading />
           ) : (
             <>
+              {readBlockWindow(data._ink_window) && <BlockWindowNote window={readBlockWindow(data._ink_window)!} locale={activeLocale}/>}
               {["read", "write"].includes(tab) ? (
                 <Suspense fallback={<Loading />}><ContractInteraction key={`${id}-${tab}`} address={id} contract={data.error ? {} : data} mode={tab === "read" ? "read" : "write"} locale={activeLocale} /></Suspense>
               ) : data.error && !data.items?.length ? (
@@ -2351,7 +2369,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
                 )
               ) : (
                 <Empty>
-                  {data.error || (stillIndexing(data) ? t("These records are still being indexed.")
+                  {data.error || (data._ink_window ? t("nodeWindowEmpty") : stillIndexing(data) ? t("These records are still being indexed.")
                     : emptyActivity("No {type} indexed for this address.", tab))}
                 </Empty>
               )}
@@ -2465,13 +2483,14 @@ function AddressTransactions({id,live}:{id:string;live:LiveData}) {
       onPointerLeave={e=>{if(e.pointerType==="mouse"&&!e.currentTarget.contains(document.activeElement))setReading(false);}}
       onFocusCapture={e=>{if(hold(e.target))setReading(true);}}
       onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setReading(false);}}>
-      <div className="table-toolbar address-activity-toolbar">
+      {/* A refused list has nothing to count: its own message is enough. */}
+      {(!feed.error||rows.length>0)&&<div className="table-toolbar address-activity-toolbar">
         <span>{feed.data&&!feed.indexArriving?tf("shown",{count:num(rows.length)}):t(feed.error?"unavailable":"loadingRecords")}</span>
         <div className="address-activity-actions">
           {(feed.hasUpdates||historyHold)&&<button type="button" className="new-rows-button" onClick={accept} aria-label={t("Show updates")} title={t("Show updates")}><ArrowUp size={18} aria-hidden="true"/></button>}
           {!live.initialPending&&!current&&<UpdatesUnavailable t={t}/>}
         </div>
-      </div>
+      </div>}
       {feed.indexError&&rows.length>0&&<aside className="ledger-history-notice" role="status">
         <Info label={t("ledgerHistoryUnavailable")} showLabel>{t("ledgerHistoryHelp")}</Info>
         <button type="button" onClick={feed.retry} disabled={feed.indexPending} aria-busy={feed.indexPending} aria-label={t("retry")} title={t("retry")}><RefreshCw size={18} aria-hidden="true"/></button>
@@ -2493,7 +2512,7 @@ function AccountInventory({id,kind}:{id:string;kind:"tokens"|"nft"}) {
   const pages=useCursorPages(`${id}:${kind}`);
   const reader=useMemo(()=>async(signal:AbortSignal)=>{
     const snapshot=await readCurrentJson(`/explorer/addresses/${id}/${kind}${pages.query}`,signal);
-    return{...snapshot,data:normalizeAccountInventory(snapshot.data,id,kind,network.chainId)};
+    return{...snapshot,data:{...normalizeAccountInventory(snapshot.data,id,kind,network.chainId),scope:readHoldingScope((snapshot.data as AnyRow)?._ink_scope)}};
   },[id,kind,pages.query]);
   const resource=useRankedSnapshot(reader),data=resource.data;
   const pager=<CursorPagination page={pages.page} previous={pages.previous}
@@ -2507,8 +2526,9 @@ function AccountInventory({id,kind}:{id:string;kind:"tokens"|"nft"}) {
       aria-label={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}
       title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>
     {data&&resource.error&&<div className="inventory-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
+    {data?.scope&&resource.current&&<HoldingScopeNote scope={data.scope} locale={activeLocale}/>}
     {!data ? resource.error ? <ErrorState error={t(resource.error)} onRetry={resource.refresh}/> : <Loading/>
-      : !data.items.length ? <Empty>{resource.current?emptyActivity("No {type} indexed for this address.",kind):t(isReading(resource)?"loadingRecords":"unavailable")}</Empty>
+      : !data.items.length ? <Empty>{resource.current&&data.scope?t("nodeHoldingsEmpty"):resource.current?emptyActivity("No {type} indexed for this address.",kind):t(isReading(resource)?"loadingRecords":"unavailable")}</Empty>
       : <ReadingContext.Provider value={isReading(resource)}>{kind==="tokens" ? <div className="asset-list">{data.items.map(item=><AssetHolding key={item.inventory_key} item={item} current={resource.current}/>)}</div>
       : <div className="nft-grid">{data.items.map((item,index)=><NftItem key={item.inventory_key} item={item} holdingCurrent={resource.current} priority={index<4}/>)}</div>}</ReadingContext.Provider>}
     {!!data?.items.length&&<div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
