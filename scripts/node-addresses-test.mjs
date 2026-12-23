@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { id, AbiCoder, getAddress } from "ethers";
-import { createAddressesFamily, codeTarget, readRecentLogs, decodeStandardEvent } from "../server/node/addresses.mjs";
+import { createAddressesFamily, codeTarget, readRecentLogs } from "../server/node/addresses.mjs";
 import { LOG_WINDOW } from "../server/node/event-logs.mjs";
 import { ChainReadError } from "../server/chain-reader.mjs";
 
@@ -215,13 +215,16 @@ test("malformed or misplaced logs are refused, never shown", async () => {
   await assert.rejects(readRecentLogs(chain, { head: HEAD, filters: [{}] }), /boom/);
 });
 
-test("only the events the standards define are decoded", () => {
-  const decoded = decodeStandardEvent([TRANSFER, word(me), word(other)], word(5));
-  assert.equal(decoded.method_call, "Transfer(address indexed from, address indexed to, uint256 value)");
-  assert.equal(decoded.method_id, "ddf252ad");
-  assert.deepEqual(decoded.parameters.map(item => item.value), [getAddress(me), getAddress(other), "5"]);
-  assert.equal(decodeStandardEvent([id("Deposit(address,uint256)"), word(me)], word(5)), null);
-  assert.equal(decodeStandardEvent([], "0x"), null);
+test("the events of an address are decoded as on the page of their transaction, and only the known ones", async () => {
+  const weth = "0x4200000000000000000000000000000000000006", deposit = [id("Deposit(address,uint256)"), word(other)];
+  const { items: [transfer, foreign] } = await setup({ logs: [log(HEAD, 1, [TRANSFER, word(me), word(other)], word(5), me), log(HEAD, 0, deposit, word(5), me)] }).ask(`${me}/logs`);
+  assert.equal(transfer.decoded.method_call, "Transfer(address indexed from, address indexed to, uint256 value)");
+  assert.equal(transfer.decoded.method_id, "ddf252ad");
+  assert.deepEqual(transfer.decoded.parameters.map(item => item.value), [getAddress(me), getAddress(other), "5"]);
+  assert.equal(transfer.decoded.abi.name, "Transfer");
+  assert.equal(foreign.decoded, null, "a contract of its own may mean something else by the same name");
+  const [wrapped] = (await setup({ logs: [log(HEAD, 0, deposit, word(5), weth)] }).ask(`${weth}/logs`)).items;
+  assert.equal(wrapped.decoded.method_call, "Deposit(address indexed dst, uint256 wad)");
 });
 
 test("a contract Sourcify holds is verified; unknown, failing or slow leaves the answer open", async () => {

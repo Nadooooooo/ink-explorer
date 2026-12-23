@@ -4,11 +4,11 @@
 // knows, and the transfers and events of the last blocks it still keeps. What only an index knows
 // (transactions received, creator, internal calls, NFTs by owner, balance history) is not matched here,
 // so the page says that the index is closed instead of showing a partial list as if it were complete.
-import { getAddress, id, Interface, zeroPadValue } from "ethers";
+import { getAddress, id, zeroPadValue } from "ethers";
 import { nodeReadiness } from "../node-readiness.mjs";
 import { verifyAddressBalance } from "../address-balance.mjs";
 import { isoTime } from "../chain-values.mjs";
-import { LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind, WETH } from "./event-logs.mjs";
+import { decodeEvent, LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind, WETH } from "./event-logs.mjs";
 
 const ADDRESS = /^0x[\da-f]{40}$/i, HASH = /^0x[\da-f]{64}$/i, WORD = HASH, DATA = /^0x(?:[\da-f]{2})*$/i;
 const QUANTITY = /^0x[\da-f]{1,64}$/i;
@@ -80,30 +80,6 @@ function readLog(log) {
   const time = QUANTITY.test(log.blockTimestamp) ? Number(log.blockTimestamp) : null;
   return { address: getAddress(log.address), topics, data: log.data, block: Number(log.blockNumber), index: Number(log.logIndex), blockHash: log.blockHash, hash: log.transactionHash,
     timestamp: time === null ? null : isoTime(time) };
-}
-
-// Events whose parameter names the token standards themselves define, by signature and topic count.
-const STANDARD_EVENTS = new Map([
-  "Transfer(address indexed from, address indexed to, uint256 value)",
-  "Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
-  "Approval(address indexed owner, address indexed spender, uint256 value)",
-  "Approval(address indexed owner, address indexed approved, uint256 indexed tokenId)",
-  "ApprovalForAll(address indexed owner, address indexed operator, bool approved)",
-  "TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)",
-  "TransferBatch(address indexed operator, address indexed from, address indexed to, uint256[] ids, uint256[] values)",
-].map(text => {
-  const abi = new Interface([`event ${text}`]), event = abi.fragments[0];
-  return [`${event.topicHash}:${event.inputs.filter(input => input.indexed).length + 1}`, { abi, event, text }];
-}));
-export function decodeStandardEvent(topics, data) {
-  const known = STANDARD_EVENTS.get(`${topics[0]?.toLowerCase()}:${topics.length}`);
-  if (!known) return null;
-  try {
-    const values = known.abi.decodeEventLog(known.event, data, topics);
-    const plain = value => Array.isArray(value) ? [...value].map(plain) : typeof value === "bigint" ? value.toString() : value;
-    return { abi: null, method_call: known.text, method_id: topics[0].slice(2, 10).toLowerCase(),
-      parameters: known.event.inputs.map((input, index) => ({ indexed: Boolean(input.indexed), name: input.name, type: input.type, value: plain(values[index]) })) };
-  } catch { return null; }
 }
 
 const cursorOf = params => {
@@ -279,7 +255,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
       const name = (await known()).find(token => token.address_hash?.toLowerCase() === address.toLowerCase())?.name ?? null;
       const contract = (await withCode([address]))(address), emitter = party(address, contract, name);
       return rows.map(row => ({ address: emitter, smart_contract: emitter, block_hash: row.blockHash, block_number: row.block, block_timestamp: row.timestamp, data: row.data,
-        decoded: decodeStandardEvent(row.topics, row.data), index: row.index, topics: [0, 1, 2, 3].map(position => row.topics[position] ?? null), transaction_hash: row.hash, _ink_source: "node" }));
+        decoded: decodeEvent(row), index: row.index, topics: [0, 1, 2, 3].map(position => row.topics[position] ?? null), transaction_hash: row.hash, _ink_source: "node" }));
     });
   }
 
