@@ -1,6 +1,6 @@
 // Blocks answered from the chain itself. See families.mjs for the contract.
 //
-// Policy: node-first. Compared field by field with the index (25 rescued mainnet blocks, and 50 of Sepolia):
+// Policy: node-first. The fields below are equal to those of the index:
 //   exact from the block alone: hash, height, parent, time, size, gas used and limit and their ratios, base
 //     fee, burnt fees (base fee x gas used), transaction count, withdrawals, uncles, nonce, difficulty;
 //   exact with the receipts: transaction fees (the L2 execution fee: gas used x effective price, as the

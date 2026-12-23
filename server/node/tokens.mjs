@@ -1,7 +1,6 @@
 // Tokens answered from the chain itself. See families.mjs for the contract.
 //
-// Who answers each path, from a comparison with the index (Sepolia live and the rescued mainnet
-// answers, 2026-12-23). "Open" means the index may be asked now for something our node also knows.
+// Who answers each path. "Open" means the index may be asked now for something our node also knows.
 //
 //   tokens                     without a key an open index answers: it is free and also gives holders.
 //                              With a key the plain list is ours: the page asks again every minute (30

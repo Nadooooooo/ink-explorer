@@ -1,20 +1,18 @@
 // The tokens this explorer knows without the index: the list other families read to name a token,
 // price it, or find an address's holdings. See families.mjs for where it is created.
 //
-// Interface (kept stable; other families depend on it):
+// Interface:
 //   await universe.list()        -> Token[]   known tokens, most liquid first; never throws (may be []);
 //                                the same frozen array until something in it changes: copy before editing
 //   await universe.get(address)  -> Token | null   one token, read from the chain when not in the list
+//   await universe.current(address)  like get(), with the total supply read now
+//   universe.floor                   the liquidity under which a pool gives no price
 // Token is the index's token object: { address_hash, name, symbol, decimals (string), type
 // ("ERC-20" | "ERC-721" | "ERC-1155"), icon_url, exchange_rate (string USD or null), total_supply
 // (string or null), holders_count (null: only the index knows), circulating_market_cap (string or
 // null), volume_24h (string or null) }.
 // get() returns null when the chain says the address is not a token, and throws when our node does
 // not answer: "not a token" would then be a guess.
-//
-// Added for the tokens family:
-//   await universe.current(address)  like get(), with the total supply read now
-//   universe.floor                   the liquidity under which a pool gives no price
 //
 // Where the list comes from:
 //   - the pools service: which tokens trade on Ink, their icons, liquidity, volume and valuations;

@@ -2,8 +2,8 @@
 //
 // The node states every transaction body at any height, and the receipts of about the last 10,000
 // blocks; older receipts come from the history providers. Internal calls, execution traces and state
-// changes need a tracing node: neither ours nor any provider traces (asked on 2026-12-23), so those
-// paths are not matched here and the page says that only the index knows them.
+// changes need a tracing node. No provider offers traces, so those paths are not matched here and the
+// page says that only the index knows them.
 import { UpstreamHttpError } from "../block-indexing.mjs";
 import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
