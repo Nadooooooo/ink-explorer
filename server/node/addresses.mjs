@@ -127,7 +127,16 @@ const cursorOf = params => {
 };
 const onlyKnown = (params, names) => [...params.keys()].every(name => names.includes(name));
 
-export function createAddressesFamily({ chainId, chain, tokens, communityTags, cached, now = Date.now }) {
+export function createAddressesFamily({ chainId, chain, tokens, communityTags, cached, sourcify, now = Date.now }) {
+  // A contract whose source Sourcify holds is verified. Unknown there is not "unverified" (another
+  // service may hold it), and a slow answer must not hold the page: null in both cases.
+  const verified = async address => {
+    if (!sourcify) return null;
+    let timer;
+    try { return await Promise.race([sourcify.summary(address).then(found => found ? true : null), new Promise(resolve => { timer = setTimeout(resolve, 1500, null); })]); }
+    catch { return null; }
+    finally { clearTimeout(timer); }
+  };
   const PATH = /^addresses\/(0x[\da-f]{40})(?:\/(counters|token-balances|tokens|token-transfers|logs))?$/i;
   const running = new Map(), codes = new Map();
   /** One read for the sections of a page that ask for the same facts at the same time. */
@@ -170,6 +179,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     // An account that delegates its code (EIP-7702) stays an account: it is not a token.
     const asset = contract && state.proxy?.type !== "eip7702" ? await tokens.get(address).catch(() => null) : null;
     const token = asset?.address_hash?.toLowerCase() === address.toLowerCase() ? asset : null;
+    const isVerified = contract && state.proxy?.type !== "eip7702" ? await verified(address) : null;
     // One WETH is one ETH by contract, so its market price is the price of ETH.
     const price = (await known()).find(item => item.address_hash?.toLowerCase() === WETH)?.exchange_rate ?? null;
     const value = {
@@ -177,7 +187,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
       proxy_type: state.proxy?.type ?? null, implementations: state.proxy ? [{ address_hash: getAddress(state.proxy.address), name: null }] : [],
       coin_balance: null, block_number_balance_updated_at: null, exchange_rate: price,
       // Only the index knows the rest.
-      creator_address_hash: null, creation_transaction_hash: null, creation_status: null, ens_domain_name: null, is_verified: null, is_scam: null, reputation: null, metadata: null,
+      creator_address_hash: null, creation_transaction_hash: null, creation_status: null, ens_domain_name: null, is_verified: isVerified, is_scam: null, reputation: null, metadata: null,
       has_beacon_chain_withdrawals: null, has_logs: null, has_token_transfers: null, has_tokens: null, has_validated_blocks: null,
       private_tags: [], public_tags: [], watchlist_address_id: null, watchlist_names: [],
       // Facts of the node that the index does not give.
@@ -317,6 +327,8 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
 
   return {
     name: "addresses", policy: "index-first", match: suffix => PATH.test(suffix),
+    // Our node knows a recent window and the known tokens only: the index, when it answers, knows all.
+    partial: suffix => /\/(?:token-transfers|logs|tokens|token-balances)$/.test(suffix),
     async answer({ suffix, params }) {
       const [, given, section] = PATH.exec(suffix), address = given.toLowerCase();
       if (!section) return profile(address);

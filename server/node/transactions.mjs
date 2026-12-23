@@ -285,6 +285,8 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
 
   return {
     name: "transactions", policy: "index-first",
+    // The global list of token transfers is a recent window here; the index knows all of it.
+    partial: suffix => suffix === "token-transfers",
     match: suffix => suffix === "transactions" || suffix === "token-transfers" || suffix === OPERATIONS || TRANSACTION.test(suffix),
     async answer({ suffix, params, signal }) {
       if (suffix === "transactions") return list(params, signal);

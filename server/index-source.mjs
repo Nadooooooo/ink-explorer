@@ -47,7 +47,8 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
  *   BLOCKSCOUT_API_KEY       the key itself (wins over the file)
  *   BLOCKSCOUT_API_KEY_FILE  a file holding the key; default ~/.config/ink-explorer/blockscout-api-key.
  *                            The file is read again when it changes: no restart is needed.
- *   BLOCKSCOUT_RPS           calls per second sent to the keyed API (default 4; the free plan allows 5)
+ *   BLOCKSCOUT_RPS           calls per second sent to the keyed API (default 2: mainnet and Sepolia run
+ *                            as two processes with the same key, and the free plan allows 5 in all)
  *   BLOCKSCOUT_RESERVE       credits kept for answers only the index can give (default 60000)
  *   INK_INDEX=off            never ask the index (tests, and rehearsing an outage)
  */
@@ -56,11 +57,14 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
   const legacy = instance.replace(/\/api\/v2$/, "/api");
   const pro = `${PRO_HOST}/${chainId}/api/v2`, proLegacy = `${PRO_HOST}/${chainId}/api`;
   const keyFile = env.BLOCKSCOUT_API_KEY_FILE || path.join(homedir(), ".config", "ink-explorer", "blockscout-api-key");
-  const rps = Math.max(1, Math.min(50, Number(env.BLOCKSCOUT_RPS) || 4));
+  const rps = Math.max(1, Math.min(50, Number(env.BLOCKSCOUT_RPS) || 2));
   const reserve = Number.isFinite(Number(env.BLOCKSCOUT_RESERVE)) && env.BLOCKSCOUT_RESERVE !== undefined && env.BLOCKSCOUT_RESERVE !== "" ? Math.max(0, Number(env.BLOCKSCOUT_RESERVE)) : 60000;
   const off = env.INK_INDEX === "off";
-  let key = "", closedUntil = 0, reason = null, since = null, lastProbe = 0;
+  // What the source itself said last. A challenge, a refused key or plan stay true until an answer
+  // proves otherwise (one probe a minute finds out); used-up credits come back at midnight UTC.
+  let key = "", reason = null, since = null, until = 0, lastProbe = 0;
   let credits = null, creditsAt = null, answeredAt = null, nextSlot = 0;
+  const PROBE_EVERY = 60000;
 
   function loadKey() {
     let value = (env.BLOCKSCOUT_API_KEY || "").trim();
@@ -69,7 +73,7 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
     if (value !== key) {
       key = value;
       // A new key is a new account: forget what the previous one was refused.
-      closedUntil = 0; reason = null; since = null; credits = null; creditsAt = null;
+      reason = null; since = null; until = 0; lastProbe = 0; credits = null; creditsAt = null;
     }
   }
   loadKey();
@@ -83,8 +87,13 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
     return url.startsWith(instance) ? pro + url.slice(instance.length) : proLegacy + url.slice(legacy.length);
   };
   const headers = url => key && owns(url) ? { authorization: `Bearer ${key}` } : {};
-  const close = (why, ms) => { if (reason !== why) since = now(); reason = why; closedUntil = Math.max(closedUntil, now() + ms); };
-  const state = () => off ? "off" : now() < closedUntil ? "closed" : answeredAt === null ? "unknown" : "open";
+  const isClosed = () => reason !== null && (reason !== "credits" || now() < until);
+  const close = (why, untilAt = Infinity) => {
+    // The answer that closes the source was itself a question: the next probe waits its turn.
+    if (reason !== why || !isClosed()) { since = now(); lastProbe = now(); }
+    reason = why; until = untilAt;
+  };
+  const state = () => off ? "off" : isClosed() ? "closed" : answeredAt === null ? "unknown" : "open";
 
   /**
    * May this address be asked now? `optional` marks a call whose answer the node can also give: it is
@@ -94,7 +103,7 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
     if (!owns(url)) return true;
     if (off) return false;
     const at = now();
-    if (at < closedUntil) return false;
+    if (isClosed()) return false;
     if (key && credits !== null && at < nextUtcMidnight(creditsAt)) {
       if (credits < indexCost(url)) return false;
       if (optional && credits < reserve) return false;
@@ -107,8 +116,8 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
     if (!owns(url)) return;
     if (off) throw new IndexUnavailableError("off");
     const at = now();
-    if (at < closedUntil) {
-      if (reason === "credits" || at - lastProbe < 60000) throw new IndexUnavailableError(reason);
+    if (isClosed()) {
+      if (reason === "credits" || at - lastProbe < PROBE_EVERY) throw new IndexUnavailableError(reason);
       lastProbe = at;
     } else if (!usable(url, { optional })) throw new IndexUnavailableError("credits");
     if (!key) return;
@@ -124,21 +133,21 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
     const status = response.status, at = now();
     const remaining = Number(response.headers.get("x-credits-remaining"));
     if (response.headers.get("x-credits-remaining") !== null && Number.isFinite(remaining) && remaining >= 0) { credits = remaining; creditsAt = at; }
-    if (status === 403 && (response.headers.get("cf-mitigated") || /text\/html/i.test(response.headers.get("content-type") || ""))) return close("challenge", 5 * 60000);
-    if (status === 401) return close("key", 10 * 60000);
-    if (status === 402) return close(key ? "plan" : "key", 10 * 60000);
+    if (status === 403 && (response.headers.get("cf-mitigated") || /text\/html/i.test(response.headers.get("content-type") || ""))) return close("challenge");
+    if (status === 401) return close("key");
+    if (status === 402) return close(key ? "plan" : "key");
     // A plain 429 is a pace problem: the caller retries after the pause the response names.
-    if (status === 429) { if (key && credits !== null && credits < 20) close("credits", nextUtcMidnight(at) - at); return; }
-    if (status < 500) { answeredAt = at; closedUntil = 0; reason = null; since = null; }
-    if (key && credits !== null && credits < 20) close("credits", nextUtcMidnight(at) - at);
+    if (status === 429) { if (key && credits !== null && credits < 20) close("credits", nextUtcMidnight(at)); return; }
+    if (status < 500) { answeredAt = at; reason = null; since = null; until = 0; }
+    if (key && credits !== null && credits < 20) close("credits", nextUtcMidnight(at));
   }
 
   /** Public facts about the source. Never holds the key. */
   const status = () => ({
     mode: key ? "keyed" : "instance",
     state: state(),
-    reason: off ? "off" : now() < closedUntil ? reason : null,
-    since: off || now() >= closedUntil || since === null ? null : new Date(since).toISOString(),
+    reason: off ? "off" : isClosed() ? reason : null,
+    since: off || !isClosed() || since === null ? null : new Date(since).toISOString(),
     credits: key && credits !== null ? { remaining: credits, observedAt: new Date(creditsAt).toISOString() } : null,
   });
 
@@ -147,13 +156,24 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
     await admit(url, options);
     const response = await fetch(route(url), { ...init, headers: { accept: "application/json", "user-agent": USER_AGENT, ...init.headers, ...headers(url) } });
     observe(url, response);
-    if (owns(url) && state() !== "open" && !response.ok) { await response.body?.cancel(); throw new IndexUnavailableError(reason || "challenge"); }
+    // Only what the source said about itself closes it: a plain 429 or 500 goes back to the caller.
+    if (owns(url) && isClosed() && !response.ok) { await response.body?.cancel(); throw new IndexUnavailableError(reason); }
     return response;
   }
 
-  return { owns, route, headers, usable, admit, observe, status, fetch: indexFetch, legacyApi: legacy,
-    unavailable: () => new IndexUnavailableError(off ? "off" : reason || "challenge"),
-    closed: () => off || now() < closedUntil,
+  /**
+   * One cheap question when the source is closed and nobody has asked for a minute, so that a page
+   * waiting on `/api/sources` learns when it answers again. Never throws; costs nothing while refused.
+   */
+  async function probe() {
+    if (off || !isClosed() || reason === "credits" || now() - lastProbe < PROBE_EVERY) return;
+    try { const response = await indexFetch(`${instance}/stats`, { signal: AbortSignal.timeout(8000) }); await response.body?.cancel(); }
+    catch { /* The state already says what happened. */ }
+  }
+
+  return { owns, route, headers, usable, admit, observe, status, probe, fetch: indexFetch, legacyApi: legacy,
+    unavailable: () => new IndexUnavailableError(off ? "off" : isClosed() ? reason : "busy"),
+    closed: () => off || isClosed(),
     stop: () => { if (watching) unwatchFile(keyFile, loadKey); } };
 }
 

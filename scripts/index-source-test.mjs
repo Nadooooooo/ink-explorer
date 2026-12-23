@@ -45,15 +45,33 @@ test("a browser challenge closes the source; one probe a minute still goes out; 
   assert.equal(made.closed(), true);
   assert.equal(made.status().reason, "challenge");
   assert.equal(made.usable(url), false);
-  await made.admit(url); // the first probe
   await assert.rejects(made.admit(url), error => error instanceof IndexUnavailableError && error.reason === "challenge");
+  const since = made.status().since;
+  // Closed stays closed however long nobody asks: only an answer opens it.
+  clock.at += 3 * 60 * 60000;
+  assert.equal(made.status().state, "closed");
+  assert.equal(made.status().since, since);
+  await made.admit(url); // the probe of this minute
+  await assert.rejects(made.admit(url), error => error.reason === "challenge");
+  made.observe(url, response(403, { "cf-mitigated": "challenge" }));
+  assert.equal(made.status().since, since);
   clock.at += 61000;
   await made.admit(url);
   made.observe(url, response(200));
   assert.equal(made.closed(), false);
   assert.equal(made.status().state, "open");
+  assert.equal(made.status().since, null);
   clock.at += 10 * 60000;
   assert.equal(made.usable(url), true);
+});
+
+test("a server error neither opens nor closes the source", () => {
+  const { made } = source();
+  made.observe(`${instance}/x`, response(500));
+  assert.equal(made.status().state, "unknown");
+  made.observe(`${instance}/x`, response(403, { "cf-mitigated": "challenge" }));
+  made.observe(`${instance}/x`, response(502));
+  assert.equal(made.status().state, "closed");
 });
 
 test("a JSON 403 or a 404 is an answer, not a closed source", () => {
@@ -77,6 +95,7 @@ test("credits: optional calls stop at the reserve, every call stops when a call 
   await assert.rejects(made.admit(url), error => error.reason === "credits");
   clock.at = Date.UTC(2026, 11, 24, 0, 0, 1);
   assert.equal(made.usable(url), true);
+  assert.equal(made.status().reason, null);
   await made.admit(url);
 });
 

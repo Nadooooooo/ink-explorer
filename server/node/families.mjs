@@ -19,10 +19,14 @@ import { createTokensFamily } from "./tokens.mjs";
 import { createContractsFamily } from "./contracts.mjs";
 import { createStatsFamily } from "./stats.mjs";
 import { createTokenUniverse } from "./token-universe.mjs";
+import { createSourcify } from "../sourcify.mjs";
+import path from "node:path";
 
 export function createFamilies(dependencies) {
-  // `tokens` is the token universe (token-universe.mjs), shared by every family.
-  const shared = { ...dependencies, tokens: createTokenUniverse(dependencies) };
+  // `tokens` is the token universe (token-universe.mjs) and `sourcify` the reader of verified sources
+  // (sourcify.mjs): one of each for every family, so that they share one cache and one allowance.
+  const shared = { ...dependencies, tokens: createTokenUniverse(dependencies),
+    sourcify: dependencies.sourcify || (dependencies.dataDir ? createSourcify({ chainId: dependencies.chainId, directory: path.join(dependencies.dataDir, "sourcify") }) : undefined) };
   const families = [createStatsFamily, createBlocksFamily, createTransactionsFamily, createAddressesFamily, createTokensFamily, createContractsFamily]
     .map(create => create(shared));
   return { find: suffix => families.find(family => family.match(suffix)) || null, families };

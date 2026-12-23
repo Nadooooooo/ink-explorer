@@ -876,6 +876,8 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       }
       return;
     }
+    // A page that waits for the index reads this: ask the index itself, at most once a minute.
+    if (url.pathname === "/api/sources") void indexSource.probe();
     if (url.pathname === "/api/sources") return json(res, 200, { index: indexSource.status(), node: { online: Boolean(liveState.network?.online), synced: Boolean(liveState.network?.synced), head: liveState.head } });
     if (url.pathname === "/api/health") {
       return json(res, 200, {
@@ -994,18 +996,21 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       const family = nodeFamilies.find(suffix);
       const fromNode = async error => {
         if (!family) return undefined;
-        const value = await family.answer({ suffix, params: new URLSearchParams(search), error, signal: AbortSignal.timeout(15000) });
+        const value = await family.answer({ suffix, params: new URLSearchParams(url.search), error, signal: AbortSignal.timeout(15000) });
         if (value === undefined || res.destroyed) return undefined;
         json(res, 200, value, { "x-ink-data-status": "fresh", "x-ink-data-fetched-at": new Date().toISOString() });
         return true;
       };
-      if (family && (family.policy === "node-first" || !indexSource.usable(upstream, { optional: true })) && await fromNode()) return;
+      // Where the node only knows a part (a recent window, the known tokens), the index keeps its
+      // right to the last credits: the call is not "optional".
+      const optional = Boolean(family) && !family.partial?.(suffix);
+      if (family && (family.policy === "node-first" || !indexSource.usable(upstream, { optional })) && await fromNode()) return;
       let result;
       try {
         // Advanced queries may legitimately run for up to 60 seconds upstream.
         // Never disguise an old filtered page as a successful current query.
         const loadIndexed = () => cached(detailedStats ? `${upstream}#updated-gas-oracle` : upstream, 5000, async () => {
-          const value = await fetchJson(upstream, suffix === "advanced-filters" ? 65000 : 12000, suffix !== "advanced-filters", detailedStats, false, Boolean(family));
+          const value = await fetchJson(upstream, suffix === "advanced-filters" ? 65000 : 12000, suffix !== "advanced-filters", detailedStats, false, optional);
           withLogos(await chainFacts.tokenSymbols(value));
           const changes=/^transactions\/(0x[\da-f]{64})\/state-changes$/i.exec(suffix);
           if(changes)return stateBalances(value,changes[1]);
