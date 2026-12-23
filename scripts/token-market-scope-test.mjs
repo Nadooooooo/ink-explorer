@@ -30,7 +30,9 @@ for(const engine of [chromium,webkit]) {
    const row=page.locator('.token-row');await row.waitFor();
    const currency=number=>new Intl.NumberFormat(locale,{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(number).replace(/\u200f/g,''); // The page sets the direction itself.
    assert.equal((await row.locator('.token-ink-cap').getAttribute('title')).replace(/\u200f/g,''),currency(2));
-   assert.equal(await page.locator('option[value="circulating_market_cap:desc"]').textContent(),dict['Circulating cap']);
+   // Test tokens have no market: that list offers no order by market value.
+   const order=page.locator('option[value="circulating_market_cap:desc"]');
+   if(prefix)assert.equal(await order.count(),0);else assert.equal(await order.textContent(),dict['Circulating cap']);
    await row.click();await page.locator('.token-summary').waitFor();
    const card=page.locator('.token-summary .metric').nth(3),value=card.locator(':scope > strong'),volume=page.locator('.token-summary .metric').nth(4);
    assert.equal(plain(await value.innerText()),plain(currency(2)));

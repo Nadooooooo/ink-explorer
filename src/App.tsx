@@ -2900,7 +2900,7 @@ function Tokens() {
     </form>
     {data && error && <div className="token-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
     <div className="table-shell">
-      <div className="token-list-controls"><span>{data ? tf("shown", { count: num(data.items.length) }) : t("loadingRecords")}{data && !source && (priced
+      <div className="token-list-controls"><span>{data ? tf("shown", { count: num(data.items.length) }) : t(error ? "unavailable" : "loadingRecords")}{data && !source && (priced
         ? <Info label={t("Sort tokens")}>{t("Token ranking uses circulating market cap, price or holder count. The Ink market cap column uses the supply on this network.")}</Info>
         : columns.includes("holders") && <> · {t("tokenListHolders")}</>)}</span><button type="button" className={cx("token-refresh-button",resource.hasUpdates&&"has-updates")} disabled={resource.pending} onClick={resource.refresh} aria-label={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")} title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>
       {source && <ListScopeNote text={t(priced ? "tokenListMarket" : "tokenListActive")} detail={priced ? tf("tokenListPrices", { amount: tokenUsd(source.floor, activeLocale, "cap") }) : undefined}/>}
