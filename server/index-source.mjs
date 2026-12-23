@@ -48,7 +48,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
  *   BLOCKSCOUT_API_KEY_FILE  a file holding the key; default ~/.config/ink-explorer/blockscout-api-key.
  *                            The file is read again when it changes: no restart is needed.
  *   BLOCKSCOUT_RPS           calls per second sent to the keyed API (default 4; the free plan allows 5)
- *   BLOCKSCOUT_RESERVE       credits kept for answers only the index can give (default 20000)
+ *   BLOCKSCOUT_RESERVE       credits kept for answers only the index can give (default 60000)
  *   INK_INDEX=off            never ask the index (tests, and rehearsing an outage)
  */
 export function createIndexSource({ chainId, instanceApi, env = process.env, now = Date.now, read = file => readFileSync(file, "utf8"), watch = true, wait = sleep, log = console.warn }) {
@@ -57,7 +57,7 @@ export function createIndexSource({ chainId, instanceApi, env = process.env, now
   const pro = `${PRO_HOST}/${chainId}/api/v2`, proLegacy = `${PRO_HOST}/${chainId}/api`;
   const keyFile = env.BLOCKSCOUT_API_KEY_FILE || path.join(homedir(), ".config", "ink-explorer", "blockscout-api-key");
   const rps = Math.max(1, Math.min(50, Number(env.BLOCKSCOUT_RPS) || 4));
-  const reserve = Number.isFinite(Number(env.BLOCKSCOUT_RESERVE)) && env.BLOCKSCOUT_RESERVE !== undefined && env.BLOCKSCOUT_RESERVE !== "" ? Math.max(0, Number(env.BLOCKSCOUT_RESERVE)) : 20000;
+  const reserve = Number.isFinite(Number(env.BLOCKSCOUT_RESERVE)) && env.BLOCKSCOUT_RESERVE !== undefined && env.BLOCKSCOUT_RESERVE !== "" ? Math.max(0, Number(env.BLOCKSCOUT_RESERVE)) : 60000;
   const off = env.INK_INDEX === "off";
   let key = "", closedUntil = 0, reason = null, since = null, lastProbe = 0;
   let credits = null, creditsAt = null, answeredAt = null, nextSlot = 0;
