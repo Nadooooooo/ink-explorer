@@ -1,8 +1,131 @@
+// Submits contract sources for verification, to one of two public services.
+//
+// Blockscout (the index's own instance) while it answers without a key: it is the service this form
+// has always used. Otherwise Sourcify. The keyed Blockscout API is not used for this: results arrive on
+// a websocket of the instance, which is closed to programs. The form says where a source goes, and the
+// visitor's consent is for that service only: a request made for the other one is refused, not redirected.
 import { randomUUID } from "node:crypto";
+import { keccak256, toUtf8Bytes } from "ethers";
 import { WebSocket } from "ws";
 import { clientAddress } from "./client-address.mjs";
+import { IndexUnavailableError } from "./index-source.mjs";
+import { createSourcify, forgetUnknown, SourcifyRefusal, SourcifyUnavailableError } from "./sourcify.mjs";
 
 const addressPattern = /^0x[\da-f]{40}$/i;
+const transactionPattern = /^0x[\da-f]{64}$/i;
+
+/** "blockscout" or "sourcify": where a verification submitted now is sent. */
+export const verificationDestination = (indexSource) =>
+  indexSource && (indexSource.status().mode === "keyed" || indexSource.closed())
+    ? "sourcify"
+    : "blockscout";
+
+/** Refusals a visitor can act on. The message is a key the page translates. */
+class VerificationInputError extends Error {}
+const refuse = (key) => {
+  throw new VerificationInputError(key);
+};
+const plainObject = (value) =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+// Sourcify names a contract "path/File.sol:Name". A bare name is enough when one file only declares it.
+function contractIdentifier(name, sources) {
+  const wanted = (name || "").trim();
+  const split = wanted.lastIndexOf(":");
+  if (split > 0) {
+    if (!Object.hasOwn(sources, wanted.slice(0, split)) || !wanted.slice(split + 1))
+      refuse("verificationContractUnknown");
+    return wanted;
+  }
+  if (!/^[A-Za-z_$][\w$]{0,249}$/.test(wanted)) refuse("verificationContractRequired");
+  const declares = new RegExp(`\\b(?:contract|library)\\s+${wanted.replaceAll("$", "\\$")}(?![\\w$])`);
+  const files = Object.keys(sources).filter(
+    (file) =>
+      declares.test(sources[file].content) ||
+      // A Vyper contract has the name of its file.
+      (/\.vyi?$/.test(file) && file.split("/").at(-1).replace(/\.vyi?$/, "") === wanted),
+  );
+  if (files.length !== 1)
+    refuse(files.length ? "verificationContractAmbiguous" : "verificationContractUnknown");
+  return `${files[0]}:${wanted}`;
+}
+
+// The metadata file lists each source by its path and hash: files are matched by content, so their
+// names on the visitor's computer do not matter.
+function metadataSources(metadata, files) {
+  const byHash = new Map(
+    Object.values(files).map((content) => [keccak256(toUtf8Bytes(content)), content]),
+  );
+  const missing = [];
+  const sources = {};
+  for (const [file, source] of Object.entries(metadata.sources)) {
+    const content =
+      typeof source?.content === "string"
+        ? source.content
+        : byHash.get(String(source?.keccak256).toLowerCase());
+    if (content === undefined) missing.push(file);
+    else sources[file] = content;
+  }
+  if (missing.length)
+    throw new VerificationInputError("verificationSourcesMissing", { cause: missing.slice(0, 20).join(", ").slice(0, 1000) });
+  return sources;
+}
+
+/** Checks a request for Sourcify and turns it into `{ kind, payload }`. */
+export function sourcifyVerification(value) {
+  if (!value || value.consent !== true || !addressPattern.test(value.address || ""))
+    throw new Error("Confirm source publication and provide a valid contract address");
+  const method = value.method || "standard-input";
+  const creation = value.creation_transaction || "";
+  if (creation && (typeof creation !== "string" || !transactionPattern.test(creation)))
+    refuse("verificationCreationInvalid");
+  const creationTransactionHash = creation ? { creationTransactionHash: creation.toLowerCase() } : {};
+  if (method === "solidity-metadata") {
+    if (typeof value.source !== "string" || Buffer.byteLength(value.source) > 2 * 1024 * 1024)
+      throw new Error("Standard input exceeds 2 MiB");
+    let input;
+    try {
+      input = JSON.parse(value.source);
+    } catch {
+      refuse("verificationMetadataInvalid");
+    }
+    const { metadata, files = {} } = input || {};
+    if (
+      !plainObject(metadata) ||
+      !plainObject(metadata.compiler) ||
+      !plainObject(metadata.settings?.compilationTarget) ||
+      !plainObject(metadata.sources) ||
+      !Object.keys(metadata.sources).length ||
+      !plainObject(files) ||
+      Object.values(files).some((content) => typeof content !== "string")
+    )
+      refuse("verificationMetadataInvalid");
+    return {
+      kind: "metadata",
+      payload: { metadata, sources: metadataSources(metadata, files), ...creationTransactionHash },
+    };
+  }
+  if (!["standard-input", "vyper-standard-input"].includes(method))
+    throw new Error("Invalid verification method");
+  // Same limits and checks as for the index; the license is not something Sourcify asks.
+  validateVerification({ ...value, license_type: "none" });
+  const input = JSON.parse(value.source);
+  // Sourcify refuses any other top-level field.
+  const stdJsonInput = Object.fromEntries(
+    ["language", "sources", "settings", "storage_layout_overrides"]
+      .filter((key) => input[key] !== undefined)
+      .map((key) => [key, input[key]]),
+  );
+  return {
+    kind: "standard-json",
+    payload: {
+      stdJsonInput,
+      compilerVersion: value.compiler_version.replace(/^v/, ""),
+      contractIdentifier: contractIdentifier(value.contract_name, input.sources),
+      ...creationTransactionHash,
+    },
+  };
+}
 export function validateVerification(value) {
   if (
     !value ||
@@ -179,9 +302,13 @@ export function createSourceVerification({
   browserOrigin,
   send,
   makeSocket = (url) => new WebSocket(url),
+  indexSource,
+  chainId,
+  sourcify = createSourcify({ chainId }),
 }) {
   const jobs = new Map(),
     limits = new Map();
+  const askIndex = indexSource ? indexSource.fetch : (...args) => fetch(...args);
   const clean = () => {
     const now = Date.now();
     for (const [id, job] of jobs)
@@ -196,7 +323,62 @@ export function createSourceVerification({
     address: job.address,
     status: job.status,
     message: job.message || "",
+    ...(job.detail ? { detail: job.detail } : {}),
+    destination: job.destination,
   });
+  const verified = (job) => {
+    job.status = "verified";
+    // The page of this contract must not keep the "not on Sourcify" it may have shown before.
+    forgetUnknown(chainId, job.address);
+  };
+  // Sourcify has no push channel: its job is read when the visitor's page asks, two seconds apart at least.
+  const refresh = async (job) => {
+    if (job.status !== "pending" || !job.remoteId) return;
+    if (!job.reading && Date.now() - (job.readAt || 0) >= 2000) {
+      job.readAt = Date.now();
+      job.reading = sourcify
+        .job(job.remoteId)
+        .then((result) => {
+          if (!result.done) return;
+          if (result.match) {
+            verified(job);
+            job.message = result.match === "exact_match" ? "verificationExactMatch" : "verificationMatch";
+          } else {
+            job.status = "failed";
+            job.message = result.code === "no_match" ? "verificationNoMatch" : "verificationRefused";
+            job.detail = result.message || result.code || "";
+          }
+        })
+        .catch(() => {}) // still pending for the visitor; the next question asks again
+        .finally(() => {
+          job.reading = undefined;
+        });
+    }
+    await job.reading;
+  };
+  async function submitToSourcify(value, res) {
+    const request = sourcifyVerification(value);
+    const job = {
+      ticket: randomUUID(),
+      address: value.address.toLowerCase(),
+      status: "pending",
+      destination: "sourcify",
+      expires: Date.now() + 15 * 60000,
+    };
+    try {
+      job.remoteId = await (request.kind === "metadata"
+        ? sourcify.verifyMetadata(job.address, request.payload)
+        : sourcify.verifyStandardJson(job.address, request.payload));
+    } catch (error) {
+      if (!(error instanceof SourcifyRefusal)) throw error;
+      if (error.status === 409) {
+        verified(job);
+        job.message = "verificationAlready";
+      } else Object.assign(job, { status: "failed", message: "verificationRefused", detail: error.message });
+    }
+    jobs.set(job.ticket, job);
+    return send(res, 202, publicJob(job));
+  }
   return async function handle(req, res, pathname) {
     clean();
     if (
@@ -204,6 +386,7 @@ export function createSourceVerification({
       /^\/api\/verification\/status\/[\da-f-]{36}$/.test(pathname)
     ) {
       const job = jobs.get(pathname.split("/").at(-1));
+      if (job) await refresh(job);
       return send(
         res,
         job ? 200 : 404,
@@ -260,14 +443,19 @@ export function createSourceVerification({
           });
         chunks.push(chunk);
       }
-      const value = validateVerification(
-        JSON.parse(Buffer.concat(chunks).toString("utf8")),
-      );
+      const request = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      const destination = verificationDestination(indexSource);
+      // Requests written before Sourcify was an option name no destination: they meant Blockscout.
+      if ((request?.destination || "blockscout") !== destination)
+        return send(res, 409, { error: "verificationDestinationChanged" });
+      if (destination === "sourcify") return await submitToSourcify(request, res);
+      const value = validateVerification(request);
       const ticket = randomUUID();
       job = {
         ticket,
         address: value.address.toLowerCase(),
         status: "pending",
+        destination: "blockscout",
         expires: Date.now() + 15 * 60000,
       };
       jobs.set(ticket, job);
@@ -309,7 +497,8 @@ export function createSourceVerification({
           if (frame[3] === "verification_result" && frame[2] === topic) {
             const result = frame[4];
             if (!["error", "ok", "success"].includes(result?.status)) return;
-            job.status = result.status === "error" ? "failed" : "verified";
+            if (result.status === "error") job.status = "failed";
+            else verified(job);
             job.message =
               job.status === "failed"
                 ? Object.values(result.errors || {})
@@ -333,7 +522,7 @@ export function createSourceVerification({
       const joinTimeout = setTimeout(() => finishJoin(false), 3000);
       await joined;
       clearTimeout(joinTimeout);
-      const response = await fetch(
+      const response = await askIndex(
         `${api}/smart-contracts/${job.address}/verification/via/${value.method}`,
         {
           method: "POST",
@@ -363,6 +552,13 @@ export function createSourceVerification({
         job.status = "failed";
         job.socket?.close();
       }
+      if (error instanceof VerificationInputError)
+        return send(res, 400, { error: error.message, ...(error.cause ? { detail: error.cause } : {}) });
+      if (error instanceof SourcifyUnavailableError)
+        return send(res, 503, { error: "verificationServiceUnavailable" });
+      // The index closed between the form and this request: the form must be read again.
+      if (error instanceof IndexUnavailableError)
+        return send(res, 409, { error: "verificationDestinationChanged" });
       return send(
         res,
         error instanceof SyntaxError

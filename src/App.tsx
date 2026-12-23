@@ -1487,9 +1487,10 @@ function SearchResults({ query }: { query: string }) {
             );
           })
         ) : (
-          <Empty>{t("noSearchResults")}</Empty>
+          <Empty>{t(data._ink_scope === "known" ? "noKnownSearchResults" : "noSearchResults")}</Empty>
         )}
       </div>
+      {data?._ink_scope === "known" && <p className="page-summary search-scope" role="note">{t("searchKnownNames")}</p>}
       {pageError && <ErrorState error={pageError} onRetry={loadMore} />}
       {data?.next_page_params && <div className="pagination"><button disabled={loadingMore} onClick={loadMore}>{loadingMore ? t("loadingRecords") : t("loadMore")} <ChevronRight /></button></div>}
     </>
@@ -2332,11 +2333,11 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
           ) : (
             <>
               {["read", "write"].includes(tab) ? (
-                <Suspense fallback={<Loading />}><ContractInteraction key={`${id}-${tab}`} address={id} contract={data.error ? {} : data} mode={tab === "read" ? "read" : "write"} locale={activeLocale} /></Suspense>
+                <Suspense fallback={<Loading />}><ContractInteraction key={`${id}-${tab}`} address={id} contract={data.error ? {} : data} error={data.error} mode={tab === "read" ? "read" : "write"} locale={activeLocale} /></Suspense>
               ) : data.error && !data.items?.length ? (
                 <ErrorState error={data.error} onRetry={() => setDataRetry(value => value + 1)} />
               ) : tab === "contract" && !data.error ? (
-                <ContractSource contract={data} />
+                <ContractSource contract={data} address={id} />
               ) : data.items?.length ? (
                 tab === "transactions" ? (
                   <><LedgerColumns />{data.items.map((tx: any) => <TxRow locale={activeLocale} key={tx.hash} tx={tx} />)}</>
@@ -2592,7 +2593,7 @@ function NftItem({ item,holdingCurrent,ownerCurrent=holdingCurrent,priority=fals
     </ExplorerLink>
   );
 }
-function ContractSource({ contract }: { contract: AnyRow }) {
+function ContractSource({ contract, address }: { contract: AnyRow; address?: string }) {
   const sources = [
     ...(contract.source_code
       ? [
@@ -2604,6 +2605,33 @@ function ContractSource({ contract }: { contract: AnyRow }) {
       : []),
     ...(contract.additional_sources || []),
   ];
+  const proxied = (Array.isArray(contract.implementations) ? contract.implementations : []).filter((item: AnyRow | null) => ADDRESS.test(item?.address_hash));
+  const proxyFacts = <>
+    {contract.proxy_type && <div><dt>{t("proxyType")}</dt><dd>{proxyLabel(contract.proxy_type)}</dd></div>}
+    {proxied.map((item: AnyRow) => <div key={item.address_hash}><dt>{t("implementation")}</dt><dd><ExplorerLink className="text-link" title={item.address_hash} to={`/address/${item.address_hash}?tab=contract`}>{item.name || short(item.address_hash)}</ExplorerLink></dd></div>)}
+    {ADDRESS.test(contract._ink_proxy_admin) && <div><dt>{t("proxyAdmin")}</dt><dd><ExplorerLink className="text-link" title={contract._ink_proxy_admin} to={`/address/${contract._ink_proxy_admin}`}>{short(contract._ink_proxy_admin)}</ExplorerLink></dd></div>}
+  </>;
+  const bytecode = <div>
+    <dt>{t("Bytecode")}</dt>
+    <dd>{contract.deployed_bytecode ? bytes(Math.max(0, (contract.deployed_bytecode.length - 2) / 2)) : "—"}</dd>
+  </div>;
+  const code = (entries: [string, unknown][]) => entries.map(([label, value]) => value != null && value !== "0x" && <details className="source-file" key={label}><summary>{label}</summary><pre tabIndex={0} aria-label={label}>{typeof value === "string" ? value : JSON.stringify(value,null,2)}</pre></details>);
+  // Without a source there is no compiler, optimizer or license to state: only what the node reads.
+  if (!sources.length && !contract.abi) return (
+    <div className="contract-source">
+      <div className="source-head">
+        <div>
+          <StatusPill ok={false}>{t("Not verified")}</StatusPill>
+          <h3>{contract.name || t("smartContract")}</h3>
+          <p className="source-note">{t(contract._ink_sourcify === "unknown" ? "contractNotOnSourcify" : "Source is not available.")}</p>
+          {proxied.length > 0 && <p className="source-note">{t("contractProxySource")}</p>}
+          {address && <ExplorerLink className="text-link" to={`/contract-verification?address=${address}`}>{t("Verify contract")}</ExplorerLink>}
+        </div>
+        <dl>{proxyFacts}{bytecode}</dl>
+      </div>
+      {code([[t("Creation bytecode"), contract.creation_bytecode], [t("Deployed bytecode"), contract.deployed_bytecode]])}
+    </div>
+  );
   return (
     <div className="contract-source">
       <div className="source-head">
@@ -2626,7 +2654,7 @@ function ContractSource({ contract }: { contract: AnyRow }) {
           <div>
             <dt>{t("Optimizer")}</dt>
             <dd>
-              {contract.optimization_enabled
+              {contract.optimization_enabled == null ? "—" : contract.optimization_enabled && (contract.optimization_runs ?? contract.optimizations_runs) == null ? t("optimizerOn") : contract.optimization_enabled
                 ? counted("{count} runs", contract.optimization_runs ?? contract.optimizations_runs)
                 : t("Disabled")}
             </dd>
@@ -2641,16 +2669,9 @@ function ContractSource({ contract }: { contract: AnyRow }) {
           </div>
           <div><dt>{t("EVM version")}</dt><dd>{contract.evm_version || "—"}</dd></div>
           <div><dt>{t("Verified at")}</dt><dd>{contract.verified_at ? new Date(contract.verified_at).toLocaleString(activeLocale) : "—"}</dd></div>
-          <div>
-            <dt>{t("Bytecode")}</dt>
-            <dd>
-              {contract.deployed_bytecode
-                ? bytes(
-                    Math.max(0, (contract.deployed_bytecode.length - 2) / 2),
-                  )
-                : "—"}
-            </dd>
-          </div>
+          {bytecode}
+          {proxyFacts}
+          {/^https:\/\/repo\.sourcify\.dev\//.test(contract.sourcify_repo_url) && <div><dt>{t("contractSourceOrigin")}</dt><dd><a className="text-link" href={contract.sourcify_repo_url} target="_blank" rel="noreferrer">Sourcify</a></dd></div>}
         </dl>
       </div>
       {sources.length ? (
@@ -2673,7 +2694,7 @@ function ContractSource({ contract }: { contract: AnyRow }) {
           {tf("{count} source files are included in the verified build.", { count: num(sources.length) })}
         </footer>
       )}
-      {[["ABI",contract.abi], [t("Compiler settings"),contract.compiler_settings], [t("Creation bytecode"),contract.creation_bytecode], [t("Deployed bytecode"),contract.deployed_bytecode]].map(([label,value]) => value != null && <details className="source-file" key={label as string}><summary>{label as string}</summary><pre tabIndex={0} aria-label={label as string}>{typeof value === "string" ? value : JSON.stringify(value,null,2)}</pre></details>)}
+      {code([["ABI",contract.abi], [t("Compiler settings"),contract.compiler_settings], [t("Constructor arguments (hex)"),contract.constructor_args], [t("Creation bytecode"),contract.creation_bytecode], [t("Deployed bytecode"),contract.deployed_bytecode]])}
     </div>
   );
 }
@@ -3883,7 +3904,7 @@ function Contracts() {
       <PageIntro
         eyebrow={t("VERIFIED SOURCE")}
         title={t("Verified contracts")}
-        text={t("contractDirectory")}
+        text={`${t("contractDirectory")}${(data as AnyRow | undefined)?._ink_source === "sourcify" ? ` ${t("contractsFromSourcify")}` : ""}`}
       >
 
       </PageIntro>
@@ -3906,7 +3927,7 @@ function Contracts() {
             >
               <div>
                 <EntityMark address={contract.address?.hash || contract.address_hash} entity={{...contract.address,is_contract:true,is_verified:true}}/>
-                <StatusPill ok>{t("verified")}</StatusPill>
+                <StatusPill ok={contract.address?.is_contract !== false}>{t(contract.address?.is_contract === false ? "contractWithoutCode" : "verified")}</StatusPill>
               </div>
               <h2>
                 {contract.name || contract.address?.name || t("smartContract")}

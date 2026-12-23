@@ -1052,12 +1052,17 @@ function Verification(props: ExplorerPageProps) {
   const [contractName, setContractName] = useState(""),
     [args, setArgs] = useState(""),
     [autodetect, setAutodetect] = useState(true),
+    [creation, setCreation] = useState(""),
     [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [job, setJob] = useState<Row>();
   const controller = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => controller.current?.abort(), []);
+  // Where the source goes: Sourcify when the index takes no verification. Each service asks for its own fields.
+  const toSourcify = config.data?._ink_destination === "sourcify",
+    destination = toSourcify ? "Sourcify" : "Blockscout",
+    isMetadata = method === "solidity-metadata";
   const isRecipe = ["solidity-hardhat", "solidity-foundry"].includes(method),
     isStandard = [
       "standard-input",
@@ -1109,7 +1114,7 @@ function Verification(props: ExplorerPageProps) {
     let input, linkedLibraries;
     try {
       linkedLibraries = JSON.parse(libraries);
-      if (isStandard || isMulti) input = JSON.parse(source);
+      if (isStandard || isMulti || isMetadata) input = JSON.parse(source);
     } catch {
       setError(props.t("Invalid standard input JSON"));
       return;
@@ -1119,6 +1124,10 @@ function Verification(props: ExplorerPageProps) {
       (!input?.sources || !Object.keys(input.sources).length)
     ) {
       setError(props.t("Include source files in standard input"));
+      return;
+    }
+    if (isMetadata && !input?.metadata) {
+      setError(props.t("verificationMetadataInvalid"));
       return;
     }
     if (!/^0x[\da-f]{40}$/i.test(address) || !consent) {
@@ -1151,6 +1160,8 @@ function Verification(props: ExplorerPageProps) {
             license_type: license,
             source,
             contract_name: contractName,
+            destination: destination.toLowerCase(),
+            ...(toSourcify ? { creation_transaction: creation.trim() } : {}),
             constructor_args: args,
             autodetect_constructor_args: autodetect,
             consent,
@@ -1165,7 +1176,7 @@ function Verification(props: ExplorerPageProps) {
       }
     } catch (e) {
       if (!abort.signal.aborted)
-        setError(e instanceof Error ? e.message : String(e));
+        setError(props.t(e instanceof Error ? e.message : String(e)));
     } finally {
       if (!abort.signal.aborted) setBusy(false);
     }
@@ -1209,6 +1220,10 @@ function Verification(props: ExplorerPageProps) {
       </p>
       <State {...config} t={props.t}>
         <form className="explorer-form" onSubmit={submit}>
+          <p className="verification-destination">
+            {props.t(toSourcify ? "verificationToSourcify" : "verificationToBlockscout")}{" "}
+            {toSourcify && <a className="text-link" href="https://docs.sourcify.dev/docs/intro/" target="_blank" rel="noreferrer">{props.t("verificationAboutSourcify")}</a>}
+          </p>
           {field("Contract address", address, setAddress, true)}
           <label>
             {props.t("Verification method")}
@@ -1252,6 +1267,11 @@ function Verification(props: ExplorerPageProps) {
               </pre>
             </div>
           )}
+          {isMetadata && (
+            <div className="explorer-feedback">
+              <p>{props.t("verificationMetadataHelp")}</p>
+            </div>
+          )}
           {isSourcify ? (
             <p>
               {props.t(
@@ -1264,7 +1284,7 @@ function Verification(props: ExplorerPageProps) {
                 {props.t("Source files")}
                 <input
                   type="file"
-                  multiple={isMulti}
+                  multiple={isMulti || isMetadata}
                   accept={
                     isStandard
                       ? ".json,application/json"
@@ -1284,6 +1304,21 @@ function Verification(props: ExplorerPageProps) {
                       return;
                     }
                     let text;
+                    if (isMetadata) {
+                      try {
+                        const contents = await Promise.all(files.map(async (file) => [file.webkitRelativePath || file.name, await file.text()] as const));
+                        // The compiler's metadata is the one JSON file that names a compilation target.
+                        const parsed = contents.filter(([name]) => name.endsWith(".json")).map(([name, content]) => ({ name, value: JSON.parse(content) }));
+                        const found = parsed.find(({ value }) => value?.settings?.compilationTarget);
+                        if (importId !== sourceImport.current) return;
+                        if (!found) throw new Error("No metadata file");
+                        setSource(JSON.stringify({ metadata: found.value, files: Object.fromEntries(contents.filter(([name]) => name !== found.name)) }, null, 2));
+                        setError("");
+                      } catch {
+                        if (importId === sourceImport.current) setError(props.t("verificationMetadataInvalid"));
+                      }
+                      return;
+                    }
                     try {
                       text = isMulti
                         ? JSON.stringify(
@@ -1339,7 +1374,9 @@ function Verification(props: ExplorerPageProps) {
               </label>
               <label>
                 {props.t(
-                  isStandard
+                  isMetadata
+                    ? "verificationMetadataJson"
+                    : isStandard
                     ? "Standard input JSON"
                     : isMulti
                       ? "Source files"
@@ -1366,18 +1403,19 @@ function Verification(props: ExplorerPageProps) {
                   )}
                 </p>
               )}
-              <div className="explorer-form-grid">
+              {!isMetadata && <div className="explorer-form-grid">
                 <label>
                   {props.t("Compiler version")}
-                  <CompilerVersionSelect
+                  {config.data && !compilers.length ? <input value={compiler} onChange={(e) => setCompiler(e.target.value.trim())} placeholder="v0.8.28+commit.7893614a" pattern="v[0-9]+\.[0-9]+\.[0-9]+\S*" required disabled={busy} spellCheck={false} />
+                  : <CompilerVersionSelect
                     key={inputLanguage === "Vyper" ? "Vyper" : "Solidity"}
                     versions={compilers}
                     value={compiler || compilers[0] || ""}
                     onChange={setCompiler}
                     disabled={busy}
-                  />
+                  />}
                 </label>
-                <label>
+                {toSourcify ? field("verificationContractName", contractName, setContractName, true) : <label>
                   {props.t("License")}
                   <select
                     value={license}
@@ -1392,10 +1430,10 @@ function Verification(props: ExplorerPageProps) {
                       ),
                     )}
                   </select>
-                </label>
-              </div>
-              {field("Contract name (optional)", contractName, setContractName)}
-              {!isStandard && (
+                </label>}
+              </div>}
+              {toSourcify ? field("verificationCreation", creation, setCreation) : field("Contract name (optional)", contractName, setContractName)}
+              {!isStandard && !isMetadata && (
                 <>
                   <label>
                     {props.t("EVM version")}
@@ -1437,7 +1475,7 @@ function Verification(props: ExplorerPageProps) {
                   )}
                 </>
               )}
-              <label className="explorer-check">
+              {!toSourcify && <label className="explorer-check">
                 <input
                   type="checkbox"
                   checked={autodetect}
@@ -1445,8 +1483,8 @@ function Verification(props: ExplorerPageProps) {
                   disabled={busy}
                 />
                 {props.t("Detect constructor arguments automatically")}
-              </label>
-              {!autodetect &&
+              </label>}
+              {!toSourcify && !autodetect &&
                 field("Constructor arguments (hex)", args, setArgs)}
             </>
           )}
@@ -1459,7 +1497,7 @@ function Verification(props: ExplorerPageProps) {
               disabled={busy}
             />
             {props.t(
-              "I authorize publishing these contract sources for verification.",
+              toSourcify ? "verificationConsentSourcify" : "I authorize publishing these contract sources for verification.",
             )}
           </label>
           <button className="primary-action" type="submit" disabled={busy}>
@@ -1484,7 +1522,8 @@ function Verification(props: ExplorerPageProps) {
                     : "Verification pending",
               )}
             </strong>
-            <p>{job.message}</p>
+            <p>{props.t(job.message)}</p>
+            {job.detail && <p><bdi>{job.detail}</bdi></p>}
             <ExplorerLink
               to={`/address/${job.address}?tab=contract`}
             >
