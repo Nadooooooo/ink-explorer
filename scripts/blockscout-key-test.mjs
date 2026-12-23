@@ -23,7 +23,9 @@ after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.c
 beforeEach(async()=>{if(home)await rm(home,{recursive:true,force:true});home=await mkdtemp(path.join(tmpdir(),'ink-key-'));file=path.join(home,'.config/ink-explorer/blockscout-api-key');status=200;asked.length=0;});
 const run=(input,args=[],env={})=>new Promise(resolve=>{
   const child=spawn('bash',[script,...args],{env:{PATH:process.env.PATH,HOME:home,BLOCKSCOUT_TEST_ORIGIN:origin,INK_LOCAL_API:origin,...env}});let output='';
-  child.stdout.on('data',data=>output+=data);child.stderr.on('data',data=>output+=data);child.on('close',code=>resolve({code,output}));child.stdin.end(input);
+  child.stdout.on('data',data=>output+=data);child.stderr.on('data',data=>output+=data);child.on('close',code=>resolve({code,output}));
+  // A refusal can end the script before it reads its input: the closed pipe is not a failure of the test.
+  child.stdin.on('error',()=>{});child.stdin.end(input);
 });
 
 test('a working key is installed for its owner only, and never shown',async()=>{
@@ -43,8 +45,6 @@ test('a refused key leaves the installed one untouched',async()=>{
   assert.equal(await readFile(file,'utf8'),'proapi_installed_before\n');
 });
 test('the key is sent to Blockscout or a loopback test, nowhere else, and is not an argument',async()=>{
-  // A call of an earlier test may still be on its way on a busy machine: count from here.
-  asked.length=0;
   for(const url of ['http://api.blockscout.com','https://example.com','http://127.0.0.1:1@example.com'])assert.equal((await run(key,[],{BLOCKSCOUT_TEST_ORIGIN:url})).code,1,url);
   const {code,output}=await run('',[key]);assert.equal(code,1);assert(!output.includes(key));assert.equal(asked.length,0);
 });

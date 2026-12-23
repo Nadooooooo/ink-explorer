@@ -1,12 +1,12 @@
 // Messages about where a value comes from (our node, the index) and what a page shows when the
-// index is closed. Each file under source-copy/ belongs to one group of pages.
+// index is closed. Each file under source-messages/ belongs to one group of pages.
 import type { Locale } from "./i18n";
-import { chainSourceCopy } from "./source-copy/chain";
-import { transactionsSourceCopy } from "./source-copy/transactions";
-import { addressesSourceCopy } from "./source-copy/addresses";
-import { tokensSourceCopy } from "./source-copy/tokens";
-import { contractsSourceCopy } from "./source-copy/contracts";
-import { statesSourceCopy } from "./source-copy/states";
+import { chainSourceCopy } from "./source-messages/chain";
+import { transactionsSourceCopy } from "./source-messages/transactions";
+import { addressesSourceCopy } from "./source-messages/addresses";
+import { tokensSourceCopy } from "./source-messages/tokens";
+import { contractsSourceCopy } from "./source-messages/contracts";
+import { statesSourceCopy } from "./source-messages/states";
 
 const locales = ["en", "zh", "hi", "es", "fr", "ar", "bn", "pt", "ru", "ja"] as const;
 const parts = [chainSourceCopy, transactionsSourceCopy, addressesSourceCopy, tokensSourceCopy, contractsSourceCopy, statesSourceCopy];
