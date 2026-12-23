@@ -11,9 +11,8 @@ import { ChainUnavailableError } from "../chain-reader.mjs";
 import { isAddress, isData, isHash, isoTime, paddedQuantity, toHex, WETH } from "../chain-values.mjs";
 import { decodeEvent, LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind } from "./event-logs.mjs";
 import { readContracts } from "./proxies.mjs";
-import { onlyKnown, position } from "./query.mjs";
+import { onlyKnown, PAGE_SIZE, position } from "./query.mjs";
 
-const PAGE = 50;
 const BALANCE_OF = "0x70a08231";
 const FIRST_RANGE = 500, MAX_READS = 12, TOO_MANY_LOGS = /exceed|too (?:large|many)|limit/i;
 
@@ -22,7 +21,7 @@ const FIRST_RANGE = 500, MAX_READS = 12, TOO_MANY_LOGS = /exceed|too (?:large|ma
  * is passed or the window ends. A busy contract is thus answered from its last few hundred blocks.
  * Returns null when the node keeps no log at all.
  */
-export async function readRecentLogs(chain, { head, filters, keep = () => true, limit = PAGE, before = null, window = LOG_WINDOW, signal }) {
+export async function readRecentLogs(chain, { head, filters, keep = () => true, limit = PAGE_SIZE, before = null, window = LOG_WINDOW, signal }) {
   let floor = Math.max(0, head - window + 1), to = before ? Math.min(head, before.block) : head, size = FIRST_RANGE, reads = 0;
   const found = new Map();
   while (to >= floor && found.size <= limit) {
@@ -189,7 +188,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     const types = params.get("type")?.split(","), items = types ? held.items.filter(item => types.includes(item.token.type)) : held.items;
     const count = params.get("items_count") ?? "0";
     if (!/^\d{1,6}$/.test(count)) return undefined;
-    const start = Number(count), end = start + PAGE;
+    const start = Number(count), end = start + PAGE_SIZE;
     return { items: items.slice(start, end), next_page_params: end < items.length ? { items_count: end } : null, _ink_source: "node", _ink_scope: held.scope };
   }
 
@@ -254,7 +253,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
           transaction_hash: row.hash, type: transferKind(move), _ink_source: "node" };
         if (type === "ERC-20") return [{ ...base, total: { decimals: asset.decimals, ui_multiplier: null, value: move.value } }];
         // A very long batch stays one row, which the page unfolds; the index gives one row per token.
-        if (moves.length > PAGE) return [{ ...base, total: { decimals: null, token_ids: moves.map(({ tokenId }) => tokenId), values: moves.map(({ value }) => value) } }];
+        if (moves.length > PAGE_SIZE) return [{ ...base, total: { decimals: null, token_ids: moves.map(({ tokenId }) => tokenId), values: moves.map(({ value }) => value) } }];
         return moves.map(({ tokenId, value }) => ({ ...base, total: { token_id: tokenId, token_instance: null, ...(type === "ERC-1155" ? { decimals: null, value } : {}) } }));
       });
     });

@@ -15,9 +15,8 @@ import { blockHeader, lastBlockAt } from "../transaction-walk.mjs";
 import { createChainScan, currentHead } from "./chain-scan.mjs";
 import { decodeEvent, LOG_WINDOW, logTransfers, logUserOperation, transferKind, transferStandard, transferTopics } from "./event-logs.mjs";
 import { createPartyBook, party } from "./parties.mjs";
-import { onlyKnown, position } from "./query.mjs";
+import { onlyKnown, PAGE_SIZE, position } from "./query.mjs";
 
-const PAGE = 50;
 const STANDARDS = ["ERC-20", "ERC-721", "ERC-1155"];
 const TRANSACTION = /^transactions\/(0x[\da-f]{64})(?:\/(logs|token-transfers))?$/i;
 const OPERATIONS = "proxy/account-abstraction/operations";
@@ -132,7 +131,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     if (after === undefined || !onlyKnown(params, ["block_number", "index", "items_count"])) return undefined;
     const { tx, block, receipt } = await settledDetail(id, signal);
     if (!block) return { items: [], next_page_params: null };
-    const rest = receipt.logs.filter(log => !after || integer(log.logIndex) > after[1]), page = rest.slice(0, PAGE);
+    const rest = receipt.logs.filter(log => !after || integer(log.logIndex) > after[1]), page = rest.slice(0, PAGE_SIZE);
     const parties = await book.describe([tx.to, ...page.map(log => log.address)], signal), identity = blockIdentity(block);
     const who = hash => hash ? parties.get(hash.toLowerCase()) || party(hash) : null;
     return {
@@ -200,8 +199,8 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     const identity = blockIdentity(block), method = methodOf(tx, await book.knownTokens());
     const all = receipt.logs.flatMap(log => logTransfers(log).map(item => ({ ...item, log, hash: tx.hash, method, blockHash: identity.hash, blockNumber: identity.number, timestamp: isoTime(identity.timestamp) })))
       .filter(item => standards.includes(item.standard) && (!after || integer(item.log.logIndex) > after[1] || integer(item.log.logIndex) === after[1] && (item.batchIndex ?? 0) > after[2]));
-    const page = all.slice(0, PAGE);
-    return { items: await transferRows(page, signal), next_page_params: all.length > PAGE ? transferCursor(page.at(-1)) : null };
+    const page = all.slice(0, PAGE_SIZE);
+    return { items: await transferRows(page, signal), next_page_params: all.length > PAGE_SIZE ? transferCursor(page.at(-1)) : null };
   }
 
   // Every token movement, newest first, in the blocks whose event logs our node keeps. `_ink_window`
@@ -216,7 +215,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     const head = await currentHead({ chain, chainId, now }, signal);
     let height = Math.min(head.number, before ? before[0] : Infinity), size = 10, reads = 0, ended = false, floor = Math.max(0, head.number - LOG_WINDOW + 1);
     const movements = [];
-    while (height >= floor && movements.length <= PAGE && reads < 12 && !ended) {
+    while (height >= floor && movements.length <= PAGE_SIZE && reads < 12 && !ended) {
       const from = Math.max(floor, height - size + 1);
       let found;
       reads++;
@@ -235,7 +234,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
       height = from - 1;
       size = Math.min(500, movements.length ? Math.max(size, 10) * 2 : size * 4);
     }
-    const page = movements.slice(0, PAGE);
+    const page = movements.slice(0, PAGE_SIZE);
     // The block gives the moment and the calldata, and proves that the logs are of the current chain.
     const heights = [...new Set(page.map(item => item.blockNumber))], known = await book.knownTokens();
     const blocks = new Map((await chain.batch(heights.map(number => ["eth_getBlockByNumber", [toHex(number), true]]), signal)).map((block, index) => [heights[index], block]));
@@ -246,7 +245,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     }
     if (ended) floor = height + 1;
     const oldest = blockIdentity(await chain.local("eth_getBlockByNumber", [toHex(Math.min(floor, head.number)), false], signal).catch(() => null));
-    const next = movements.length > PAGE ? transferCursor(page.at(-1)) : ended || height < floor ? null : { block_number: height + 1, index: 0, index_in_batch: 0 };
+    const next = movements.length > PAGE_SIZE ? transferCursor(page.at(-1)) : ended || height < floor ? null : { block_number: height + 1, index: 0, index_in_batch: 0 };
     return { items: await transferRows(page, signal), next_page_params: next,
       _ink_window: { from_block: floor, to_block: head.number, blocks: head.number - floor + 1, from_timestamp: oldest ? isoTime(oldest.timestamp) : null } };
   }
@@ -279,8 +278,8 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     if (place === undefined || !filter) return undefined;
     // Many readers open the same page: the newest one is read again after two seconds, a deep one stays longer.
     return cached(`node:transactions?${params}`, place ? 30000 : 2000, async () => {
-      const page = await scan.page({ head: await currentHead({ chain, chainId, now }, signal), before: place && { block_number: place[0], transaction_index: place[1] }, limit: PAGE, ...filter, softDeadline: now() + 8000, signal });
-      return { items: await records(page.items.map(item => ({ ...item, head: page.head })), signal), next_page_params: page.next && (page.items.length === PAGE ? { block_number: integer(page.items.at(-1).block.number), index: integer(page.items.at(-1).tx.transactionIndex) }
+      const page = await scan.page({ head: await currentHead({ chain, chainId, now }, signal), before: place && { block_number: place[0], transaction_index: place[1] }, limit: PAGE_SIZE, ...filter, softDeadline: now() + 8000, signal });
+      return { items: await records(page.items.map(item => ({ ...item, head: page.head })), signal), next_page_params: page.next && (page.items.length === PAGE_SIZE ? { block_number: integer(page.items.at(-1).block.number), index: integer(page.items.at(-1).tx.transactionIndex) }
         : { block_number: page.next.block_number, index: page.next.transaction_index }) };
     });
   }

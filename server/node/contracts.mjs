@@ -21,7 +21,7 @@ import { readContracts } from "./proxies.mjs";
 
 const LIST = "smart-contracts", CONFIG = "smart-contracts/verification/config";
 const DETAIL = /^smart-contracts\/(0x[\da-f]{40})$/i;
-const PAGE = 24;
+const PAGE_SIZE = 24;
 const DAY = 24 * 60 * 60 * 1000;
 
 const compiler = version => version ? `v${version.replace(/^v/, "")}` : null;
@@ -121,13 +121,13 @@ export function createContractsFamily(dependencies) {
     if (after && !/^\d{1,20}$/.test(after)) return undefined;
     return cached(`sourcify-list:${after}`, 60000, async () => {
       // One more than a page tells whether another page follows.
-      const found = await sourcify.list({ after, limit: PAGE + 1, signal }), page = found.slice(0, PAGE);
+      const found = await sourcify.list({ after, limit: PAGE_SIZE + 1, signal }), page = found.slice(0, PAGE_SIZE);
       const [facts, summaries] = await Promise.all([
         readContracts(chain, page.map(item => item.address), { signal }).catch(() => []),
         mapFew(page, 4, item => sourcify.summary(item.address, signal, item.matchId).catch(() => null)),
       ]);
       return { items: page.map((item, index) => contractRow(item, summaries[index], facts[index])),
-        next_page_params: found.length > PAGE ? { after_match_id: page.at(-1).matchId } : null, _ink_source: "sourcify" };
+        next_page_params: found.length > PAGE_SIZE ? { after_match_id: page.at(-1).matchId } : null, _ink_source: "sourcify" };
     });
   }
 

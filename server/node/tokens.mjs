@@ -26,8 +26,9 @@ import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
 import { isAddress, isHash, isoTime, toHex, word, wordValue, ZERO_ADDRESS } from "../chain-values.mjs";
 import { LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind } from "./event-logs.mjs";
+import { PAGE_SIZE } from "./query.mjs";
 
-const PAGE = 50, FIRST_SPAN = 200;
+const FIRST_SPAN = 200;
 const PATH = /^tokens(?:\/(0x[\da-f]{40})(?:\/(transfers|holders|counters|instances)(?:\/([\w.-]{1,160})(?:\/(transfers|transfers-count))?)?)?)?$/i;
 const DEAD = `0x${"0".repeat(36)}dead`;
 const SORTS = { circulating_market_cap: "circulating_market_cap", fiat_value: "exchange_rate", volume_24h: "volume_24h" };
@@ -53,7 +54,7 @@ export function selectTokens(tokens, params) {
   // The page before ended at this token. Prices move between two pages: its place then tells where to go on.
   const last = params.get("contract_address_hash")?.toLowerCase(), found = last ? ranked.findIndex(token => token.address_hash.toLowerCase() === last) : -1;
   const start = found >= 0 ? found + 1 : whole(params.get("items_count")) ?? 0;
-  const items = ranked.slice(start, start + PAGE), end = start + items.length;
+  const items = ranked.slice(start, start + PAGE_SIZE), end = start + items.length;
   return { sort, items, next_page_params: end < ranked.length && items.length
     ? { contract_address_hash: items.at(-1).address_hash.toLowerCase(), items_count: end, source: "node" } : null };
 }
@@ -92,7 +93,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     const topics = id === null ? [[TRANSFER, TRANSFER_SINGLE, TRANSFER_BATCH]] : token.type === "ERC-1155" ? [[TRANSFER_SINGLE, TRANSFER_BATCH]] : [TRANSFER, null, null, `0x${word(id)}`];
     if (id !== null) span = LOG_WINDOW;   // one token moves rarely: read the window at once
     const rows = [];
-    while (to >= floor && rows.length <= PAGE) {
+    while (to >= floor && rows.length <= PAGE_SIZE) {
       const from = Math.max(floor, to - span + 1);
       let logs;
       try { logs = await chain.local("eth_getLogs", [{ address, topics, fromBlock: toHex(from), toBlock: toHex(to) }], signal); }
@@ -108,7 +109,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
       rows.push(...found.sort((a, b) => b.block - a.block || b.index - a.index || (b.place ?? 0) - (a.place ?? 0)));
       to = from - 1; span *= 5;
     }
-    const page = rows.slice(0, PAGE), more = rows.length > PAGE, last = page.at(-1);
+    const page = rows.slice(0, PAGE_SIZE), more = rows.length > PAGE_SIZE, last = page.at(-1);
     const [people, oldest] = await Promise.all([entities(page.flatMap(row => [row.from, row.to]), signal),
       chain.local("eth_getBlockByNumber", [toHex(Math.min(floor, head)), false], signal).catch(() => null)]);
     const owner = indexed(token), started = Number(oldest?.timestamp);
@@ -157,7 +158,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     const to = token.address_hash;
     const total = Number(token.total_supply), start = params.has("token_index") ? whole(params.get("token_index")) : total;
     if (start === null) throw new UpstreamHttpError(422);
-    const end = Math.min(start, total), first = Math.max(0, end - PAGE);
+    const end = Math.min(start, total), first = Math.max(0, end - PAGE_SIZE);
     const places = Array.from({ length: end - first }, (_, offset) => end - 1 - offset);
     const ids = (await chain.batch(places.map(place => ["eth_call", [{ to, data: `0x4f6ccce7${word(place)}` }, "latest"]]), signal)).map(wordValue);
     // A contract that claims to enumerate and does not gives no page rather than a partial one.

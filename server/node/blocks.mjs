@@ -16,8 +16,8 @@ import { receiptFee } from "../canonical-feed.mjs";
 import { isAddress, isHash, isoTime, paddedInteger, paddedQuantity, toHex } from "../chain-values.mjs";
 import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./event-logs.mjs";
 import { createPartyBook, party } from "./parties.mjs";
+import { PAGE_SIZE } from "./query.mjs";
 
-export const PAGE_SIZE = 50;
 // Our node keeps about 10,000 blocks of receipts; a margin avoids asking for one it is pruning.
 const RECENT_RECEIPTS = 9000;
 // A record page is written within 2.5 s: receipts that take longer are shown at the next look.

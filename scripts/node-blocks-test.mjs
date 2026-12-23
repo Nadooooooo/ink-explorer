@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createBlocksFamily, blockRow, readReceipts, validBlock, PAGE_SIZE } from "../server/node/blocks.mjs";
+import { createBlocksFamily, blockRow, readReceipts, validBlock } from "../server/node/blocks.mjs";
 import { party } from "../server/node/parties.mjs";
+import { PAGE_SIZE } from "../server/node/query.mjs";
 
 const hex = value => `0x${value.toString(16)}`;
 const hash = value => `0x${value.toString(16).padStart(64, "0")}`;

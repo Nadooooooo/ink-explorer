@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getAddress } from "ethers";
 import { isAddress, isHash, isoTime, toHex } from "./chain-values.mjs";
+import { PAGE_SIZE } from "./node/query.mjs";
 
 const flatKeys = new Set([
   "q", "next_page_params_type", "address_hash", "block_hash", "holders_count",
@@ -32,7 +33,6 @@ export function searchQuery(searchParams) {
 const HEIGHT = /^\d{1,15}$/;
 const DOMAIN = /^(?=.{3,250}$)[^\s.:/\\?#%]+(?:\.[^\s.:/\\?#%]+)+$/u;
 const NAMES = "https://bens.services.blockscout.com/api/v1/domains:lookup";
-const PAGE = 50;
 
 const height = value => typeof value === "string" && /^0x[\da-f]{1,13}$/i.test(value) ? Number.parseInt(value, 16) : null;
 const time = block => { const seconds = height(block?.timestamp); return seconds === null ? null : isoTime(seconds); };
@@ -156,7 +156,7 @@ export function createSearch({ chain, chainId, cached, fetchJson, indexSource, e
     const failed = found.find(result => result.status === "rejected");
     // Nothing found while a source did not answer is not "no result".
     if (!known.length && failed) throw failed.reason;
-    const more = known.length > offset + PAGE;
-    return { items: known.slice(offset, offset + PAGE), next_page_params: more ? { next_page_params_type: "known", items_count: offset + PAGE } : null, ...address ? {} : { _ink_scope: "known" } };
+    const more = known.length > offset + PAGE_SIZE;
+    return { items: known.slice(offset, offset + PAGE_SIZE), next_page_params: more ? { next_page_params_type: "known", items_count: offset + PAGE_SIZE } : null, ...address ? {} : { _ink_scope: "known" } };
   };
 }

@@ -1,6 +1,9 @@
 // What the families of node answers check in the parameters of a request. A parameter they do not know
 // is never ignored: the request is then left to the index.
 
+/** Rows of a page, as the index gives them. */
+export const PAGE_SIZE = 50;
+
 /** Whether every parameter given is one of `names`. */
 export const onlyKnown = (params, names) => [...params.keys()].every(name => names.includes(name));
 
