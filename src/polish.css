@@ -37,9 +37,9 @@ input:is([type="checkbox"],[type="radio"]) { accent-color:var(--purple); }
 .utility-market > a { min-height:38px; }
 .utility-market > a:hover { color:var(--purple-deep); }
 .utility-bar .language-picker,.drawer-preferences .language-picker { position:relative; gap:8px; border:1px solid var(--line); border-radius:12px; background:var(--surface-field); box-shadow:none; color:var(--ink); padding:0 10px; }
-/* It is as tall as the bar: rounded corners and a border would touch the edges of the bar. */
-.utility-bar .language-picker { border:0; border-radius:0; }
-.utility-bar .language-picker:hover { background:var(--surface-hover); }
+/* In the top bar it reads like its neighbours, the network and the theme: no box of its own. */
+.utility-bar .language-picker { border:0; border-radius:0; background:transparent; }
+.utility-bar .language-picker:hover,.utility-bar .language-picker:hover > .language-chevron { color:var(--purple-deep); }
 .drawer-preferences .language-picker:hover { border-color:var(--accent-border); background:var(--surface-hover); }
 .utility-bar .language-picker select,.drawer-preferences .language-picker select { appearance:none; -webkit-appearance:none; background:transparent; color:inherit; border:0; border-radius:0; width:112px; max-width:none; min-width:0; height:100%; font:500 12px var(--font-ui); padding-block:0; padding-inline:0 22px; cursor:pointer; }
 .utility-bar .language-picker select { width:auto; field-sizing:content; }

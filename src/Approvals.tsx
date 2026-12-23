@@ -201,7 +201,7 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
   return <section className={`approvals-page${embedded ? " approvals-embedded" : ""}`}>
     {embedded ? <h2>{t("approvalsTitle")}</h2> : <h1>{t("approvalsTitle")}</h1>}<p>{t("approvalsIntro")}</p>
     <form className="approval-owner" onSubmit={event => { event.preventDefault(); setOwner(input.trim()); setRevision(value => value + 1); }}>
-      <label>{t("address")}<input autoComplete="off" spellCheck={false} value={input} onChange={event => setInput(event.target.value)} placeholder="0x…" required pattern="0x[0-9a-fA-F]{40}" /></label>
+      <label>{t("address")}<input autoComplete="off" spellCheck={false} value={input} onChange={event => setInput(event.target.value)} placeholder={"0x…\u200e"} required pattern="0x[0-9a-fA-F]{40}" /></label>
       <button type="submit">{t("query")}</button>
     </form>
     <WalletConnection connection={connection} locale={locale} />

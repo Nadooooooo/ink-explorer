@@ -3,7 +3,7 @@
 .approvals-page > :is(h1, h2) { margin: 0 0 12px; }
 .approvals-page > h1 { font-size: 28px; letter-spacing: -.9px; line-height: 1.3; }
 @media (max-width: 760px) { .approvals-page > h1 { font-size: 25px; letter-spacing: -.35px; } }
-.approvals-page > p { line-height: 1.6; }
+.approvals-page > p { color: var(--muted); line-height: 1.6; }
 .approval-note { color: var(--muted); font-size: 13px; }
 .approvals-page :is(button:where(:not(.primary-action)), input, select), .wallet-connection button:where(:not(.primary-action)) { min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--purple-deep); font: inherit; }
 .approvals-page .primary-action, .wallet-connection .primary-action { min-height: 44px; }

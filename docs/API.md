@@ -173,6 +173,16 @@ For `GET /api/explorer/addresses/{address}`, address metadata remains from the I
 
 An OP Node `current_l1` cursor can be one block ahead of its perceived `head_l1`. That is considered coherent only when both block hashes are valid and distinct, the cursor's `parentHash` matches the observed head hash, and the cursor timestamp is newer. Raw heights remain unchanged in the response. Missing ancestry, forks at an equal height, larger ahead gaps, stale observations and future timestamps cannot claim readiness. The 150-block and 30-minute behind limits are unchanged. See the upstream [SyncStatus definition](https://pkg.go.dev/github.com/ethereum-optimism/optimism@v1.19.6/op-service/eth#SyncStatus).
 
+`GET /api/address-balance/{address}` reads the current ETH balance from the local node alone, at the hash of its latest block: `schema`, `chainId`, `address`, `balance` (wei, as a decimal string), `block` (`number`, `hash`, `timestamp`), `observedAt` and `source: "local"`. It answers `400` for an invalid address or any query string, and `503 nodeUnavailable` instead of a balance when the node is not synced or its latest block is more than 15 seconds old.
+
+## Wallet settings
+
+`GET /api/wallet/config` returns `chainId` and the public WalletConnect `projectId` of this deployment, or an empty string when none is configured. It holds no secret.
+
+## Routes of the site server
+
+`GET /api` (a JSON description of this interface) and `POST /api/rpc` (the public JSON-RPC shown on the `/developers` page) are answered by the site server, `server/public-site.mjs`, and exist only behind it. The API server started alone by `npm start` answers its not-found page there. The same holds under `/testnet`.
+
 ## Names, Dapps and publication forms
 
 `GET /api/names/protocols`, `/domains:lookup`, `/addresses:lookup`, `/domains/:name` and
