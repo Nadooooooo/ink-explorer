@@ -33,7 +33,8 @@ try {
       { id: 0, owner: { hash: address, name: 'NFT owner fixture' }, token: { address_hash: address, name: 'Zero ID NFT', type: 'ERC-721' } },
     ] } }));
     if (width < 500) await page.locator('.section-picker select').selectOption('nft');
-    else await page.getByRole('button', { name: 'NFTs', exact: true }).click();
+    // While the index is closed the tab carries a mark after its label; the list below is a fixture either way.
+    else await page.getByRole('button', { name: /^NFTs(?: · |$)/ }).click();
     const nft = page.locator('.nft-item').filter({ hasText: 'Zero ID NFT' });
     await nft.waitFor();
     assert.match(await nft.textContent(), /#0/);
