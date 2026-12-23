@@ -116,6 +116,14 @@ test('Portuguese keeps to its Brazilian form', () => {
   report(problems);
 });
 
+test('Japanese has one word for a transaction of the chain', () => {
+  // 取引 stays where it means trading: a volume, an exchange, or a token traded in a pool.
+  const trading = new Set(['tokenNodePrice', 'tokenListMarket', 'tokenListPrices']), problems = [];
+  for (const key of catalogueKeys()) if (!trading.has(key) && /取引(?![量高所])/.test(message('ja', key))) problems.push(`${key}: ${message('ja', key)}`);
+  for (const text of [...homeGuideCopy.ja, ...homeDataCopy.ja]) if (/取引(?![量高所])/.test(text)) problems.push(text);
+  report(problems);
+});
+
 test('no text silently stays in English', () => {
   const problems = [];
   for (const key of catalogueKeys()) for (const locale of translated) {

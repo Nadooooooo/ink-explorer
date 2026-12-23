@@ -404,7 +404,7 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalIndexBusy": "履歴サービスのリクエスト上限に達しました。約 {minutes} 分後にもう一度お試しください。",
     "approvalPartial": "このアドレスから直接送られた承認を表示しています。署名による許可や他のコントラクト経由の承認は、約 {minutes} 分後に全履歴が利用できるようになると表示されます。",
     "approvalScanned": "ブロック {block} / {total} まで履歴を確認。現在の承認を読み取り中…",
-    "approvalRevokeReview": "この取引はこの承認のみを削除します。ネットワーク手数料はウォレットで確認してください。",
+    "approvalRevokeReview": "このトランザクションはこの承認のみを削除します。ネットワーク手数料はウォレットで確認してください。",
     "approvalScope": "標準の Approval / ApprovalForAll イベントから検出し、現在の状態をオンチェーンで確認します。非標準コントラクト、未登録イベント、Permit2 は対象外です。",
     "liveHttp": "ライブ · HTTP",
     "cancel": "キャンセル"

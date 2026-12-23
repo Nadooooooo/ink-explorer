@@ -908,8 +908,8 @@ const translations: Record<Exclude<Locale, "en">, Messages> = {
     uniqueAddresses: "ユニークアドレス",
     networkLoad: "ネットワーク負荷",
     blocksIntro:
-      "取引数、ガス使用量、サイズ、手数料を含む最新の Ink ブロック。",
-    txIntro: "最新の承認済み取引、トークン転送、内部呼び出し。",
+      "トランザクション数、ガス使用量、サイズ、手数料を含む最新の Ink ブロック。",
+    txIntro: "最新の承認済みトランザクション、トークン転送、内部呼び出し。",
     tokenDirectory: "{network} 上のトークンと NFT コレクション。",
     contractDirectory:
       "ソースコード、コンパイラ情報、デプロイデータを確認できる検証済みコントラクト。",
@@ -922,7 +922,7 @@ const translations: Record<Exclude<Locale, "en">, Messages> = {
     advanced: "高度なデータ",
     network: "ネットワーク",
     search: "検索",
-    searchPlaceholder: "アドレス、取引ハッシュ、ブロック、トークン、プール",
+    searchPlaceholder: "アドレス、トランザクション、ブロック、トークン、プール",
     language: "言語",
     menu: "ナビゲーションを開く",
     readingChain: "チェーンを読み込み中",
@@ -1812,7 +1812,7 @@ const blockFeeNotes: Record<Locale, string> = {
   ar: "رسوم التنفيذ فقط. تُعرض رسوم بيانات L1 في كل معاملة.",
   bn: "শুধু নির্বাহের ফি। L1 ডেটা ফি প্রতিটি লেনদেনে দেখানো হয়।",
   ru: "Только комиссии за исполнение. Плата за данные L1 указана в каждой транзакции.",
-  ja: "実行手数料のみ。L1 データ手数料は各取引に表示されます。",
+  ja: "実行手数料のみ。L1 データ手数料は各トランザクションに表示されます。",
 };
 
 const blockIndexingCopy: Record<Locale, Messages> = {
@@ -1825,7 +1825,7 @@ const blockIndexingCopy: Record<Locale, Messages> = {
   ar: { blockIndexingTitle: "جارٍ فهرسة تفاصيل الكتلة", blockTransactionsIndexingTitle: "جارٍ فهرسة معاملات الكتلة", blockIndexingDescription: "تحتوي عقدتنا على هذه الكتلة. تفاصيلها المفهرسة ليست جاهزة بعد. نعيد التحقق تلقائياً لمدة تصل إلى 90 ثانية.", blockTransactionsIndexingDescription: "قائمة معاملات هذه الكتلة ليست جاهزة بعد. نعيد التحقق تلقائياً لمدة تصل إلى 90 ثانية.", blockIndexingPaused: "تستغرق الفهرسة وقتاً أطول من المتوقع. توقفت عمليات التحقق التلقائية مؤقتاً. يمكنك المحاولة مجدداً دون مغادرة هذه الصفحة." },
   bn: { blockIndexingTitle: "ব্লকের বিবরণ ইনডেক্স করা হচ্ছে", blockTransactionsIndexingTitle: "ব্লকের লেনদেন ইনডেক্স করা হচ্ছে", blockIndexingDescription: "আমাদের নোডে এই ব্লকটি আছে। এর ইনডেক্স করা বিবরণ এখনো প্রস্তুত নয়। আমরা সর্বোচ্চ ৯০ সেকেন্ড পর্যন্ত স্বয়ংক্রিয়ভাবে আবার যাচাই করি।", blockTransactionsIndexingDescription: "এই ব্লকের লেনদেনের তালিকা এখনো প্রস্তুত নয়। আমরা সর্বোচ্চ ৯০ সেকেন্ড পর্যন্ত স্বয়ংক্রিয়ভাবে আবার যাচাই করি।", blockIndexingPaused: "ইনডেক্স করতে প্রত্যাশার চেয়ে বেশি সময় লাগছে। স্বয়ংক্রিয় যাচাই থামানো হয়েছে। এই পৃষ্ঠা না ছেড়েই আবার চেষ্টা করতে পারেন।" },
   ru: { blockIndexingTitle: "Данные блока индексируются", blockTransactionsIndexingTitle: "Транзакции блока индексируются", blockIndexingDescription: "Этот блок есть на нашем узле. Его индексированные данные ещё не готовы. Мы повторяем проверку автоматически в течение не более 90 секунд.", blockTransactionsIndexingDescription: "Список транзакций этого блока ещё не готов. Мы повторяем проверку автоматически в течение не более 90 секунд.", blockIndexingPaused: "Индексация занимает больше времени, чем ожидалось. Автоматические проверки приостановлены. Можно повторить попытку, не покидая страницу." },
-  ja: { blockIndexingTitle: "ブロックの詳細をインデックス中です", blockTransactionsIndexingTitle: "ブロックの取引をインデックス中です", blockIndexingDescription: "当サイトのノードにはこのブロックが存在します。インデックスの詳細はまだ準備できていません。最大90秒間、自動的に再確認します。", blockTransactionsIndexingDescription: "このブロックの取引一覧はまだ準備できていません。最大90秒間、自動的に再確認します。", blockIndexingPaused: "インデックスに予想以上の時間がかかっています。自動確認を一時停止しました。このページを離れずに再試行できます。" },
+  ja: { blockIndexingTitle: "ブロックの詳細をインデックス中です", blockTransactionsIndexingTitle: "ブロックのトランザクションをインデックス中です", blockIndexingDescription: "当サイトのノードにはこのブロックが存在します。インデックスの詳細はまだ準備できていません。最大90秒間、自動的に再確認します。", blockTransactionsIndexingDescription: "このブロックのトランザクション一覧はまだ準備できていません。最大90秒間、自動的に再確認します。", blockIndexingPaused: "インデックスに予想以上の時間がかかっています。自動確認を一時停止しました。このページを離れずに再試行できます。" },
 };
 
 const restoredPageCopy: Record<Locale, Messages> = {
