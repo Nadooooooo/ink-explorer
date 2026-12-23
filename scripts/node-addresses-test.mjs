@@ -128,10 +128,14 @@ test("a token that reports a balance for every address is left out and counted",
 
 test("holdings of a huge list stay bounded, are paged, and an unreadable list is not an empty one", async () => {
   const list = Array.from({ length: 1500 }, (_, index) => token(`0x${(index + 1).toString(16).padStart(40, "0")}`));
-  const { ask, calls, batches } = setup({ list, override: (method, [call]) => method === "eth_call" && call.data.endsWith(me.slice(2)) ? word(1) : undefined });
+  const { ask, calls, batches, chain } = setup({ list, override: (method, [call]) => method === "eth_call" && call.data.endsWith(me.slice(2)) ? word(1) : undefined });
+  const single = chain.batch;
+  let running = 0, most = 0;
+  chain.batch = async items => { most = Math.max(most, ++running); await new Promise(resolve => setImmediate(resolve)); try { return await single(items); } finally { running--; } };
   const first = await ask(`${me}/tokens`);
   assert.equal(calls.filter(([method]) => method === "eth_call").length, 2000, "each non-zero balance is checked once against an address nobody holds");
   assert(batches() <= 9);
+  assert.equal(most, 2, "two batches at a time: quicker for the reader, still a small load for the node");
   assert.deepEqual([first.items.length, first.next_page_params, first._ink_scope.beyond], [50, { items_count: 50 }, 500]);
   const second = await ask(`${me}/tokens`, "items_count=50");
   assert.notEqual(second.items[0].token.address_hash, first.items[0].token.address_hash);
