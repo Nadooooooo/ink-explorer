@@ -997,6 +997,7 @@ main > .empty {
   color: var(--red);
 }
 .error-state strong {
+  display: block;
   font-size: 14px;
 }
 .error-state p {
