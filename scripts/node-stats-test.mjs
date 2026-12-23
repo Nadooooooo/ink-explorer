@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Interface } from "ethers";
-import { createStatsFamily, blockTime, feedPrice, gasPrices } from "../server/node/stats.mjs";
+import { applyEtherPrice, createStatsFamily, blockTime, feedPrice, gasPrices } from "../server/node/stats.mjs";
 import { registerHooks } from "node:module";
 
 registerHooks({ resolve(specifier, context, next) { try { return next(specifier, context); } catch (error) { if (specifier.startsWith(".") && context.parentURL?.includes("/src/") && !/\.[a-z]+$/.test(specifier)) return next(`${specifier}.ts`, context); throw error; } } });
@@ -81,4 +81,10 @@ test("gas prices are the next base fee plus the median tip; blocks where nobody 
 test("the block time needs two dated blocks", () => {
   assert.equal(blockTime([]), null); assert.equal(blockTime(synced.blocks.slice(0, 1)), null);
   assert.equal(blockTime([{ height: 2, timestamp: "x" }, { height: 1, timestamp: "y" }]), null);
+});
+
+test("answers of the index take the ETH price of the header, for wrapped ETH and for balances only", () => {
+  const weth = "0x4200000000000000000000000000000000000006";
+  const value = applyEtherPrice({ items: [{ token: { address_hash: weth, exchange_rate: "1526.12" } }, { token: { address_hash: `0x${"1".repeat(40)}`, exchange_rate: "1.00" } }], profile: { coin_balance: "1", exchange_rate: "1526.12" } }, "1500.05");
+  assert.deepEqual([value.items[0].token.exchange_rate, value.items[1].token.exchange_rate, value.profile.exchange_rate], ["1500.05", "1.00", "1500.05"]);
 });

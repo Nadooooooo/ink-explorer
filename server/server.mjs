@@ -41,6 +41,7 @@ import {createStateBalances} from './state-balances.mjs';
 import { createIndexSource, IndexUnavailableError, USER_AGENT } from "./index-source.mjs";
 import { createChainReader } from "./chain-reader.mjs";
 import { createFamilies } from "./node/families.mjs";
+import { applyEtherPrice, createEtherPrice } from "./node/stats.mjs";
 import { ChainUnavailableError } from "./node/chain-scan.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -820,6 +821,7 @@ const nodeDependencies = {
   dataDir: path.join(root, "data"),
 };
 const nodeFamilies = createFamilies(nodeDependencies);
+const etherPrice = createEtherPrice(nodeDependencies);
 const nodeTransactions = nodeFamilies.families.find(family => family.name === "transactions");
 
 const server = http.createServer((req, res) => responseFreshness.run({ at: Infinity, stale: false }, async () => {
@@ -1012,6 +1014,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         const loadIndexed = () => cached(detailedStats ? `${upstream}#updated-gas-oracle` : upstream, 5000, async () => {
           const value = await fetchJson(upstream, suffix === "advanced-filters" ? 65000 : 12000, suffix !== "advanced-filters", detailedStats, false, optional);
           withLogos(await chainFacts.tokenSymbols(value));
+          if (!testnet) applyEtherPrice(value, await etherPrice());
           const changes=/^transactions\/(0x[\da-f]{64})\/state-changes$/i.exec(suffix);
           if(changes)return stateBalances(value,changes[1]);
           if (!profilePath || !value || typeof value !== 'object') return value;

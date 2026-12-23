@@ -180,7 +180,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     const asset = contract && state.proxy?.type !== "eip7702" ? await tokens.get(address).catch(() => null) : null;
     const token = asset?.address_hash?.toLowerCase() === address.toLowerCase() ? asset : null;
     const isVerified = contract && state.proxy?.type !== "eip7702" ? await sourceVerified(address) : null;
-    // One WETH is one ETH by contract, so its market price is the price of ETH.
+    // One WETH is one ETH by contract, and the token list gives it the ETH price of the page header.
     const price = (await known()).find(item => item.address_hash?.toLowerCase() === WETH)?.exchange_rate ?? null;
     const value = {
       hash: getAddress(address), is_contract: contract, name: token?.name ?? null, token,
