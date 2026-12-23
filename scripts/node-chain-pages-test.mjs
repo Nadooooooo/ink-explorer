@@ -52,7 +52,7 @@ async function review(size, viewport, lang) {
   for (const [name, id] of [["recent", previous], ["old", OLD_BLOCK]]) {
     assert.equal((await page.goto(`${base}/block/${id}${query}`)).status(), 200);
     await page.locator(".block-definitions").waitFor();
-    const record = await page.evaluate(async path => (await fetch(path)).json(), `/api/explorer/blocks/${id}`);
+    const record = await page.evaluate(async path => (await fetch(path)).json(), `${base}/api/explorer/blocks/${id}`);
     assert.ok((await page.locator(".block-definitions").innerText()).includes(record.hash));
     assert.ok(/ETH/.test(await page.locator(".block-definitions").innerText()), "the fees are stated");
     await settled(`block-${name}`);
