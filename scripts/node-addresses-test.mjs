@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { id, AbiCoder, getAddress } from "ethers";
-import { createAddressesFamily, codeTarget, readRecentLogs } from "../server/node/addresses.mjs";
+import { createAddressesFamily, readRecentLogs } from "../server/node/addresses.mjs";
+import { codeTarget } from "../server/node/proxies.mjs";
 import { LOG_WINDOW } from "../server/node/event-logs.mjs";
 import { ChainReadError } from "../server/chain-reader.mjs";
 
@@ -88,6 +89,11 @@ test("proxies: EIP-1967, its beacon, the older OpenZeppelin slot, EIP-1167 and E
   assert.equal(codeTarget("0x6000"), null);
   // A slot used for something else does not name an address.
   assert.equal((await setup({ code: { [me]: "0x6000" }, slots: { [slot.eip1967]: `0x${"f".repeat(64)}` } }).ask(me)).proxy_type, null);
+  // A slot the node could not read is not "no proxy", unless the code itself already names the target.
+  const silent = method => method === "eth_getStorageAt" ? new Error("slow") : undefined;
+  await assert.rejects(setup({ code: { [me]: "0x6000" }, override: silent }).ask(me), /unavailable/);
+  assert.equal((await setup({ code: { [me]: `0xef0100${target.slice(2)}` }, override: silent }).ask(me)).proxy_type, "eip7702");
+  assert.equal((await setup({ override: silent }).ask(me)).is_contract, false);
 });
 
 test("a token contract carries its token and name; an approved community name wins", async () => {

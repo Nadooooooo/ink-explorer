@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { createSourcify, forgetUnknown, SourcifyRefusal, SourcifyUnavailableError } from "../server/sourcify.mjs";
-import { contractRow, createContractsFamily, readContracts, solidityVersions, verifiedContract, vyperVersions } from "../server/node/contracts.mjs";
+import { contractRow, createContractsFamily, solidityVersions, verifiedContract, vyperVersions } from "../server/node/contracts.mjs";
+import { readContracts } from "../server/node/proxies.mjs";
 
 const CHAIN = 57073;
 const at = index => `0x${index.toString(16).padStart(40, "0")}`;

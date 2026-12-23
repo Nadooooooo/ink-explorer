@@ -9,31 +9,14 @@ import { nodeReadiness } from "../node-readiness.mjs";
 import { verifyAddressBalance } from "../address-balance.mjs";
 import { isoTime } from "../chain-values.mjs";
 import { decodeEvent, LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind, WETH } from "./event-logs.mjs";
+import { readContracts } from "./proxies.mjs";
 
 const ADDRESS = /^0x[\da-f]{40}$/i, HASH = /^0x[\da-f]{64}$/i, WORD = HASH, DATA = /^0x(?:[\da-f]{2})*$/i;
 const QUANTITY = /^0x[\da-f]{1,64}$/i;
 const PAGE = 50;
 const hex = number => `0x${number.toString(16)}`;
 const unavailable = () => new Error("Data source unavailable");
-
-// Storage slots that name a proxy's target, in the order they are believed.
-const SLOTS = {
-  eip1967: "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
-  eip1967_beacon: "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50",
-  // keccak256("org.zeppelinos.proxy.implementation"): older OpenZeppelin proxies, among them USDC.
-  eip1967_oz: id("org.zeppelinos.proxy.implementation"),
-};
-const BEACON_IMPLEMENTATION = "0x5c60da1b", BALANCE_OF = "0x70a08231";
-
-const slotAddress = value => typeof value === "string" && WORD.test(value) && /^0x0{24}/.test(value) && !/^0x0{64}$/.test(value) ? `0x${value.slice(26)}` : null;
-/** The target written in the code itself: a minimal proxy (EIP-1167) or a delegated account (EIP-7702). */
-export function codeTarget(code) {
-  const clone = /^0x363d3d373d3d3d363d73([\da-f]{40})5af43d82803e903d91602b57fd5bf3/i.exec(code);
-  if (clone) return { type: "eip1167", address: `0x${clone[1]}` };
-  const delegate = /^0xef0100([\da-f]{40})$/i.exec(code);
-  return delegate ? { type: "eip7702", address: `0x${delegate[1]}` } : null;
-}
-
+const BALANCE_OF = "0x70a08231";
 const FIRST_RANGE = 500, MAX_READS = 12;
 
 /**
@@ -120,21 +103,14 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
 
   const facts = address => shared(`${address}:facts`, 5000, async () => {
     const head = await readHead(), where = at(head);
-    const [balance, nonce, code, ...slots] = await chain.batch([["eth_getBalance", [address, where]], ["eth_getTransactionCount", [address, where]], ["eth_getCode", [address, where]],
-      ...Object.values(SLOTS).map(slot => ["eth_getStorageAt", [address, slot, where]])]);
-    if (!QUANTITY.test(balance) || !QUANTITY.test(nonce) || typeof code !== "string" || !DATA.test(code)) throw unavailable();
-    const result = { head, balance: BigInt(balance).toString(), nonce: BigInt(nonce).toString(), size: code.length / 2 - 1, proxy: codeTarget(code) };
-    if (result.size && !result.proxy) result.proxy = await slotTarget(slots, where);
+    const [[fact], [nonce]] = await Promise.all([readContracts(chain, [address], { at: where }), chain.batch([["eth_getTransactionCount", [address, where]]])]);
+    if (fact.balance === undefined || !QUANTITY.test(nonce) || fact.code === undefined) throw unavailable();
+    const result = { head, balance: fact.balance, nonce: BigInt(nonce).toString(), size: fact.code.length / 2 - 1, proxy: null };
+    // An unread slot is not "no proxy".
+    if (result.size && fact.unread) throw unavailable();
+    if (result.size && fact.implementation) result.proxy = { type: fact.proxyType, address: fact.implementation };
     return result;
   });
-  async function slotTarget(slots, where) {
-    if (slots.some(slot => slot instanceof Error || !WORD.test(slot))) throw unavailable();
-    const found = Object.keys(SLOTS).map((type, index) => ({ type, address: slotAddress(slots[index]) })).find(item => item.address);
-    if (!found || found.type !== "eip1967_beacon") return found || null;
-    const [answer] = await chain.batch([["eth_call", [{ to: found.address, data: BEACON_IMPLEMENTATION, gas: "0x7a120" }, where]]]);
-    const address = slotAddress(answer);
-    return address && { type: found.type, address };
-  }
 
   async function profile(address) {
     const state = await facts(address), contract = state.size > 0;
@@ -146,7 +122,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     const price = (await known()).find(item => item.address_hash?.toLowerCase() === WETH)?.exchange_rate ?? null;
     const value = {
       hash: getAddress(address), is_contract: contract, name: token?.name ?? null, token,
-      proxy_type: state.proxy?.type ?? null, implementations: state.proxy ? [{ address_hash: getAddress(state.proxy.address), name: null }] : [],
+      proxy_type: state.proxy?.type ?? null, implementations: state.proxy ? [{ address_hash: state.proxy.address, name: null }] : [],
       coin_balance: null, block_number_balance_updated_at: null, exchange_rate: price,
       // Only the index knows the rest.
       creator_address_hash: null, creation_transaction_hash: null, creation_status: null, ens_domain_name: null, is_verified: isVerified, is_scam: null, reputation: null, metadata: null,
