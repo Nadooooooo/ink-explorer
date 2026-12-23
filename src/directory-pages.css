@@ -55,3 +55,8 @@
 .token-directory .token-list-controls > span:first-child { flex:1 1 0; min-width:0; }
 /* Two addresses side by side on a phone: the room goes to the digits. */
 @media (max-width:480px) { .directory-page .advanced-list:not(.user-operation-ledger) .directory-identity > .entity-mark { display:none; } }
+/* A token without a market: its supply, across the market columns. */
+.token-directory .token-row > .token-supply-only { grid-column:3 / -1; color:var(--muted); font-size:12px; }
+.token-supply-only > small { font-size:12px; }
+.token-directory .token-row > .token-supply-only .mobile-label { display:none; }
+@media (max-width:760px), (pointer:coarse) { .token-directory .token-row > .token-supply-only { grid-column:1 / -1; } }

@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import{readTokenFilters,tokenCursorQuery,tokenListQuery,tokenOnchainCap,tokenUsd,normalizeTokenProfile,normalizeTokenDirectory,tokenColumns,tokenSupply,tokensArePriced}from'../src/token-data.ts';
+import test from 'node:test';import assert from 'node:assert/strict';import{readTokenFilters,tokenCursorQuery,tokenListQuery,tokenOnchainCap,tokenUsd,normalizeTokenProfile,normalizeTokenDirectory,tokenColumns,tokenSupply,tokenHasNoMarket, tokensArePriced}from'../src/token-data.ts';
 test('token queries keep applied filters across cursors and normalize unsupported URL inputs',()=>{
  const filters=readTokenFilters(new URLSearchParams('type=ERC-404&q=  NFT &sort=holders_count&order=asc'));
  assert.deepEqual(filters,{standard:'ERC-404',search:'NFT',sort:'holders_count',order:'desc'});
@@ -78,4 +78,13 @@ test('supplies are whole units and stay unknown without decimals',()=>{
 test('market orders are offered only where prices exist',()=>{
  assert.equal(tokensArePriced('',false),true);assert.equal(tokensArePriced('ERC-20',false),true);
  for(const [standard,testnet] of [['ERC-721',false],['ERC-1155',false],['',true],['ERC-20',true]])assert.equal(tokensArePriced(standard,testnet),false);
+});
+
+test("a token without any market value shows its supply instead of empty market columns", () => {
+  const bare = { type: "ERC-20", decimals: "6", total_supply: "29316826614081" };
+  assert.equal(tokenHasNoMarket(bare), true);
+  assert.equal(tokenHasNoMarket({ ...bare, volume_24h: "769.3" }), false);
+  assert.equal(tokenHasNoMarket({ ...bare, exchange_rate: "1" }), false);
+  assert.equal(tokenHasNoMarket({ ...bare, holders_count: "4" }), false);
+  assert.equal(tokenHasNoMarket({ ...bare, decimals: null }), false);
 });

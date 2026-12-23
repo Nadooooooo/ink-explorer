@@ -113,7 +113,7 @@ import { TokenMark } from "./TokenMark";
 import { CursorPagination, useCursorPages } from "./CursorPagination";
 import { TransferNfts } from "./TransferNfts";
 import { transferNfts } from "./transfer-data";
-import { TOKEN_STANDARDS, INDEX_TOKEN_SORTS, readTokenFilters, tokenColumns, tokenSupply, tokensArePriced, tokenCursorQuery, tokenListQuery, tokenOnchainCap, tokenFiatValue, tokenUsd, normalizeTokenProfile, normalizeTokenDirectory, normalizeTokenHolders, type TokenFilters } from "./token-data";
+import { TOKEN_STANDARDS, INDEX_TOKEN_SORTS, readTokenFilters, tokenColumns, tokenSupply, tokenHasNoMarket, tokensArePriced, tokenCursorQuery, tokenListQuery, tokenOnchainCap, tokenFiatValue, tokenUsd, normalizeTokenProfile, normalizeTokenDirectory, normalizeTokenHolders, type TokenFilters } from "./token-data";
 import {UsdValue} from "./UsdValue";
 import {isReading,MissingValue,PendingValue as PendingMark,ReadingContext} from "./Reading";
 import { logoUrl, thumbnailUrl } from "./media";
@@ -2911,7 +2911,8 @@ function Tokens() {
         {data.items.map((token: AnyRow) => <ExplorerLink className="token-row" key={token.address_hash} to={`/token/${token.address_hash}`}>
           <span className="token-name"><TokenMark token={token}/><span><strong>{token.name || t("Unknown token")}</strong><small>{token.symbol}<span className="token-type-inline">{token.symbol && " · "}{token.type}</span></small></span></span>
           <span className="token-type-column">{token.type}</span>
-          {columns.map(column => <TokenFact key={column} column={column} token={token} current={resource.current}/>)}
+          {!columns.includes("supply") && tokenHasNoMarket(token) ? <span className="token-supply-only"><small>{t(TOKEN_COLUMN_LABELS.supply)}</small> <TokenFact column="supply" token={token} current={resource.current}/></span>
+            : columns.map(column => <TokenFact key={column} column={column} token={token} current={resource.current}/>)}
         </ExplorerLink>)}
       </div></ReadingContext.Provider>}
       {(data?.items.length ?? 0) > 0 && <div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}

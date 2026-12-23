@@ -47,6 +47,9 @@ export function tokenColumns(items: Record<string, any>[], volume: boolean): ("p
     ...(!price && !cap && some(token => tokenSupply(token)) ? ["supply" as const] : []),
   ];
 }
+/** A token without any market value, in a list of market values: its supply is all there is to show. */
+export const tokenHasNoMarket = (token: Record<string, any>) =>
+  [token.exchange_rate, token.volume_24h, token.circulating_market_cap, token.holders_count].every(value => value == null) && tokenSupply(token) !== undefined;
 /** The whole units of a supply; undefined when the supply, or the decimals of an ERC-20, are not known. */
 export function tokenSupply(token: Record<string, any>): bigint | undefined {
   const fungible = token.type === "ERC-20" || token.type === "ERC-404", decimals = token.decimals == null ? fungible ? undefined : 0 : Number(token.decimals);
