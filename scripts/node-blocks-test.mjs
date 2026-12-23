@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createBlocksFamily, blockRow, readReceipts, validBlock, PAGE_SIZE } from "../server/node/blocks.mjs";
+import { party } from "../server/node/parties.mjs";
 
 const hex = value => `0x${value.toString(16)}`;
 const hash = value => `0x${value.toString(16).padStart(64, "0")}`;
@@ -20,13 +21,14 @@ function block(height, full, count) {
 const receipts = (height, count) => Array.from({ length: count }, (_, index) => ({ blockHash: hash(height + 1), transactionHash: txHash(height, index), type: "0x2",
   gasUsed: hex(1000), effectiveGasPrice: "0x6e", l1Fee: "0x7", status: index === 2 ? "0x0" : "0x1", contractAddress: null, logs: [] }));
 
-function family({ head = 200, count = () => 3, synced = true, override = () => undefined, history, ...options } = {}) {
+function family({ head = 200, count = () => 3, synced = true, code = { [VAULT]: "0x60", [address(101)]: "0x60" }, override = () => undefined, history, ...options } = {}) {
   const calls = [];
   const one = (method, params = []) => {
     calls.push([method, ...params]);
     const forced = override(method, params);
     if (forced !== undefined) return forced;
     if (method === "eth_blockNumber") return hex(head);
+    if (method === "eth_getCode") return code[params[0]] ?? "0x";
     if (method === "eth_getBlockReceipts") { const height = Number(BigInt(params[0])) - 1; return receipts(height, count(height)); }
     const height = method === "eth_getBlockByHash" ? Number(BigInt(params[0])) - 1 : Number(BigInt(params[0]));
     return height >= 0 && height <= head ? block(height, params[1], count(height)) : null;
@@ -34,7 +36,8 @@ function family({ head = 200, count = () => 3, synced = true, override = () => u
   const settle = value => { if (value instanceof Error) throw value; return value; };
   const chain = { local: async (method, params) => settle(one(method, params)), batch: async list => list.map(([method, params]) => one(method, params)),
     read: async (method, params) => { if (history) { calls.push(["history", ...params]); return history(params); } return settle(one(method, params)); } };
-  const made = createBlocksFamily({ chain, live: () => ({ network: { online: true, synced }, head }), networkSnapshot: async () => ({}), cached: (_key, _ttl, load) => load(), hasCode: async target => target === address(101), ...options });
+  const made = createBlocksFamily({ chain, live: () => ({ network: { online: true, synced }, head }), networkSnapshot: async () => ({}), cached: (_key, _ttl, load) => load(), 
+    tokens: { list: async () => [{ address_hash: address(102), name: "Known" }] }, communityTags: { enrich: async value => value.hash === address(103) ? { ...value, name: "Tagged" } : value }, ...options });
   return { calls, get: (suffix, query = "") => made.answer({ suffix, params: new URLSearchParams(query) }), family: made };
 }
 const status = code => error => error.name === "UpstreamHttpError" && error.status === code;
@@ -145,6 +148,20 @@ test("transactions of a block page in block order, with their result and fee", a
   assert.deepEqual(called.transaction_types, ["coin_transfer", "contract_call"]); assert.equal(called.method, "0xa9059cbb"); assert.equal(called.to.is_contract, true);
   assert.equal(failed.status, "error"); assert.equal(called.confirmations, 101);
   await assert.rejects(get("blocks/100/transactions", "index=-1"), status(422));
+});
+
+test("the addresses of a block page are those of a transaction page: names, code, and null for the unknown", async () => {
+  const created = address(500);
+  const { get } = family({ count: () => 5, override: (method, params) => 
+    method === "eth_getBlockReceipts" ? receipts(100, 5).map((item, index) => index === 4 ? { ...item, contractAddress: created } : item)
+      : method === "eth_getBlockByNumber" && params[1] ? (value => ({ ...value, transactions: value.transactions.map((tx, index) => index === 4 ? { ...tx, to: null } : index === 0 ? { ...tx, to: "0x4200000000000000000000000000000000000016" } : tx) }))(block(100, true, 5)) : undefined });
+  const { items } = await get("blocks/100/transactions");
+  assert.deepEqual(items[1].from, party(address(9), { is_contract: false }));
+  assert.deepEqual(items.map(item => item.to?.name), ["L2ToL1MessagePasser", null, "Known", "Tagged", undefined]);
+  assert.deepEqual(items[4].created_contract, party(created, { is_contract: true }));
+  assert.deepEqual((await get("blocks/100")).miner, party(VAULT, { is_contract: true, name: "SequencerFeeVault" }));
+  const { get: unread } = family({ override: method => method === "eth_getCode" ? new Error("node down") : undefined });
+  assert.equal((await unread("blocks/100/transactions")).items[1].to.is_contract, null, "code nobody read is unknown, not absent");
 });
 
 test("transactions without receipts keep their body and an unknown result; a malformed body is declined", async () => {

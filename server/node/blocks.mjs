@@ -5,25 +5,21 @@
 //     fee, burnt fees (base fee x gas used), transaction count, withdrawals, uncles, nonce, difficulty;
 //   exact with the receipts: transaction fees (the L2 execution fee: gas used x effective price, as the
 //     index counts it), the tips in `priority_fee`, the reward, and each transaction's result and fee;
-//   null here, known to the index only: the number of internal transactions, the L1 batch that carries
-//     the block (`optimism`), and the names of contracts.
-// The pages show none of the null ones except some names, so asking the index would spend scarce credits
-// on what our node states sooner and at any height. Replaced ("reorg") and uncle blocks are left to the
+//   null here, known to the index only: the number of internal transactions, and the L1 batch that carries
+//     the block (`optimism`). Addresses are those of parties.mjs, as on the pages of transactions.
+// The pages show none of the null ones, so asking the index would spend scarce credits on what our node
+// states sooner and at any height. Replaced ("reorg") and uncle blocks are left to the
 // index: our node keeps the canonical chain only.
-import { getAddress, id as topicId } from "ethers";
+import { id as topicId } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
 import { receiptFee } from "../canonical-feed.mjs";
+import { createPartyBook, party } from "./parties.mjs";
 
 export const PAGE_SIZE = 50;
 // Our node keeps about 10,000 blocks of receipts; a margin avoids asking for one it is pruning.
 const RECENT_RECEIPTS = 9000;
 // A record page is written within 2.5 s: receipts that take longer are shown at the next look.
 const RECEIPTS_WAIT = 1500;
-// Contracts the OP stack puts at the same address on every chain.
-const PREDEPLOYS = new Map([
-  ["0x4200000000000000000000000000000000000011", "SequencerFeeVault"],
-  ["0x4200000000000000000000000000000000000015", "L1Block"],
-]);
 const TRANSFERS = new Set(["Transfer(address,address,uint256)", "TransferSingle(address,address,address,uint256,uint256)", "TransferBatch(address,address,address,uint256[],uint256[])"].map(topicId));
 
 const isHash = value => typeof value === "string" && /^0x[\da-f]{64}$/i.test(value);
@@ -41,12 +37,8 @@ export function validBlock(block) {
     && (block.baseFeePerGas == null || isQuantity(block.baseFeePerGas)) && Array.isArray(block.transactions);
 }
 
-function party(address, contract = null) {
-  if (!isAddress(address)) return null;
-  const known = PREDEPLOYS.get(address.toLowerCase());
-  return { ens_domain_name: null, hash: getAddress(address.toLowerCase()), implementations: [], is_contract: known ? true : contract, is_scam: null,
-    is_verified: null, metadata: null, name: known ?? null, private_tags: [], proxy_type: null, public_tags: [], reputation: null, watchlist_names: [] };
-}
+/** The address object of a party, from those already described. Not described: only the address is known. */
+const partyIn = (parties, address) => isAddress(address) ? parties.get(address.toLowerCase()) || party(address) : null;
 
 // Holocene blocks state their own EIP-1559 elasticity: version, denominator (4 bytes), elasticity (4 bytes).
 function elasticity(extraData) {
@@ -54,8 +46,11 @@ function elasticity(extraData) {
   return match ? Number.parseInt(match[1], 16) || null : null;
 }
 
-/** One block in the index's shape. `totals` holds the sums of its receipts, when they were read. */
-export function blockRow(block, { totals = null, type = "block" } = {}) {
+/**
+ * One block in the index's shape. `totals` holds the sums of its receipts, when they were read, and
+ * `parties` the described addresses.
+ */
+export function blockRow(block, { totals = null, type = "block", parties = new Map() } = {}) {
   const gasUsed = BigInt(block.gasUsed), gasLimit = Number(BigInt(block.gasLimit)), factor = elasticity(block.extraData);
   const burnt = block.baseFeePerGas == null ? null : BigInt(block.baseFeePerGas) * gasUsed;
   const fees = totals ? BigInt(totals.fees) : null;
@@ -72,7 +67,7 @@ export function blockRow(block, { totals = null, type = "block" } = {}) {
     height: integer(block.number),
     internal_transactions_count: null,
     is_pending_update: false,
-    miner: party(block.miner),
+    miner: partyIn(parties, block.miner),
     nonce: block.nonce ?? null,
     optimism: null,
     parent_hash: block.parentHash,
@@ -117,29 +112,30 @@ export function readReceipts(block, receipts) {
 }
 
 /** One transaction of a block, in the index's row shape. Without a receipt its result and fee stay unknown. */
-export function transactionRow(block, tx, { receipt = null, contract = null, head = null } = {}) {
+export function transactionRow(block, tx, { receipt = null, head = null, parties = new Map() } = {}) {
   const input = typeof tx.input === "string" ? tx.input : "0x", type = integer(tx.type), number = integer(block.number);
-  const creation = tx.to == null, called = !creation && (contract ?? input !== "0x"), value = decimal(tx.value);
+  const to = partyIn(parties, tx.to), creation = tx.to == null, called = !creation && (to.is_contract ?? input !== "0x"), value = decimal(tx.value);
   const kinds = [value !== null && value !== "0" && "coin_transfer", called && "contract_call", creation && "contract_creation", receipt?.transfers && "token_transfer",
     type === 126 && tx.from?.toLowerCase() === "0xdeaddeaddeaddeaddeaddeaddeaddeaddead0001" && "op_stack_l1_attributes_transaction", type === 4 && "set_code_transaction"].filter(Boolean);
   return {
     authorization_list: [], base_fee_per_gas: decimal(block.baseFeePerGas), block_hash: block.hash, block_number: number,
     confirmation_duration: null, confirmations: head !== null && head >= number ? head - number + 1 : null,
-    created_contract: receipt?.contract ? party(receipt.contract, true) : null, decoded_input: null, exchange_rate: null,
+    created_contract: receipt?.contract ? { ...partyIn(parties, receipt.contract), is_contract: true } : null, decoded_input: null, exchange_rate: null,
     fee: receipt?.fee != null ? { type: "actual", value: receipt.fee } : null, fhe_operations_count: null,
-    from: party(tx.from), gas_limit: decimal(tx.gas), gas_price: receipt?.gasPrice ?? decimal(tx.gasPrice), gas_used: receipt?.gasUsed ?? null,
+    from: partyIn(parties, tx.from), gas_limit: decimal(tx.gas), gas_price: receipt?.gasPrice ?? decimal(tx.gasPrice), gas_used: receipt?.gasUsed ?? null,
     has_error_in_internal_transactions: null, hash: tx.hash, historic_exchange_rate: null, is_pending_update: false,
     max_fee_per_gas: decimal(tx.maxFeePerGas), max_priority_fee_per_gas: decimal(tx.maxPriorityFeePerGas),
     method: !creation && input.length >= 10 ? input.slice(0, 10) : null, nonce: integer(tx.nonce) ?? receipt?.nonce ?? null, position: integer(tx.transactionIndex),
     priority_fee: receipt?.tip ?? null, raw_input: input,
     result: receipt?.status === "ok" ? "success" : receipt?.status === "error" ? "execution reverted" : null,
-    revert_reason: null, status: receipt?.status ?? null, timestamp: isoTime(integer(block.timestamp)), to: party(tx.to, contract),
+    revert_reason: null, status: receipt?.status ?? null, timestamp: isoTime(integer(block.timestamp)), to,
     token_transfers: null, token_transfers_overflow: null, transaction_burnt_fee: receipt?.burnt ?? null, transaction_tag: null,
     transaction_types: kinds, type, value, _ink_source: "node",
   };
 }
 
-export function createBlocksFamily({ chain, live, networkSnapshot, cached, hasCode, receiptsWait = RECEIPTS_WAIT }) {
+export function createBlocksFamily({ chain, live, networkSnapshot, cached, tokens, communityTags, receiptsWait = RECEIPTS_WAIT }) {
+  const book = createPartyBook({ chain, tokens, communityTags });
   // Receipts of a block never change: keep their sums for many blocks, and the rows of the last few read.
   const sums = new Map(), details = new Map(), reading = new Map();
   const keep = (map, key, value, limit) => { map.delete(key); map.set(key, value); if (map.size > limit) map.delete(map.keys().next().value); };
@@ -204,9 +200,9 @@ export function createBlocksFamily({ chain, live, networkSnapshot, cached, hasCo
       if (top < 0) return { items: [], next_page_params: null };
       const blocks = await readRange(top, Math.min(PAGE_SIZE, top + 1), signal);
       if (!blocks) throw new Error("Incomplete block range");
-      await fillSums(blocks, head, signal);
+      const [parties] = await Promise.all([book.describe(blocks.map(block => block.miner), signal), fillSums(blocks, head, signal)]);
       const last = integer(blocks.at(-1).number);
-      return { items: blocks.map(block => blockRow(block, { totals: block.transactions.length ? sums.get(block.hash) ?? null : { fees: "0", tips: "0" } })),
+      return { items: blocks.map(block => blockRow(block, { parties, totals: block.transactions.length ? sums.get(block.hash) ?? null : { fees: "0", tips: "0" } })),
         next_page_params: last > 0 ? { block_number: last } : null };
     });
   }
@@ -232,10 +228,10 @@ export function createBlocksFamily({ chain, live, networkSnapshot, cached, hasCo
   async function detail(id, signal) {
     const block = await find(id, false, signal);
     if (!block) return undefined;
-    const [canonical, receipts] = await Promise.all([
-      isHash(id) ? chain.local("eth_getBlockByNumber", [block.number, false], signal) : block, receiptsOf(block)]);
+    const [canonical, receipts, parties] = await Promise.all([
+      isHash(id) ? chain.local("eth_getBlockByNumber", [block.number, false], signal) : block, receiptsOf(block), book.describe([block.miner], signal)]);
     if (!isHash(canonical?.hash)) return undefined;
-    return blockRow(block, { totals: receipts?.totals ?? null, type: canonical.hash === block.hash ? "block" : "reorg" });
+    return blockRow(block, { parties, totals: receipts?.totals ?? null, type: canonical.hash === block.hash ? "block" : "reorg" });
   }
 
   async function transactions(id, params, signal) {
@@ -246,11 +242,10 @@ export function createBlocksFamily({ chain, live, networkSnapshot, cached, hasCo
     if (block.transactions.some((tx, index) => !tx || !isHash(tx.hash) || !isAddress(tx.from) || tx.to != null && !isAddress(tx.to) || integer(tx.transactionIndex) !== index)) return undefined;
     // In the order of the block, as the index gives them; the cursor is the last position shown.
     const from = cursor === null ? 0 : Number(cursor) + 1, page = block.transactions.slice(from, from + PAGE_SIZE);
-    const targets = [...new Set(page.filter(tx => tx.to).map(tx => tx.to.toLowerCase()))];
-    const [receipts, codes] = await Promise.all([receiptsOf(block), Promise.all(targets.map(address => PREDEPLOYS.has(address) ? true : hasCode(address).catch(() => null)))]);
-    const contracts = new Map(targets.map((address, index) => [address, codes[index]])), state = live();
-    return { items: page.map(tx => transactionRow(block, tx, { receipt: receipts?.byHash.get(tx.hash) ?? null, contract: tx.to ? contracts.get(tx.to.toLowerCase()) : null,
-      head: Number.isSafeInteger(state.head) ? state.head : null })),
+    const [receipts, known] = await Promise.all([receiptsOf(block), book.describe(page.flatMap(tx => [tx.from, tx.to]), signal)]);
+    const receiptOf = tx => receipts?.byHash.get(tx.hash) ?? null, created = page.map(tx => receiptOf(tx)?.contract).filter(Boolean);
+    const parties = created.length ? new Map([...known, ...await book.describe(created, signal)]) : known, state = live();
+    return { items: page.map(tx => transactionRow(block, tx, { parties, receipt: receiptOf(tx), head: Number.isSafeInteger(state.head) ? state.head : null })),
       next_page_params: from + PAGE_SIZE < block.transactions.length ? { block_number: integer(block.number), index: from + PAGE_SIZE - 1 } : null };
   }
 

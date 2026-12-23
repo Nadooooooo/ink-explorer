@@ -833,7 +833,7 @@ const nodeDependencies = {
   live: () => liveState,                   // the last blocks and transactions seen by this process
   networkSnapshot: () => cached("network", 5000, networkSnapshot),
   rolling: () => rollingReader.current(liveState),
-  currentTransaction, chainFacts, hasCode, readNftMetadata, withLogos, communityTags,
+  currentTransaction, chainFacts, readNftMetadata, withLogos, communityTags,
   cached, fetchJson, indexSource, explorerApi, statsApi, contractInfoApi,
   dataDir: path.join(root, "data"),
 };
