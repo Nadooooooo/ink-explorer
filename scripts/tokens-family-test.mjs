@@ -106,12 +106,12 @@ test("a pruned range ends the window; an answer too large is asked in smaller ra
 
 test("reads ERC-20, ERC-721, ERC-1155 single and batch logs, and refuses malformed ones", () => {
   assert.equal(transferRows(log(1, 0))[0].value, "5");
-  assert.deepEqual(transferRows(log(1, 0, { topics: [TRANSFER, topic(0), topic(2), uint(77)], data: "0x" })).map(row => [row.from, row.id, row.value]), [[address(0), "77", undefined]]);
+  assert.deepEqual(transferRows(log(1, 0, { topics: [TRANSFER, topic(0), topic(2), uint(77)], data: "0x" })).map(row => [row.from, row.id, row.value]), [[address(0), "77", null]]);
   assert.equal(transferRows(log(1, 0, { topics: [TRANSFER_SINGLE, topic(9), topic(1), topic(2)], data: `0x${word(3)}${word(4)}` }))[0].id, "3");
   const batch = ids => `0x${word(64)}${word(64 + 32 * (ids.length + 1))}${word(ids.length)}${ids.map(word).join("")}${word(ids.length)}${ids.map(() => word(1)).join("")}`;
   const topics = [TRANSFER_BATCH, topic(9), topic(1), topic(2)];
   assert.deepEqual(transferRows(log(1, 0, { topics, data: batch([4, 5]) })).map(row => [row.id, row.value, row.place]), [["4", "1", 0], ["5", "1", 1]]);
-  for (const extra of [{ topics: [] }, { data: "0x12" }, { removed: true }, { transactionHash: "0x1" }, { topics, data: `0x${word(64)}${word(2n ** 255n)}${word(9)}${word(1)}` }, { topics, data: `0x${word(64)}${word(96)}${word(5000)}${word(0)}` }, { topics: [TRANSFER, `0x${"f".repeat(64)}`, topic(2)] }])
+  for (const extra of [{ topics: [] }, { topics: [TRANSFER, topic(1), topic(2), uint(9)] }, { data: "0x12" }, { removed: true }, { transactionHash: "0x1" }, { topics, data: `0x${word(64)}${word(2n ** 255n)}${word(9)}${word(1)}` }, { topics, data: `0x${word(64)}${word(96)}${word(5000)}${word(0)}` }, { topics: [TRANSFER, `0x${"f".repeat(64)}`, topic(2)] }])
     assert.deepEqual(transferRows(log(1, 0, extra)), []);
 });
 

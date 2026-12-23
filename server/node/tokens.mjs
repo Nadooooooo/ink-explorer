@@ -22,10 +22,11 @@
 // index, and is asked again, with the error, when the index then fails.
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
+import { checksum } from "../canonical-feed.mjs";
 import { isoTime } from "../chain-values.mjs";
-import { LOG_WINDOW, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, ZERO } from "./event-logs.mjs";
+import { LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind, ZERO } from "./event-logs.mjs";
 
-const PAGE = 50, FIRST_SPAN = 200, MAX_BATCH_IDS = 1000;
+const PAGE = 50, FIRST_SPAN = 200;
 const PATH = /^tokens(?:\/(0x[\da-f]{40})(?:\/(transfers|holders|counters|instances)(?:\/([\w.-]{1,160})(?:\/(transfers|transfers-count))?)?)?)?$/i;
 const DEAD = `0x${"0".repeat(36)}dead`;
 const SORTS = { circulating_market_cap: "circulating_market_cap", fiat_value: "exchange_rate", volume_24h: "volume_24h" };
@@ -61,27 +62,10 @@ export function selectTokens(tokens, params) {
 
 /** One log read into the rows the index makes of it, newest item last. Malformed logs give nothing. */
 export function transferRows(log) {
-  const topics = Array.isArray(log?.topics) ? log.topics : [], data = typeof log?.data === "string" && /^0x(?:[\da-f]{64})*$/i.test(log.data) ? log.data.slice(2) : null;
   const block = Number(log?.blockNumber), index = Number(log?.logIndex), time = Number(log?.blockTimestamp);
-  if (data === null || log.removed || !Number.isSafeInteger(block) || !Number.isSafeInteger(index) || !/^0x[\da-f]{64}$/i.test(log.transactionHash || "")) return [];
-  const at = place => BigInt(`0x${data.slice(place * 64, place * 64 + 64)}`), words = data.length / 64;
-  const row = (from, to, amount) => from && to ? [{ from, to, block, index, transaction: log.transactionHash, blockHash: log.blockHash, time: Number.isSafeInteger(time) && time > 0 ? time : null, ...amount }] : [];
-  const signature = String(topics[0]).toLowerCase();
-  if (signature === TRANSFER && topics.length === 3 && words === 1) return row(addressAt(topics[1]), addressAt(topics[2]), { value: String(at(0)) });
-  if (signature === TRANSFER && topics.length === 4 && integer(topics[3]) !== null) return row(addressAt(topics[1]), addressAt(topics[2]), { id: String(BigInt(topics[3])) });
-  if (topics.length !== 4) return [];
-  if (signature === TRANSFER_SINGLE && words === 2) return row(addressAt(topics[2]), addressAt(topics[3]), { id: String(at(0)), value: String(at(1)) });
-  if (signature !== TRANSFER_BATCH || words < 4) return [];
-  // Two arrays of the same length: token ids, then amounts.
-  const list = offset => {
-    if (offset % 32n || offset / 32n >= BigInt(words)) return null;
-    const start = Number(offset / 32n), length = at(start);
-    if (length > BigInt(MAX_BATCH_IDS) || start + 1 + Number(length) > words) return null;
-    return Array.from({ length: Number(length) }, (_, place) => at(start + 1 + place));
-  };
-  const ids = list(at(0)), values = list(at(1));
-  if (!ids || !values || ids.length !== values.length) return [];
-  return ids.flatMap((id, place) => row(addressAt(topics[2]), addressAt(topics[3]), { id: String(id), value: String(values[place]), place }));
+  if (!log || log.removed || !Number.isSafeInteger(block) || !Number.isSafeInteger(index) || !/^0x[\da-f]{64}$/i.test(log.transactionHash || "")) return [];
+  return logTransfers(log).map(({ from, to, value, tokenId, batchIndex }) => ({ from: checksum(from), to: checksum(to), value, id: tokenId, place: batchIndex,
+    block, index, transaction: log.transactionHash, blockHash: log.blockHash, time: Number.isSafeInteger(time) && time > 0 ? time : null }));
 }
 
 export function createTokensFamily({ chain, tokens, cached, readNftMetadata, indexSource, explorerApi, metadataMs = 8000 }) {
@@ -134,12 +118,12 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     return { more,
       items: page.map(row => ({ block_hash: row.blockHash ?? null, block_number: row.block, log_index: row.index, transaction_hash: row.transaction,
         timestamp: row.time === null ? null : isoTime(row.time), method: null,
-        type: row.from === ZERO ? "token_minting" : row.to === ZERO ? "token_burning" : "token_transfer",
+        type: transferKind(row),
         from: people.get(row.from), to: people.get(row.to), token: owner, token_type: token.type,
-        total: row.id === undefined ? { decimals: token.decimals, value: row.value, ui_multiplier: null }
-          : { token_id: row.id, token_instance: null, ...(row.value === undefined ? {} : { value: row.value, decimals: null }) },
+        total: row.id === null ? { decimals: token.decimals, value: row.value, ui_multiplier: null }
+          : { token_id: row.id, token_instance: null, ...(row.value === null ? {} : { value: row.value, decimals: null }) },
         _ink_source: "node" })),
-      next_page_params: more ? { block_number: last.block, index: last.index, ...(last.place === undefined ? {} : { index_in_batch: last.place }) } : null,
+      next_page_params: more ? { block_number: last.block, index: last.index, ...(last.place === null ? {} : { index_in_batch: last.place }) } : null,
       _ink_source: "node",
       _ink_window: { from_block: floor, to_block: head, blocks: head - floor + 1, from_timestamp: started > 0 ? isoTime(started) : null } };
   }
