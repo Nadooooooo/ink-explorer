@@ -8,3 +8,5 @@
 .ledger-history-notice > button:disabled { cursor:wait; opacity:.65; }
 .ledger-history-notice > button[aria-busy="true"] svg { animation:spin 1.2s linear infinite; }
 @media(prefers-reduced-motion:reduce) { .ledger-history-notice > button[aria-busy="true"] svg { animation:none; } }
+/* A raw selector stays neutral, so that a known function name keeps the accent. */
+html .method.method-selector { color:var(--muted); background:var(--surface-muted); font-weight:500; }

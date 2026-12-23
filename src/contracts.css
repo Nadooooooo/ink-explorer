@@ -223,3 +223,8 @@
 .wallet-picker-dialog button { min-height: 44px; }
 .wallet-picker-options { display: grid; gap: 10px; margin: 20px 0; }
 .wallet-picker-options button { width: 100%; text-align: start; white-space: normal; }
+.contract-source .source-note { max-width:60ch; margin:8px 0; color:var(--muted); font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.explorer-form .verification-destination { max-width:80ch; margin:0; font-size:14px; line-height:1.7; }
+.contract-source dl div { align-items:center; gap:12px; }
+.search-results:has(+ .search-scope) { margin-bottom:0; }
+.search-scope { margin:14px 0 0; }

@@ -9,6 +9,7 @@ import { CopyableValue } from "./CopyableValue";
 import { approvalAmount, revokeData, type Approval } from "./approval-data";
 import "./approvals.css";
 import { labelled } from "./label";
+import { readBlockWindow } from "./NodeScope";
 
 async function readState(owner: string, items: Approval[], signal?: AbortSignal) {
   const response = await fetch(`${API}/approvals/${owner}/state`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ items }), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(55000)]) : AbortSignal.timeout(55000) });
@@ -103,6 +104,8 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
   const connection = useWallet();
   const [input, setInput] = useState(address), [owner, setOwner] = useState(address), [revision, setRevision] = useState(0);
   const [items, setItems] = useState<Approval[]>([]), [error, setError] = useState(""), [progress, setProgress] = useState(""), [complete, setComplete] = useState(false), [busy, setBusy] = useState(false), [partial, setPartial] = useState(0);
+  // Set while the index is closed: what our node could check instead of the full history.
+  const [nodeScope, setNodeScope] = useState<{ blocks: number; tokens: number; spenders: number }>();
   const [filter, setFilter] = useState("active");
   const controller = useRef<AbortController>(undefined), indexBusyUntil = useRef(0);
   type Submission = { hash: string; owner: string; item: Approval; status: string; verified?: boolean; note?: string };
@@ -149,7 +152,7 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
   }, [pending]);
   useEffect(() => { setInput(address); setOwner(address); }, [address]);
   useEffect(() => {
-    setItems([]); setError(""); setComplete(false); setProgress(""); setPartial(0);
+    setItems([]); setError(""); setComplete(false); setProgress(""); setPartial(0); setNodeScope(undefined);
     if (!owner) { setBusy(false); return; }
     if (!/^0x[\da-f]{40}$/i.test(owner)) { setError("invalidCaller"); return; }
     const abort = new AbortController(); controller.current = abort; setBusy(true);
@@ -164,16 +167,19 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
           const data = await requestJson<any>(`${API}/approvals/${owner}/events?${query}`, { signal: abort.signal }, 55000);
           if (data.chainId !== network.chainId || data.owner?.toLowerCase() !== owner.toLowerCase() || !Array.isArray(data.items) || !Number.isSafeInteger(data.from) || !Number.isSafeInteger(data.through) || !Number.isSafeInteger(data.snapshot) || data.from !== (next.from || 0) || data.through < data.from || data.through > data.snapshot || (snapshot !== undefined && data.snapshot !== snapshot) || data.complete !== (data.next === null && data.partial !== true) || (data.next !== null && (!data.next || data.next.from !== data.through + 1 || data.next.snapshot !== data.snapshot || data.next.to !== data.snapshot))) throw new Error("invalidApiResponse");
           snapshot = data.snapshot;
-          if (data.partial === true && !abort.signal.aborted) setPartial(Math.max(1, Math.ceil((Number(data.retryAfter) || 60) / 60)));
+          const fromNode = data.source === "node" && data.partial === true;
+          if (fromNode && !abort.signal.aborted) setNodeScope({ blocks: readBlockWindow(data.window)?.blocks || 0, tokens: Number(data.pairs?.tokens) || 0, spenders: Number(data.pairs?.spenders) || 0 });
+          else if (data.partial === true && !abort.signal.aborted) setPartial(Math.max(1, Math.ceil((Number(data.retryAfter) || 60) / 60)));
           for (const item of data.items) {
-            if (!["erc20", "erc721", "operator"].includes(item.kind) || !/^0x[\da-f]{40}$/i.test(item.token) || !/^0x[\da-f]{40}$/i.test(item.spender) || !Number.isSafeInteger(item.block) || item.block < data.from || item.block > data.through || !Number.isSafeInteger(item.logIndex) || item.logIndex < 0 || (item.kind === "erc721" && (!/^(?:0|[1-9]\d{0,77})$/.test(item.tokenId) || BigInt(item.tokenId) >= 2n ** 256n)) || item.key !== `${item.kind}:${item.token}:${item.tokenId ?? item.spender}`) throw new Error("invalidApiResponse");
+            const undated = fromNode && item.kind === "erc20" && item.block === null && item.logIndex === null && item.transactionHash === null;
+            if (!["erc20", "erc721", "operator"].includes(item.kind) || !/^0x[\da-f]{40}$/i.test(item.token) || !/^0x[\da-f]{40}$/i.test(item.spender) || !undated && (!Number.isSafeInteger(item.block) || item.block < data.from || item.block > data.through || !Number.isSafeInteger(item.logIndex) || item.logIndex < 0) || (item.kind === "erc721" && (!/^(?:0|[1-9]\d{0,77})$/.test(item.tokenId) || BigInt(item.tokenId) >= 2n ** 256n)) || item.key !== `${item.kind}:${item.token}:${item.tokenId ?? item.spender}`) throw new Error("invalidApiResponse");
             const previous = discovered.get(item.key);
-            if (!previous || item.block > previous.block || item.block === previous.block && item.logIndex > previous.logIndex) discovered.set(item.key, item);
+            if (!previous || !undated && (previous.block === null || item.block > previous.block || item.block === previous.block && item.logIndex > previous.logIndex!)) discovered.set(item.key, item);
           }
           setProgress(formatMessage(locale, "approvalScanned", { block: data.through.toLocaleString(locale), total: data.snapshot.toLocaleString(locale) }));
           next = data.next;
         }
-        const entries = [...discovered.values()].sort((a, b) => b.block - a.block || b.logIndex - a.logIndex);
+        const entries = [...discovered.values()].sort((a, b) => (b.block ?? -1) - (a.block ?? -1) || (b.logIndex ?? -1) - (a.logIndex ?? -1));
         for (let start = 0; start < entries.length && !abort.signal.aborted; start += 6) {
           const data = await readState(owner, entries.slice(start, start + 6), abort.signal);
           if (!abort.signal.aborted) setItems(old => [...old, ...data.items]);
@@ -201,7 +207,8 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
     <WalletConnection connection={connection} locale={locale} />
     {connection.wallet && <button type="button" onClick={() => { setInput(connection.wallet!.account); setOwner(connection.wallet!.account); }}>{t("approvalUseWallet")}</button>}
     {owner && connection.wallet && connection.wallet.account.toLowerCase() !== owner.toLowerCase() && <p role="status">{t("approvalWrongOwner")}</p>}
-    {owner && <p className="approval-note">{t("approvalScope")}</p>}
+    {owner && (nodeScope ? <p className="node-scope" role="note"><span>{formatMessage(locale, nodeScope.tokens ? "approvalNodeNote" : "approvalNodeRecent", { blocks: nodeScope.blocks.toLocaleString(locale), tokens: nodeScope.tokens.toLocaleString(locale), spenders: nodeScope.spenders.toLocaleString(locale) })}</span></p>
+      : <p className="approval-note">{t("approvalScope")}</p>)}
     <div className="approval-toolbar"><label>{t("Status")}<select value={filter} onChange={event => setFilter(event.target.value)}><option value="active">{t("approvalActive")}</option><option value="all">{t("approvalAll")}</option></select></label>
       {owner && <button type="button" disabled={busy} onClick={() => setRevision(value => value + 1)}>{t("retry")}</button>}
       {busy && <button type="button" onClick={() => { controller.current?.abort(); setBusy(false); setError("approvalHistoryIncomplete"); }}>{t("cancel")}</button>}
@@ -210,7 +217,7 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
     {partial > 0 && !busy && <p role="status" className="approval-partial">{formatMessage(locale, "approvalPartial", { minutes: partial })}</p>}
     {error && <p role="alert" className="contract-error">{t(error)}</p>}
     {submissions.length > 0 && <div className="approval-submissions" aria-live="polite">{submissions.map(tx => <p key={tx.hash}>{t(tx.status)} · <a href={networkPath(`/tx/${tx.hash}`)}><bdi>{tx.hash.slice(0, 10)}…{tx.hash.slice(-8)}</bdi></a>{tx.note && <> · {t(tx.note)}</>}</p>)}</div>}
-    {complete && !visible.length && <p role="status">{t(filter === "all" || partial ? "noRecords" : "approvalNone")}</p>}
+    {complete && !visible.length && <p role="status">{t(nodeScope ? "approvalNodeNone" : filter === "all" || partial ? "noRecords" : "approvalNone")}</p>}
     <div className="approval-list">{visible.map(item => <article className="approval-card" key={item.key}>
       <div className="approval-card-heading"><strong>{item.symbol && <><bdi>{item.symbol}</bdi> </>}<small>{item.kind === "erc20" ? "ERC-20" : item.standard === "erc1155" ? "ERC-1155" : item.kind === "erc721" || item.standard === "erc721" ? "ERC-721" : "NFT"}</small>{item.tokenId !== undefined && ` #${item.tokenId}`}</strong><span>{t(item.active === true ? "approvalActive" : item.active === false ? "approvalRevoked" : "approvalUnknown")}</span></div>
       <dl><dt>{t("target")}</dt><dd><CopyableValue value={item.token} display={item.token} link={`/token/${item.token}`} t={t}/></dd>

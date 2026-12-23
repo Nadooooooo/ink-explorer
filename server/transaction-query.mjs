@@ -1,3 +1,5 @@
+import { getCreateAddress } from "ethers";
+import { transferStandard, transferTopics } from "./node/event-logs.mjs";
 import { activityFilters, validateActivity, activityQuery } from "../src/activity-data.ts";
 
 const address = value => (typeof value === "string" ? value : value?.hash || "").toLowerCase();
@@ -74,7 +76,9 @@ function matchesType(row,type,hasCode) {
   if(type === "COIN_TRANSFER")return /^[1-9]\d*$/.test(row.value);
   return type === "CONTRACT_INTERACTION" && Boolean(to) && (row.to.is_contract ?? hasCode(to));
 }
-export async function queryTransactions(params,{get,node,walk,hasCode=()=>true,softDeadline=Infinity}) {
+// `chain` answers the whole question from block bodies and receipts, for when the
+// index is closed: every filter of this search is a fact of the chain.
+export async function queryTransactions(params,{get,node,walk,chain,hasCode=()=>true,softDeadline=Infinity}) {
   const filters=activityFilters(params),status=params.get("status") || "";
   const allowed=new Set([...Object.keys(filters),"cursor","status"]);
   for(const key of params.keys())if(!allowed.has(key))throw new Error("Unsupported transaction parameter");
@@ -93,14 +97,28 @@ export async function queryTransactions(params,{get,node,walk,hasCode=()=>true,s
   // walk stays with the walk, and an index cursor with the index.
   const narrowed=Boolean(filters.transaction_types || filters.methods);
   const account=Boolean(filters.from_address_hashes_to_include || filters.to_address_hashes_to_include);
+  if(chain) {
+    const place=['block_number','transaction_index'].map(key=>cursor.next[key]);
+    if(Object.keys(cursor.next).length && !place.every(value=>/^\d{1,15}$/.test(String(value))))throw new Error("Invalid cursor");
+    const body={from_address_hashes_to_include:filters.from_address_hashes_to_include,to_address_hashes_to_include:filters.to_address_hashes_to_include,address_relation:filters.address_relation,methods:filters.methods};
+    // A creation names no recipient: its contract's address follows from the sender and its nonce.
+    const wanted=tx=>({from:tx.from,to:tx.to ? {hash:tx.to} : null,created_contract:tx.to || tx.nonce==null || !body.to_address_hashes_to_include ? null : {hash:getCreateAddress({from:tx.from,nonce:BigInt(tx.nonce)})},input:tx.input,value:BigInt(tx.value).toString()});
+    const typed=filters.transaction_types && !tokenMode;
+    const result=await chain({before:Object.keys(cursor.next).length ? {block_number:Number(place[0]),transaction_index:Number(place[1])} : null,from:filters.age_from,to:filters.age_to,softDeadline,
+      test:account || filters.methods || typed ? async tx=>{const row=wanted(tx);return parentMatches(row,body,"") && (!typed || await matchesType(row,filters.transaction_types,hasCode));} : undefined,
+      settle:status || tokenMode ? receipt=>(!status || receipt.status===(status==='failed' ? '0x0' : '0x1')) && (!tokenMode || receipt.logs.some(log=>transferStandard(log)===filters.transaction_types)) : undefined,
+      topics:tokenMode ? transferTopics([filters.transaction_types]) : undefined});
+    const items=result.items.map(row=>{const {raw_input,...listed}=normalizeParent(row);return listed;});
+    return {items,next_page_params:result.next?encode({next:result.next,last:items.at(-1)?.hash??cursor.last??null,source:'node'}):null,...reach(items,result.next),source:'node'};
+  }
   const accept=narrowed ? async row=>(!filters.transaction_types || await matchesType(row,filters.transaction_types,hasCode)) && parentMatches(row,{methods:filters.methods},"") : undefined;
   if(walk && !tokenMode && !account && (status==="failed" || filters.age_to || filters.age_from && !narrowed) && (cursor.source==='node' || !Object.keys(cursor.next).length)) {
     const before=cursor.source?{block_number:Number(cursor.next.block_number),transaction_index:Number(cursor.next.transaction_index)}:null;
     const result=await walk({status,before,from:filters.age_from,to:filters.age_to,accept,softDeadline:Number.isFinite(softDeadline) ? softDeadline : 0}).catch(error=>{if(/timed out|busy/.test(error.message))throw error;return null;});
     if(result){const found=result.items.map(normalizeParent).filter(row=>parentMatches(row,filters,status,{methodFiltered:narrowed}));return {items:found,next_page_params:result.next?encode({next:result.next,last:null,source:'node'}):null,...reach(found,result.next),source:result.source};}
-    // The index reads a position only when every part of it is named.
-    if(before)cursor.next=Object.fromEntries(eventCursorKeys.map(key=>[key,before[key]??null]));
   }
+  // The index reads a position only when every part of it is named.
+  if(cursor.source==='node')cursor.next=Object.fromEntries(eventCursorKeys.map(key=>[key,cursor.next[key]??null]));
   const upstreamFilters={...filters,transaction_types:filters.transaction_types || rootTypes};
   if(tokenMode)for(const key of ["from_address_hashes_to_include","to_address_hashes_to_include","address_relation","methods"])delete upstreamFilters[key];
   const seen=new Set(cursor.last ? [cursor.last.toLowerCase()] : []),items=[];

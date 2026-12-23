@@ -50,6 +50,7 @@ export const apiRoutes = [
   ["/live/status","WebSocket status",""],
   ["/live/snapshot","Latest blocks and transactions",""],
   ["/network","Network health",""],
+  ["/sources","Data sources",""],
 ];
 
 // One response classification drives both the human guide and OpenAPI schema.
@@ -59,7 +60,7 @@ export function apiResponseKind(path: string) {
   if (path === "/stats/counters") return "counters";
   if (path === "/stats/lines") return "sections";
   if (path.startsWith("/stats/lines/")) return "chart";
-  if (["/overview", "/explorer/stats", "/network", "/live/config", "/live/status", "/live/snapshot"].includes(path)) return "object";
+  if (["/overview", "/explorer/stats", "/network", "/sources", "/live/config", "/live/status", "/live/snapshot"].includes(path)) return "object";
   if (path.includes("{") && !["/transactions", "/internal-transactions", "/token-transfers", "/transfers", "/logs", "/holders", "/instances", "/blocks/optimism-batch/{number}", "/transactions/optimism-batch/{number}"].some(suffix=>path.endsWith(suffix))) return "object";
   return "page";
 }

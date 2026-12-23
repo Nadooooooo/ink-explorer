@@ -2,7 +2,7 @@
 
 The browser calls the same origin that served the page. Mainnet paths start with `/api`; Sepolia paths start with `/testnet/api`. The main worker forwards Sepolia requests to a separate loopback worker. JSON routes send `Cache-Control: no-store` to browsers even when the server uses its own short-lived cache.
 
-This is the interface used by Ink Explorer. It is not a general replacement for Blockscout's API. The public index is the source of historical chain data. Local node health always describes the node configured for this instance.
+This is the interface used by Ink Explorer. It is not a general replacement for Blockscout's API. The local node answers what the chain itself can state, and the public index the rest. Local node health always describes the node configured for this instance.
 
 ## Health and overview
 
@@ -12,6 +12,7 @@ This is the interface used by Ink Explorer. It is not a general replacement for 
 | `GET /api/live/status` | Current stream state, head, client count and sample time. |
 | `GET /api/overview` | Indexed stats, eight recent blocks, ten transactions, transaction chart, local network snapshot and source labels. |
 | `GET /api/network` | Execution and rollup sync, heads, peers, gas, L1 relay and available disk measurements. |
+| `GET /api/sources` | Whether each source answers: `index` (`mode`, `state`, `reason`, `since`, `credits`) and `node` (`online`, `synced`, `head`). |
 | `GET /api/search?q=...` | Search matches from the indexed explorer; an empty query returns `items: []`. |
 
 For example:
@@ -22,6 +23,38 @@ curl http://127.0.0.1:4188/testnet/api/network
 ```
 
 The local node being unavailable does not make historical Blockscout pages unavailable. Network fields can be null or mark themselves unavailable. Do not infer node health from `GET /api/health` alone.
+
+## Sources and a closed index
+
+`GET /api/sources` reads local memory only and costs the index nothing:
+
+```json
+{
+  "index": { "mode": "instance", "state": "closed", "reason": "challenge", "since": "2026-12-22T10:05:00.000Z", "credits": null },
+  "node": { "online": true, "synced": true, "head": 64516860 }
+}
+```
+
+- `mode` is `keyed` when a Blockscout API key is installed, else `instance`.
+- `state` is `open`, `closed`, `off` (disabled by the operator) or `unknown` (not asked yet).
+- `credits` is `{ "remaining", "observedAt" }` with a key, once the index has reported it.
+
+When the index cannot be asked and only it knows the answer, a route returns HTTP 503 without `Retry-After`:
+
+```json
+{ "error": "indexUnavailable", "reason": "challenge" }
+```
+
+| `reason` | Meaning | When to ask again |
+| --- | --- | --- |
+| `challenge` | The index answers programs with a browser challenge | When `/api/sources` no longer says `closed` |
+| `key` | A key is missing or refused | After the operator installs one |
+| `plan` | The plan of the key does not cover the call | After the operator changes it |
+| `credits` | The allowance of the day is used, or kept for other calls | After 00:00 UTC |
+| `busy` | Too many calls are waiting | In a few seconds |
+| `off` | The operator disabled the index | Not until it is enabled |
+
+Objects read from the local node carry `_ink_source: "node"`. They keep the JSON shape of the index, with `null` for what the node cannot know. Read `null` as unknown, never as zero. These answers are sent with `X-Ink-Data-Status: fresh`.
 
 ## Data freshness and fee semantics
 
@@ -35,8 +68,8 @@ Local-node-only endpoints do not inherit index freshness headers.
 
 The interface warns about fallback snapshots with their date and a retry action.
 Node status is separate and must not imply that every index is available. Cache
-entries with invalid or future timestamps are rejected. The 24-hour stale limit
-still applies; advanced filters do not use stale fallback responses.
+entries with invalid or future timestamps are rejected. A saved response is used for
+24 hours at most, or seven days while the index is closed; advanced filters do not use stale fallback responses.
 
 Indexed block `transaction_fees` represent L2 execution fees, excluding L1 data
 fees. The block UI labels this explicitly; transaction pages carry the individual
@@ -53,7 +86,7 @@ produce fabricated fiat balances.
 
 ## Indexed reads
 
-`GET /api/explorer/*` forwards only these Blockscout v2 shapes:
+`GET /api/explorer/*` accepts only these Blockscout v2 shapes, answered by the local node or by the index:
 
 - collection routes: `stats`, `addresses`, `blocks`, `transactions`, `tokens`, `smart-contracts`, `token-transfers`, `internal-transactions`, `advanced-filters`;
 - a block by height or hash, and its transactions;
@@ -63,7 +96,7 @@ produce fabricated fiat balances.
 - a token by address, plus transfers, holders and NFT instances or an instance’s transfers and separate total transfer count;
 - Optimism deposits, withdrawals, batches, games and their counts; blocks and transactions by batch; ERC-4337 operation lists and individual details.
 
-`GET /api/stats/*` forwards read-only Stats Service paths using a restricted path character set. `GET /api/contract-info/pools` and `/api/contract-info/pools/:address[/check]` supply pool metadata. All upstream query strings are limited to 4096 characters. Invalid explorer or pool paths return HTTP 400. A record that the index does not hold returns HTTP 404 with `{"error":"Not found"}`. A request that the index refuses, such as an unknown parameter, returns HTTP 400 with `{"error":"Invalid parameters or cursor."}`. A failed upstream request normally returns HTTP 502; a recent, verified disk snapshot may be served instead for up to 24 hours during connection failures, rate limits or upstream server errors. Serving a fallback preserves its original fetch time; repeated outages cannot extend that lifetime. Permanent 4xx responses fail instead of resurrecting cached records.
+`GET /api/stats/*` forwards read-only Stats Service paths using a restricted path character set. `GET /api/contract-info/pools` and `/api/contract-info/pools/:address[/check]` supply pool metadata. All upstream query strings are limited to 4096 characters. Invalid explorer or pool paths return HTTP 400. A record that the index does not hold returns HTTP 404 with `{"error":"Not found"}`. A request that the index refuses, such as an unknown parameter, returns HTTP 400 with `{"error":"Invalid parameters or cursor."}`. A failed upstream request normally returns HTTP 502, and a closed index [HTTP 503](#sources-and-a-closed-index); a verified disk snapshot may be served instead for up to 24 hours (seven days while the index is closed) during connection failures, rate limits or upstream server errors. Serving a fallback preserves its original fetch time; repeated outages cannot extend that lifetime. Permanent 4xx responses fail instead of resurrecting cached records.
 
 Indexed responses keep the upstream JSON shape. Check the upstream API documentation before depending on a field, and handle missing fields: indexing can lag the current block.
 

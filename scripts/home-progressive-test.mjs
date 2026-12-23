@@ -74,9 +74,9 @@ for(const engine of engines){
    row.checks.push('Refresh failure clears unavailable figures to N/A and keeps received blocks and transactions');
    overviewMode='ok';await page.locator('.home-chart-slot button').click();await page.locator('.interactive-chart').waitFor();await addresses('shown');
    assert.equal(await page.locator('.compact-block-row').first().getAttribute('data-preserved'),'yes');row.checks.push('The overview recovers from its own button without reloading the document');
-   overviewMode='empty';offline=true;await page.reload({waitUntil:'domcontentloaded'});await page.locator('.chart-empty').waitFor();await page.locator('.home-feed-state .empty:visible').first().waitFor();
+   overviewMode='empty';offline=true;await page.reload({waitUntil:'domcontentloaded'});await page.locator('.home-chart-slot button').waitFor();await page.locator('.home-feed-state .empty:visible').first().waitFor();
    assert.equal(await page.locator('.home-feed-state .empty').count(),2);assert.equal(await page.locator('.chart-head .positive').count(),0);await page.waitForFunction(()=>document.querySelector('.home-overview .metric > strong')?.textContent==='N/A');assert.equal(await page.locator('.utilization-metric strong').innerText(),'N/A');
-   row.checks.push('Empty response is distinct from loading; an offline node never displays current head or utilization');
+   row.checks.push('An empty chart offers a retry, distinct from loading; an offline node never displays current head or utilization');
    overviewMode='invalid';counterMode='invalid';await page.reload({waitUntil:'domcontentloaded'});await page.locator('.home-chart-slot button').waitFor();await page.locator('.home-feed-state .error-state:visible').first().waitFor();await checkLayout();
    row.checks.push('Malformed data gives local retry states without crashing the page');
    overviewMode='held';counterMode='held';offline=false;await page.reload({waitUntil:'domcontentloaded'});await page.locator('.compact-block-row').nth(5).waitFor({state:'attached'});await page.locator('.home-chart-slot .loading').waitFor();

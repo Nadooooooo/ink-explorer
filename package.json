@@ -111,7 +111,9 @@
     "test:stream-first": "node --experimental-strip-types --test scripts/stream-first-test.mjs",
     "test:stream-first-browser": "node scripts/stream-first-browser-test.mjs",
     "test:stream-first-live": "node scripts/stream-first-live-test.mjs",
-    "test:record-arrival": "node --experimental-strip-types --test scripts/record-arrival-test.mjs scripts/record-document-test.mjs",
+    "test:record-arrival": "node --experimental-strip-types --test scripts/record-arrival-test.mjs scripts/record-document-test.mjs scripts/record-closed-document-test.mjs",
+    "test:node-source": "node --experimental-strip-types --test scripts/index-source-test.mjs scripts/chain-reader-test.mjs scripts/node-blocks-test.mjs scripts/node-stats-test.mjs scripts/node-transactions-test.mjs scripts/ledger-boundary-test.mjs scripts/node-addresses-test.mjs scripts/approvals-node-test.mjs scripts/token-universe-test.mjs scripts/tokens-family-test.mjs scripts/sourcify-contracts-test.mjs scripts/source-verification-test.mjs scripts/node-search-test.mjs scripts/index-closed-test.mjs scripts/monitor-checks-test.mjs scripts/blockscout-key-test.mjs",
+    "test:node-pages": "node scripts/node-chain-pages-test.mjs && node scripts/node-transactions-browser-test.mjs && node scripts/node-address-browser-test.mjs && node scripts/token-node-browser-test.mjs && node scripts/contracts-pages-browser-test.mjs && node scripts/index-closed-browser-test.mjs",
     "test:record-arrival-browser": "node scripts/record-arrival-browser-test.mjs",
     "test:record-arrival-live": "node scripts/record-arrival-live-test.mjs",
     "test:wallet-dependencies": "node --test scripts/wallet-dependency-test.mjs",
@@ -165,6 +167,7 @@
     "zod": "4.6.7",
     "follow-redirects": "1.16.3",
     "fast-uri": "3.1.9",
+    "es-toolkit": "1.53.1",
     "picomatch": "npm:@ryotsu/picomatch@4.0.7-a",
     "valtio": {
       "use-sync-external-store": "1.7.0"

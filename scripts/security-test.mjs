@@ -11,8 +11,12 @@ await expectStatus("/api/overview", 405, { method: "POST", body: "{}" });
 const head = await expectStatus("/", 200, { method: "HEAD" });
 if ((await head.text()).length !== 0 || !head.headers.get("content-type")?.startsWith("text/html")) failures.push("HEAD: public pages must return GET headers without a body");
 await expectStatus("/api/explorer/import/smart-contracts/test", 400);
-const instances = await expectStatus("/api/explorer/tokens/0x1b35d13a2E2528f192637F14B05f0Dc0e7dEB566/instances", 200);
-if (!Array.isArray((await instances.json()).items)) failures.push("NFT instances: collection response is missing its records");
+// A valid path is never refused as a path: it gives its records, or says that no source could be read
+// (a build machine has no node, and the index may be closed to it).
+const instances = await fetch(`${base}/api/explorer/tokens/0x1b35d13a2E2528f192637F14B05f0Dc0e7dEB566/instances`);
+const collection = await instances.json().catch(() => null);
+if (instances.status === 200 ? !Array.isArray(collection?.items) : ![502, 503].includes(instances.status))
+  failures.push(`NFT instances: expected records or an unread source, received ${instances.status}`);
 await expectStatus("/api/explorer/tokens/0x1b35d13a2E2528f192637F14B05f0Dc0e7dEB566/instances/not/a/valid/id", 400);
 await expectStatus("/api/explorer/addresses/../../stats", 404);
 await expectStatus("/api/contract-info/pools/not-an-address", 400);

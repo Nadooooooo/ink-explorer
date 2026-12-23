@@ -25,8 +25,11 @@ export function normalizeAddressProfile(value: unknown, address: string, chainId
 export function normalizeAddressCounters(value: unknown, chainId: number) {
   if (!object(value)) throw new Error('invalidApiResponse');
   checkChain(value, chainId);
-  return Object.fromEntries(['transactions_count', 'token_transfers_count', 'gas_usage_count', 'validations_count']
+  const counts: Record<string, string | undefined> = Object.fromEntries(['transactions_count', 'token_transfers_count', 'gas_usage_count', 'validations_count']
     .map(field => [field, accountInteger(value[field])]));
+  // Our node states what an account sent, never the index's total, which also counts what it received.
+  if (value._ink_source === 'node') counts.transactions_sent = accountInteger(value.transactions_sent);
+  return counts;
 }
 
 /** This endpoint is an unpaginated inventory, not the paginated Assets tab. */

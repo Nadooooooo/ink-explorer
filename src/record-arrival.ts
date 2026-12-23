@@ -9,7 +9,7 @@ import {validBlockRouteIdentifier} from './page-seo';
 import {labelOf} from './entity-label';
 
 export type RecordKind='block'|'transaction'|'address'|'token';
-export type RecordArrival={schema:1;kind:RecordKind;id:string;chainId:number;issuedAt:number;sourceAt?:string;phase:'ready'|'indexing'|'unavailable';data?:Record<string,any>};
+export type RecordArrival={schema:1;kind:RecordKind;id:string;chainId:number;issuedAt:number;sourceAt?:string;phase:'ready'|'indexing'|'unavailable'|'missing';closed?:true;data?:Record<string,any>};
 export type RecordRow={label:string;value:string;href?:string;identifier?:boolean};
 export const INITIAL_RECORD_TTL=10_000;
 // Profiles use the same source-age boundary in the document and the client.

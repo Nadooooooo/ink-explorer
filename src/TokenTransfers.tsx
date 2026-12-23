@@ -12,6 +12,7 @@ import { TokenMark } from './TokenMark';
 import { TransferNfts } from './TransferNfts';
 import { transferNfts } from './transfer-data';
 import { LiveAge } from './LiveAge';
+import { Info } from './Info';
 import { ExplorerLink } from './ExplorerLink';
 import { formatChainAmount } from './explorer-data';
 import { tokenFiatValue, tokenUsd } from './token-data';
@@ -56,13 +57,14 @@ export default function TokenTransfers(props:ExplorerPageProps & {locale:Locale}
     <TransactionFilters locale={locale} kind="transfers" value={state} onApply={value=>{setState(normalizeTransactionFilters(value.filters));pages.reset();}}/>
     <section className="data-ledger transfer-ledger" aria-busy={pending}>
       <div className="token-list-controls"><span className="transfer-count"><span className="transfer-count-full">{data?formatMessage(locale,'shown',{count:new Intl.NumberFormat(locale).format(items.length)}):pending?'…':'N/A'}</span><span className="transfer-count-compact" aria-hidden="true">{data?new Intl.NumberFormat(locale).format(items.length):pending?'…':'—'}</span></span><IndexedUpdates scope={`${path}:${navigation}:${retry}`} path={path} value={data as (Row & {items:Row[]})|undefined} normalize={value=>normalizeTransfers(value,state.filters.transaction_types)} enabled={!!data&&!error&&!pages.query} onApply={setData} t={t}/>{pager}</div>
+      {data?._ink_recent_window&&<aside className="ledger-history-notice"><Info label={t('recentTransfersOnly')} showLabel>{t('recentTransfersHelp')}</Info></aside>}
       {error?invalid?<div className="empty" role="alert">{t(error)}</div>:<ErrorState t={t} error={error} onRetry={()=>setRetry(n=>n+1)}/>:pending?<div className="transfer-loading" role="status" aria-label={t('loadingRecords')}>{Array.from({length:8},(_,index)=><div className="transfer-loading-card" aria-hidden="true" key={index}><span className="transfer-loading-line short"/><span className="transfer-loading-line medium"/><span className="transfer-loading-line long"/><span className="transfer-loading-line medium"/></div>)}</div>:!items.length?<div className="empty">{t('noRecords')}</div>:<LedgerScroll className="ledger-scroll" label={t('Token transfers')}>
         <table role="table"><colgroup>{['transaction','method','block','from','to','asset','value'].map(key=><col key={key} className={`transfer-col-${key}`}/>)}</colgroup><thead><tr><th scope="col">{t('transactionHash')}</th><th scope="col">{t('method')}</th><th scope="col">{t('block')}</th><th scope="col">{t('from')}</th><th scope="col">{t('to')}</th><th scope="col">{t('Token')}</th><th scope="col">{t('Amount')}</th></tr></thead>
           <tbody>{items.map((item,index)=>{
             const nfts=transferNfts(item),decimals=item.total?.decimals??item.token.decimals,raw=item.total?.value,fiat=tokenFiatValue(raw,decimals,item.token.exchange_rate),quantity=formatChainAmount(raw,decimals??0,locale,8);
             return <tr className={nfts.length?'transfer-record transfer-record-nft':'transfer-record'} key={`${item.transaction_hash}:${item.log_index??index}:${item.token_transfer_batch_index??index}`}>
               <td className="transfer-transaction"><div className="cell-value">{props.identity(item.transaction_hash,`/tx/${item.transaction_hash}`,short(item.transaction_hash))}<small><LiveAge timestamp={item.timestamp}/></small></div></td>
-              <td className="transfer-method"><div className="cell-value"><span className="method" title={item.method}>{item.method||'N/A'}</span></div></td>
+              <td className="transfer-method"><div className="cell-value"><span className={/^0x[\da-f]{8}$/i.test(item.method||'')?'method method-selector':'method'} title={/^0x[\da-f]{8}$/i.test(item.method||'')?formatMessage(locale,'methodSelector',{selector:item.method}):item.method}>{item.method||'N/A'}</span></div></td>
               <td className="transfer-block"><span className="cell-label" aria-hidden="true">{t('block')}</span><div className="cell-value">{item.block_number!=null?<ExplorerLink className="text-link" to={`/block/${item.block_number}`}>{new Intl.NumberFormat(locale).format(item.block_number)}</ExplorerLink>:'N/A'}</div></td>
               <td className="transfer-from"><span className="cell-label" aria-hidden="true">{t('from')}</span><div className="cell-value">{identity(item.from)}</div></td>
               <td className="transfer-to"><span className="cell-label" aria-hidden="true">{t('to')}</span><div className="cell-value">{identity(item.to)}</div></td>

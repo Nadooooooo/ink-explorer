@@ -1,5 +1,7 @@
 export const TOKEN_STANDARDS = ["ERC-20", "ERC-721", "ERC-1155", "ERC-404"] as const;
-export const TOKEN_SORTS = ["circulating_market_cap", "holders_count", "fiat_value"] as const;
+export const TOKEN_SORTS = ["circulating_market_cap", "holders_count", "fiat_value", "volume_24h"] as const;
+/** The orders of the index, which has no order by volume. Our own list says which ones it can honour. */
+export const INDEX_TOKEN_SORTS = ["circulating_market_cap", "holders_count", "fiat_value"];
 export type TokenFilters = { search: string; standard: string; sort: string; order: "desc" };
 export function tokenCursorQuery(cursor?: Record<string, unknown> | null): string {
   if (!cursor) return "";
@@ -74,7 +76,16 @@ export function normalizeTokenProfile(value: any, address: string, chainId: numb
   };
 }
 
-export function normalizeTokenDirectory(value:any,chainId:number):{items:Record<string,any>[];next_page_params:Record<string,unknown>|null} {
+/** What a list read without the index can do: its orders, the one it applied, its price floor. */
+export type TokenListSource={sorts:string[];sort:string;floor:number};
+/** The recent blocks an answer of our node covers. */
+export type BlockWindow={blocks:number;since:string|null};
+export function readBlockWindow(value:any):BlockWindow|undefined {
+  const blocks=value?._ink_window?.blocks,since=value?._ink_window?.from_time;
+  if(!Number.isSafeInteger(blocks)||blocks<1)return;
+  return {blocks,since:typeof since==="string"&&Number.isFinite(Date.parse(since))?since:null};
+}
+export function normalizeTokenDirectory(value:any,chainId:number):{items:Record<string,any>[];next_page_params:Record<string,unknown>|null;source?:TokenListSource} {
   if(!value||typeof value!=="object"||Array.isArray(value)||!Array.isArray(value.items)||
       value.chain_id!=null&&String(value.chain_id)!==String(chainId))throw new Error("invalidApiResponse");
   const seen=new Set<string>();
@@ -87,7 +98,9 @@ export function normalizeTokenDirectory(value:any,chainId:number):{items:Record<
   if(cursor!=null&&(typeof cursor!=="object"||Array.isArray(cursor)||
       Object.values(cursor).some(field=>field!=null&&!["string","number","boolean"].includes(typeof field)||typeof field==="number"&&!Number.isFinite(field))))
     throw new Error("invalidApiResponse");
-  return {items,next_page_params:cursor&&Object.keys(cursor).length?cursor:null};
+  const sorts=Array.isArray(value._ink_sorts)?value._ink_sorts.filter((sort:unknown)=>TOKEN_SORTS.some(known=>known===sort)):[];
+  const source=value._ink_source==="node"&&sorts.includes(value._ink_sort)?{sorts,sort:value._ink_sort,floor:positiveNumber(value._ink_floor)??0}:undefined;
+  return {items,next_page_params:cursor&&Object.keys(cursor).length?cursor:null,...(source?{source}:{})};
 }
 
 /** A holder page must identify distinct accounts and retain exact base-unit balances. */

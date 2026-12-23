@@ -3,7 +3,7 @@
   "info": {
     "title": "Ink Explorer public API",
     "version": "1.0.0",
-    "description": "Read-only explorer data. Historical index routes retain their source cursor schema. Local live snapshots and indexed historical data are separate sources. Use BigInt for wei strings."
+    "description": "Read-only explorer data. Historical index routes retain their source cursor schema. Local live snapshots and indexed historical data are separate sources. Objects marked _ink_source: node were read from the local node; a field the node cannot know is null. Use BigInt for wei strings."
   },
   "servers": [
     {
@@ -103,6 +103,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -170,6 +200,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -265,6 +325,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -324,6 +414,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -524,6 +644,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -593,6 +743,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -662,6 +842,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -731,6 +941,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -790,6 +1030,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -849,6 +1119,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -890,6 +1190,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1042,6 +1372,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1111,6 +1471,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1180,6 +1570,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1249,6 +1669,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1309,6 +1759,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1350,6 +1830,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1419,6 +1929,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1488,6 +2028,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1557,6 +2127,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1607,6 +2207,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1685,6 +2315,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1745,6 +2405,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1804,6 +2494,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1863,6 +2583,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1922,6 +2672,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1953,6 +2733,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1994,6 +2804,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2053,6 +2893,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2084,6 +2954,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2153,6 +3053,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2222,6 +3152,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2281,6 +3241,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2322,6 +3312,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2381,6 +3401,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2422,6 +3472,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2453,6 +3533,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2785,6 +3895,36 @@
           },
           "502": {
             "description": "Source unavailable"
+          },
+          "503": {
+            "description": "The index is closed and only it knows this answer. No Retry-After: /sources tells when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "reason"
+                  ],
+                  "properties": {
+                    "error": {
+                      "const": "indexUnavailable"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "challenge",
+                        "key",
+                        "plan",
+                        "credits",
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2895,6 +4035,130 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "404": {
+            "description": "No such record on this network"
+          },
+          "429": {
+            "description": "Rate limited; respect Retry-After"
+          },
+          "502": {
+            "description": "Source unavailable"
+          }
+        }
+      }
+    },
+    "/sources": {
+      "get": {
+        "summary": "Data sources",
+        "description": "State of the two sources of this instance. index.state is open, closed, off or unknown (not asked since the last refusal or start). reason and since describe a closure. credits is the remaining daily allowance of a keyed index. Costs the index nothing.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Source-backed JSON response. Values may be null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "index",
+                    "node"
+                  ],
+                  "properties": {
+                    "index": {
+                      "type": "object",
+                      "required": [
+                        "mode",
+                        "state",
+                        "reason",
+                        "since",
+                        "credits"
+                      ],
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "keyed",
+                            "instance"
+                          ]
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closed",
+                            "off",
+                            "unknown"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "off",
+                            "challenge",
+                            "key",
+                            "plan",
+                            "credits",
+                            "busy",
+                            null
+                          ]
+                        },
+                        "since": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "credits": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "remaining": {
+                              "type": "number"
+                            },
+                            "observedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "node": {
+                      "type": "object",
+                      "required": [
+                        "online",
+                        "synced",
+                        "head"
+                      ],
+                      "properties": {
+                        "online": {
+                          "type": "boolean"
+                        },
+                        "synced": {
+                          "type": "boolean"
+                        },
+                        "head": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

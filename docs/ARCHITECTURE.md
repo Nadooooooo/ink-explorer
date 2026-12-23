@@ -28,16 +28,59 @@ Start a small change in the module that owns the behavior. Put a substantial new
 The browser derives its chain from the path. Mainnet uses unprefixed URLs and Sepolia uses `/testnet/`. Internal links, HTTP requests and WebSockets carry the same network prefix. A network change reloads the page so in-memory state from the previous chain cannot carry across. In a local installation the main server forwards the Sepolia prefix to a loopback worker. [Browser network selection](../src/network.ts) · [Sepolia proxy](../server/testnet-proxy.mjs)
 
 1. The browser fetches indexed data from `/api/` on the page's origin. For separated hosting, the frontend can use the public build option `VITE_PUBLIC_API_ORIGIN`.
-2. The chain worker reads the configured upstream, validates responses and returns data plus freshness headers. Eligible outages can reuse a verified disk response for up to 24 hours, with its original timestamp. Advanced filtered queries preserve their own bounded retry and cache rules.
+2. The chain worker answers from its own node what the chain can state, and asks the index for the rest. It validates responses and returns data plus freshness headers. Eligible outages can reuse a verified disk response for up to 24 hours, or seven days while the index is closed, always with its original timestamp. Advanced filtered queries preserve their own bounded retry and cache rules.
 3. The browser discovers the live WebSocket from `/api/live/config`. It uses HTTP snapshots when the socket is unavailable. Pending indexing and degraded local node observations remain explicit. [Endpoint and transport contracts](API.md)
 
 | Source | Responsibility |
 | --- | --- |
-| Blockscout v2 | Indexed blocks, transactions, addresses, tokens and activity |
+| OP-Reth and OP Node | Our own node. Every block and transaction body at any height; current balances, code, storage and calls; receipts, logs and past state for about the last 10,000 blocks; safe and finalized progress |
+| History providers | Public Ink RPC endpoints, asked only for receipts, logs and state that our node has pruned |
+| Blockscout v2, "the index" | What no node keeps: full address history, holders, internal calls, bridge lists, batches, dispute games, user operation lists, search among every name |
 | Blockscout Stats Service | Counters and time series |
 | Blockscout Contract Info | DEX pools and market figures |
-| OP-Reth and OP Node | Independent local head, safe/finalized progress and local health |
 | Ink public RPC | Supported read and simulation fallback, identified as public in responses |
+
+### Node first, index second
+
+A *family* answers a group of `/api/explorer/` paths from the node, in the JSON shape of the index. A `node-first` family is asked before the index, and may leave a request to it. An `index-first` family answers when the index is closed, fails or must be spared. Objects read from the node carry `_ink_source: "node"`, and a value the node cannot know is `null`: it is never estimated. A path without a node answer needs the index. [Families](../server/node/families.mjs) · [Chain reader](../server/chain-reader.mjs)
+
+| Page or section | Read from |
+| --- | --- |
+| Home, blocks, block | Node |
+| Transactions, transaction, recent token transfers | Index first. When it is closed: the node, and a history provider for receipts and logs older than about 10,000 blocks |
+| Address: balance, code, contract state | Node |
+| Address: known tokens held, token transfers, events | Index first. When it is closed: the node, for known tokens and about the last 10,000 blocks |
+| Address: transactions, internal calls, balance history | Index |
+| Token list, token and NFT pages | An open index or the node, whichever knows more for that path. When the index is closed: the node, for known tokens and recent transfers |
+| Token: holders and their count | Index |
+| Verified contracts | Sourcify and the node; the index for a search by name or language |
+| Search | Index first. When it is closed: blocks, transactions, addresses, known tokens and names |
+| User operations of one transaction | Index first. When it is closed: the node |
+| Deposits, withdrawals, batches, dispute games, user operation lists | Index |
+| Charts and network totals | Blockscout Stats Service |
+| Pools | Blockscout Contract Info; fees from the node |
+
+The code of each family is the reference for its exact limits.
+
+### The index, its key and its credits
+
+Blockscout serves programs through `https://api.blockscout.com/{chainId}/api/v2` with a key. An instance host may answer a program with a browser challenge. The explorer never tries to pass that challenge: the index is then *closed*. One module knows the address, the key, the state and the cost of a call. [Index source](../server/index-source.mjs)
+
+- The free plan gives 100,000 credits a day, and most calls cost 20 to 50. Calls the node could also answer stop when `BLOCKSCOUT_RESERVE` credits remain (60,000 by default). The rest is kept for what only the index knows. The allowance returns at 00:00 UTC.
+- The key is read from a file that is checked every 15 seconds, so installing or replacing it needs no restart. `ops/set-blockscout-key.sh` tests and installs it. [Operator steps](FORKING.md#install-a-blockscout-key)
+- `GET /api/sources` publishes the state, never the key.
+
+### When the index is closed
+
+An API route that only the index can answer returns `503 {"error":"indexUnavailable","reason":...}`. The page states it once: the first section that needs the index explains it, and the next ones use one line. A page can ask for that line with `<ErrorState compact …/>`. The footer and the network page tell which source answers. [Error block](../src/ErrorState.tsx) · [Sources](../src/DataSources.tsx)
+
+A closed index is not a passing failure. The browser reads `/api/sources` after one minute, then every two, four and five minutes, and asks for the section again only when the index is no longer reported closed. "Retry" asks at once. [Recovery](../src/recovery.ts)
+
+Record documents follow the same distinction. A record that was read, or whose only source is closed, is a complete page (200). A failed or late read is temporary (503 with `Retry-After`). A record that does not exist is a 404. A lasting closure is not a 503, because search engines drop pages that answer it for days. [Record documents](../server/record-arrival.mjs)
+
+### Monitoring
+
+`scripts/production-monitor.mjs` checks both networks every five minutes and writes `data/production-monitor/status.json`. Routes backed by the node must answer whatever the index does. A closed index is reported under `index`, with its reason and its beginning, and does not make a round unhealthy. The Stats Service recomputes its totals every two hours, so a block total counts as late after three hours. `scripts/post-deploy-test.mjs` applies the same rules after a deployment. [Rules](../scripts/monitor-checks.mjs)
 
 Each worker has independent memory and live state. Upstream disk cache keys hash the complete upstream URL, including the network-specific origin or chain ID. Media blobs are keyed by the exact media URL. The cache budget is enforced by background pruning. Cached data and generated media are disposable. [Worker implementation](../server/server.mjs) · [Media cache](../server/media-cache.mjs)
 

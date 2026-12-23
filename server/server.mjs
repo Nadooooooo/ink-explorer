@@ -38,6 +38,10 @@ import {dappsResponse} from './dapps-response.mjs';
 import {createChainFacts} from './chain-facts.mjs';
 import {fillTokenLogos} from './token-logos.mjs';
 import {createStateBalances} from './state-balances.mjs';
+import { createIndexSource, IndexUnavailableError, USER_AGENT } from "./index-source.mjs";
+import { createChainReader } from "./chain-reader.mjs";
+import { createFamilies } from "./node/families.mjs";
+import { ChainUnavailableError } from "./node/chain-scan.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -52,6 +56,8 @@ const explorerOrigin = testnet ? "https://explorer-sepolia.inkonchain.com" : "ht
 const explorerApi = (
   process.env.BLOCKSCOUT_API || `${explorerOrigin}/api/v2`
 ).replace(/\/$/, "");
+// Where the index is asked, with which key, and whether it answers now. Every request to it passes here.
+const indexSource = createIndexSource({ chainId, instanceApi: explorerApi });
 const statsApi = (
   process.env.BLOCKSCOUT_STATS_API ||
   `${explorerOrigin}/stats-service/api/v1`
@@ -64,6 +70,11 @@ const configuredPublicUrl = process.env.PUBLIC_URL?.replace(/\/$/, "");
 const browserOrigin = process.env.EXPLORER_BROWSER_ORIGIN?.trim().replace(/\/$/, "");
 const rpcUrl = process.env.INK_RPC || `http://127.0.0.1:${testnet ? 8645 : 8545}`;
 const currentTransaction=createTransactionCore({chainId,localUrl:rpcUrl});
+const publicRpcUrl = process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com");
+// Our node, then public history providers for the receipts, logs and past state it pruned.
+const chain = createChainReader({ localUrl: rpcUrl, historyUrls: (process.env.INK_HISTORY_RPCS ||
+  [publicRpcUrl, ...(testnet ? ["https://ink-sepolia.drpc.org", "https://ink-sepolia-rpc.publicnode.com"] : ["https://ink.drpc.org", "https://ink-rpc.publicnode.com"])].join(","))
+  .split(",").map(url => url.trim()).filter(Boolean) });
 const chainFacts=createChainFacts({localUrl:rpcUrl});
 // The address book describes mainnet contracts only.
 const withLogos=value=>testnet?value:fillTokenLogos(value);
@@ -80,8 +91,10 @@ const approvals = createApprovals({ localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   logsUrl: process.env.BLOCKSCOUT_LOGS_API || new URL("/api", explorerApi).href,
   filtersUrl: `${explorerApi.replace(/\/$/, "")}/advanced-filters`,
-  browserOrigin, send: json });
-const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json});
+  browserOrigin, send: json, indexSource, chain,
+  // Asked at the first visit, once the families below exist.
+  knownTokens: () => nodeFamilies.families.find(family => family.name === "addresses").knownTokens() });
+const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json,indexSource,chainId});
 const communityTags = communityTagStore(path.join(root,"data","community-tags",String(chainId)));
 const submitCommunityTag = createTagSubmission({store:communityTags,browserOrigin,send:json});
 const l1FailoverStatusUrl =
@@ -111,7 +124,8 @@ await mkdir(cacheDir, { recursive: true });
 await mkdir(mediaCacheDir, { recursive: true });
 const MiB = 1024 * 1024;
 const cacheLimits = [
-  { dir: cacheDir, bytes: 256 * MiB, age: 24 * 60 * 60 * 1000 },
+  // A week: while the index is closed, a dated snapshot is all a page can show of what only it knows.
+  { dir: cacheDir, bytes: 256 * MiB, age: 7 * 24 * 60 * 60 * 1000 },
   { dir: mediaCacheDir, bytes: 512 * MiB, age: 30 * 24 * 60 * 60 * 1000 },
 ];
 let pruneRunning = false;
@@ -196,13 +210,18 @@ async function cached(key, ttl, loader) {
   return value;
 }
 
-async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOracle = false, bulkParent = false) {
+const DAY = 24 * 60 * 60 * 1000;
+// A snapshot stands in for a failed read for a day; for a week while the index itself is closed.
+const snapshotUsable = (url, entry) => Boolean(entry) && (Date.now() - entry.at < DAY || indexSource.owns(url) && indexSource.closed() && Date.now() - entry.at < 7 * DAY);
+
+// `optional` marks an index read whose answer our node can also give: see indexSource.usable().
+async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOracle = false, bulkParent = false, optional = false) {
   const key = updatedGasOracle ? `${url}#updated-gas-oracle` : url;
   let previous = upstreamCache.get(key);
   if (!previous) {
     try {
       const stored = JSON.parse(await readFile(diskCachePath(key), "utf8"));
-      if (stored.url === key && Number.isFinite(stored.at) && stored.at <= Date.now() && Date.now() - stored.at < 24 * 60 * 60 * 1000) {
+      if (stored.url === key && Number.isFinite(stored.at) && stored.at <= Date.now() && Date.now() - stored.at < 7 * DAY) {
         previous = { at: stored.at, value: stored.value };
         setBounded(upstreamCache, key, previous, 2000);
       }
@@ -220,7 +239,7 @@ async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOrac
     return entry.value;
   }
   if (upstreamInflight.size >= 200) throw new Error("Too many upstream requests");
-  const request = fetchJsonUncached(url, timeout, allowStale ? previous : undefined, updatedGasOracle, bulkParent);
+  const request = fetchJsonUncached(url, timeout, allowStale ? previous : undefined, updatedGasOracle, bulkParent, optional);
   upstreamInflight.set(key, request);
   try {
     const entry = await request;
@@ -239,20 +258,28 @@ async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOrac
   }
 }
 
-async function fetchJsonUncached(url, timeout, previous, updatedGasOracle = false, bulkParent = false) {
+async function fetchJsonUncached(url, timeout, previous, updatedGasOracle = false, bulkParent = false, optional = false) {
   const controller = new AbortController();
   const deadline=Date.now()+timeout;
+  const owned = indexSource.owns(url);
+  if (!snapshotUsable(url, previous)) previous = undefined;
+  if (owned) {
+    // A closed index is not asked again for every page: a dated snapshot, or a plain refusal.
+    try { await indexSource.admit(url, { optional }); }
+    catch (error) { if (snapshotUsable(url, previous)) return { ...previous, stale: true }; throw error; }
+  }
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       if(bulkParent)await parentRequestGate.acquire(controller.signal,deadline);
       let response;
       try {
-        response = await fetch(url, {
+        response = await fetch(owned ? indexSource.route(url) : url, {
           signal: controller.signal,
           headers: {
             accept: "application/json",
-            "user-agent": "InkExplorer/0.1",
+            "user-agent": USER_AGENT,
+            ...(owned ? indexSource.headers(url) : {}),
             ...(updatedGasOracle ? { "updated-gas-oracle": "true" } : {}),
           },
         });
@@ -263,18 +290,26 @@ async function fetchJsonUncached(url, timeout, previous, updatedGasOracle = fals
           );
           continue;
         }
-        if (previous && Date.now() - previous.at < 24 * 60 * 60 * 1000)
-          return { ...previous, stale: true };
+        if (previous) return { ...previous, stale: true };
         throw error;
       }
       if(bulkParent)parentRequestGate.observe(response.headers,response.status);
+      if (owned) {
+        indexSource.observe(url, response);
+        // The source itself said no (challenge, key, plan, credits): retrying this request cannot help.
+        if (!response.ok && indexSource.closed()) {
+          await response.body?.cancel();
+          if (snapshotUsable(url, previous)) return { ...previous, stale: true };
+          throw indexSource.unavailable();
+        }
+      }
       if (response.ok) {
         try {
           const value = await response.json();
           return { at: Date.now(), value };
         } catch (error) {
           // Headers arrived, then the body stopped or was cut.
-          if (previous && Date.now() - previous.at < 24 * 60 * 60 * 1000) return { ...previous, stale: true };
+          if (previous) return { ...previous, stale: true };
           throw error;
         }
       }
@@ -293,8 +328,7 @@ async function fetchJsonUncached(url, timeout, previous, updatedGasOracle = fals
         await new Promise((resolve) => setTimeout(resolve, delay));
         continue;
       }
-      if (transient && previous && Date.now() - previous.at < 24 * 60 * 60 * 1000)
-        return { ...previous, stale: true };
+      if (transient && previous) return { ...previous, stale: true };
       throw new UpstreamHttpError(response.status);
     }
     throw new Error("Upstream retry limit reached");
@@ -414,21 +448,28 @@ async function networkSnapshot() {
   };
 }
 
+// Every part is read on its own: one that fails is empty, and the others still reach the home page.
 async function overview() {
-  const [stats, blocks, transactions, chart, network] = await Promise.all([
-    fetchJson(`${explorerApi}/stats`, 12000, true, true),
-    fetchJson(`${explorerApi}/blocks`),
-    fetchJson(`${explorerApi}/transactions`),
-    fetchJson(`${explorerApi}/stats/charts/transactions`),
+  recordFreshness({ at: Date.now() });
+  const day = daysAgo => new Date(Date.now() - daysAgo * DAY).toISOString().slice(0, 10);
+  const family = (suffix, query) => nodeFamilies.find(suffix)?.answer({ suffix, params: new URLSearchParams(query), signal: AbortSignal.timeout(8000) });
+  const [stats, blocks, chart, network] = await Promise.all([
+    Promise.resolve(family("stats", "gas_oracle=updated")).catch(() => null),
+    // The live state is empty for a moment after a start.
+    liveState.blocks.length ? { items: liveState.blocks } : Promise.resolve(family("blocks")).catch(() => null),
+    // Complete UTC days only: today's count is still growing and would read as a fall.
+    cached("overview-chart", 15000, () => fetchJson(`${statsApi}/lines/newTxns?resolution=DAY&from=${day(31)}&to=${day(1)}`, 4000, false).catch(() => null)),
     networkSnapshot(),
   ]);
   return {
-    stats,
-    blocks: blocks.items?.slice(0, 8) || [],
-    transactions: transactions.items?.slice(0, 10) || [],
-    chart: chart.chart_data || [],
+    stats: stats || {},
+    blocks: blocks?.items?.slice(0, 8) || [],
+    transactions: liveState.transactions.slice(0, 10),
+    chart: (Array.isArray(chart?.chart) ? chart.chart : [])
+      .filter(row => /^\d{4}-\d\d-\d\d$/.test(row?.date) && row.date < day(0) && !row.is_approximate && /^\d{1,15}$/.test(row.value))
+      .map(row => ({ date: row.date, transactions_count: Number(row.value) })).reverse(),
     network,
-    source: { index: "Ink Blockscout", live: "Local OP-Reth + OP Node" },
+    source: { index: "Blockscout statistics service", live: "Local OP-Reth + OP Node" },
   };
 }
 
@@ -537,7 +578,16 @@ function broadcastLive(type) {
 
 let liveTransport = "polling";
 let snapshotRequestedAt=0;
-const liveIdentities=createLiveIdentities({enabled:()=>liveWss.clients.size>0 || Date.now()-snapshotRequestedAt<30000,get:hash=>fetchJson(`${explorerApi}/addresses/${hash}`,8000),onChange:()=>{
+const liveIdentities=createLiveIdentities({enabled:()=>liveWss.clients.size>0 || Date.now()-snapshotRequestedAt<30000,
+  // Names for the live feed are a comfort: never worth index credits, so only the keyless instance is
+  // asked, while it is open. The node, the known tokens and the community labels answer otherwise.
+  get:async hash=>{
+    const profile=`${explorerApi}/addresses/${hash}`;
+    if(indexSource.status().mode!=="keyed"&&indexSource.usable(profile,{optional:true})) {
+      try{return await fetchJson(profile,8000,true,false,false,true);}catch{/* the node's own word follows */}
+    }
+    return (await nodeTransactions.describe([hash])).get(hash);
+  },onChange:()=>{
   if(!liveState.network?.synced)return;
   const snapshot=liveIdentities.apply(canonicalFeed.snapshot());
   liveState.transactions=snapshot.transactions;liveState.sequence++;broadcastLive("network");
@@ -588,9 +638,8 @@ async function hasCode(address) {
 async function namedTransactions(items) {
   if(items.every(item=>item.to?.is_contract!=null||item.created_contract||!item.to))return items;
   const rows=liveIdentities.apply({transactions:items}).transactions;
-  const unknown=[...new Set(rows.filter(item=>item.to&&item.to.is_contract==null).map(item=>item.to.hash))];
-  const code=new Map(await Promise.all(unknown.map(async hash=>[hash,await rpc(rpcUrl,"eth_getCode",[hash,"latest"]).catch(()=>null)])));
-  return rows.map(item=>typeof code.get(item.to?.hash)==='string'?{...item,to:{...item.to,is_contract:code.get(item.to.hash).length>2}}:item);
+  const known=await nodeTransactions.describe(rows.filter(item=>item.to&&item.to.is_contract==null).map(item=>item.to.hash));
+  return rows.map(item=>{const found=item.to&&known.get(item.to.hash.toLowerCase());return found&&found.is_contract!==null&&item.to.is_contract==null?{...item,to:{...found,...Object.fromEntries(Object.entries(item.to).filter(([,value])=>value!=null))}}:item;});
 }
 async function sampleLive() {
   if (liveSampling) return;
@@ -757,6 +806,22 @@ async function staticFile(reqPath, req, res, requestUrl) {
   }
 }
 
+// What each family of node answers may use. Nothing here reaches the index except `fetchJson`
+// (cached, dated, and refused while the index is closed) and `indexSource` itself.
+const nodeDependencies = {
+  chainId, testnet, networkName,
+  chain,                                   // chain-reader.mjs: local(), batch(), history(), read()
+  rpc: (method, params, signal) => rpc(rpcUrl, method, params, signal),
+  live: () => liveState,                   // the last blocks and transactions seen by this process
+  networkSnapshot: () => cached("network", 5000, networkSnapshot),
+  rolling: () => rollingReader.current(liveState),
+  currentTransaction, chainFacts, hasCode, readNftMetadata, withLogos, communityTags,
+  cached, fetchJson, indexSource, explorerApi, statsApi, contractInfoApi,
+  dataDir: path.join(root, "data"),
+};
+const nodeFamilies = createFamilies(nodeDependencies);
+const nodeTransactions = nodeFamilies.families.find(family => family.name === "transactions");
+
 const server = http.createServer((req, res) => responseFreshness.run({ at: Infinity, stale: false }, async () => {
   let url;
   try {
@@ -811,10 +876,14 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       }
       return;
     }
+    // A page that waits for the index reads this: ask the index itself, at most once a minute.
+    if (url.pathname === "/api/sources") void indexSource.probe();
+    if (url.pathname === "/api/sources") return json(res, 200, { index: indexSource.status(), node: { online: Boolean(liveState.network?.online), synced: Boolean(liveState.network?.synced), head: liveState.head } });
     if (url.pathname === "/api/health") {
       return json(res, 200, {
         ok: true,
         service: "ink-explorer",
+        index: indexSource.status(),
         uptime: Math.floor((Date.now() - startedAt) / 1000),
         websocket: {
           endpoint: "/api/live",
@@ -886,18 +955,27 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
           if(Array.isArray(value?.items))liveIdentities.seed(value.items);
           return value;
         };
-        const {source="indexed",...result}=await queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,walk:createTransactionWalk({rpc:(method,params)=>rpc(rpcUrl,method,params),get:read,history:receiptArchive,ready:()=>Boolean(liveState.network?.online&&liveState.network?.synced)}),get:read,node:async row=>{
+        const indexed=()=>queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,walk:createTransactionWalk({rpc:(method,params)=>rpc(rpcUrl,method,params),get:read,history:receiptArchive,ready:()=>Boolean(liveState.network?.online&&liveState.network?.synced)}),get:read,node:async row=>{
           // The event names the method; everything else is the node's own record.
           const value=await currentTransaction(row.hash);
           if(!value)return null;
           const {is_pending_update:_pending,_ink_node_observation:_observation,...parent}=value;
           return {...parent,method:row.method||parent.method,transaction_index:parent.position};
         }});
+        // Closed index, or credits to keep: every filter of this search can also be read from the chain.
+        const fromChain=()=>queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,
+          chain:options=>nodeTransactions.search({...options,archive:receiptArchive,signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))})});
+        const {source="indexed",...result}=indexSource.usable(`${explorerApi}/advanced-filters`,{optional:true}) ? await indexed().catch(error=>{
+          if(error instanceof IndexUnavailableError || error instanceof UpstreamHttpError && error.status>=500)return fromChain();
+          throw error;
+        }) : await fromChain();
         result.items=await namedTransactions(result.items);
         return json(res,200,{...result,meta:{chainId,source,scope:"parent-transactions",sampledAt:new Date().toISOString()}},{"cache-control":"no-store"});
       } catch(error) {
         if(error instanceof ParentSourceBusyError)return json(res,429,{error:error.message},{'retry-after':String(error.retryAfter)});
         if(error?.name==='AbortError' || error?.name==='TimeoutError' || /search timed out/.test(error.message))return json(res,504,{error:"Transaction search timed out"});
+        // A message key of the site: the page says what is missing, in the reader's language.
+        if(error instanceof ChainUnavailableError)return json(res,503,{error:error.message});
         if(/Invalid cursor|Invalid status|Unsupported transaction|Use token|Invalid activity|selector|address|date|amount|relation/.test(error.message))return json(res,400,{error:error.message});
         throw error;
       } finally {transactionQueryBudget.active--;}
@@ -913,12 +991,26 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       const search = suffix === "stats" ? (params.size ? `?${params}` : "") : url.search;
       const upstream = `${explorerApi}/${suffix}${search}`;
       const profilePath = /^addresses\/0x[\da-f]{40}$/i.test(suffix);
+      // What the chain itself can answer is read from our node: always for node-first families,
+      // and for the others whenever the index is closed or its credits must be kept.
+      const family = nodeFamilies.find(suffix);
+      const fromNode = async error => {
+        if (!family) return undefined;
+        const value = await family.answer({ suffix, params: new URLSearchParams(url.search), error, signal: AbortSignal.timeout(15000) });
+        if (value === undefined || res.destroyed) return undefined;
+        json(res, 200, value, { "x-ink-data-status": "fresh", "x-ink-data-fetched-at": new Date().toISOString() });
+        return true;
+      };
+      // Where the node only knows a part (a recent window, the known tokens), the index keeps its
+      // right to the last credits: the call is not "optional".
+      const optional = Boolean(family) && !family.partial?.(suffix);
+      if (family && (family.policy === "node-first" || !indexSource.usable(upstream, { optional })) && await fromNode()) return;
       let result;
       try {
         // Advanced queries may legitimately run for up to 60 seconds upstream.
         // Never disguise an old filtered page as a successful current query.
         const loadIndexed = () => cached(detailedStats ? `${upstream}#updated-gas-oracle` : upstream, 5000, async () => {
-          const value = await fetchJson(upstream, suffix === "advanced-filters" ? 65000 : 12000, suffix !== "advanced-filters", detailedStats);
+          const value = await fetchJson(upstream, suffix === "advanced-filters" ? 65000 : 12000, suffix !== "advanced-filters", detailedStats, false, optional);
           withLogos(await chainFacts.tokenSymbols(value));
           const changes=/^transactions\/(0x[\da-f]{64})\/state-changes$/i.exec(suffix);
           if(changes)return stateBalances(value,changes[1]);
@@ -954,6 +1046,8 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
           // Outside both caches: every retry must consult the index again.
           if (pending) return json(res, 202, pending, { "retry-after": "3" });
         }
+        // The index failed or is closed: the node's answer, when it has one, is better than an error.
+        if (!(error instanceof UpstreamHttpError && (error.status === 404 || error.status === 422)) && await fromNode(error).catch(() => undefined)) return;
         throw error;
       }
       const instance=suffix.match(/^tokens\/(0x[\da-f]{40})\/instances\/(\d+)$/i);
@@ -1022,10 +1116,11 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       const query = searchQuery(url.searchParams);
       if (!query) return json(res, 400, { error: "Invalid search parameters" });
       if (!query.get("q")) return json(res, 200, { items: [] });
+      const { search: searchEverywhere } = nodeFamilies.families.find(family => family.name === "contracts");
       return json(
         res,
         200,
-        withLogos(await chainFacts.tokenSymbols(await fetchJson(`${explorerApi}/search?${query}`))),
+        withLogos(await chainFacts.tokenSymbols(await searchEverywhere(query, AbortSignal.timeout(15000)))),
       );
     }
     if (url.pathname.startsWith("/api/"))
@@ -1057,6 +1152,9 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
     if (error instanceof UpstreamHttpError && error.status === 404) return json(res, 404, { error: "Not found" });
     // The index refused the request itself: trying again would not help.
     if (error instanceof UpstreamHttpError && error.status === 422) return json(res, 400, { error: "Invalid parameters or cursor." });
+    // The index is closed and only it knows this answer. The page says so in its own words
+    // (`indexUnavailable` is a message key); no Retry-After, so that "Retry" asks at once.
+    if (error instanceof IndexUnavailableError) return json(res, 503, { error: "indexUnavailable", reason: error.reason });
     json(res, 502, {
       error: error instanceof Error ? error.message : "Upstream unavailable",
     });

@@ -27,6 +27,8 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: npm run test:data
+      - run: npm run test:node-source
+      - run: npm run test:record-arrival
       - run: node --experimental-strip-types --test scripts/activity-data-test.mjs
       - run: npm run test:node-readiness
       - run: npm run test:upstream-cache

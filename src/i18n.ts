@@ -10,6 +10,7 @@ import { developerCopy } from "./developer-copy";
 import { homeGuideCopy } from "./home-guide-copy";
 import { walletCopy } from "./wallet-copy";
 import { usageCopy } from "./usage-copy";
+import { sourceCopy } from "./source-copy";
 import { pageCopy } from "./page-copy";
 import { dynamicCopy } from "./dynamic-copy";
 import { activityCopy } from "./activity-copy";
@@ -2163,6 +2164,8 @@ export function isLocale(value: string | null | undefined): value is Locale {
 }
 
 export function message(locale: Locale, key: string): string {
+  if (key in sourceCopy[locale]) return sourceCopy[locale][key];
+  if (key in sourceCopy.en) return sourceCopy.en[key];
   if (key in developerCopy[locale]) return developerCopy[locale][key];
   if (key in transactionFollowCopy[locale]) return transactionFollowCopy[locale][key];
   if (key in ledgerHistoryCopy[locale]) return ledgerHistoryCopy[locale][key];
@@ -2223,7 +2226,7 @@ export function seoMessages(locale: Locale) {
 // resolved strings into one chunk per locale. Both consume identical wording.
 export function catalogueKeys(): string[] {
   const tables=[en,pageAliases,contractEnglish,statisticsAliases,...Object.values(developerCopy)];
-  for(const locale of locales)tables.push(...[translations[locale as Exclude<Locale,"en">],transactionFollowCopy[locale],ledgerHistoryCopy[locale],redesignExtraCopy[locale],redesignCopy[locale],blockIndexingCopy[locale],restoredPageCopy[locale],poolRefreshCopy[locale],freshnessCopy[locale],walletCopy[locale],usageCopy[locale],recordCopy[locale],explorerCopy[locale],activityCopy[locale],mobileCopy[locale],chartCopy[locale],chromeCopy[locale],homeCopy[locale],listCopy[locale],contractCopy[locale],dynamicCopy[locale],pageCopy[locale],poolFilterCopy[locale],progressCopy[locale]].filter(Boolean));
+  for(const locale of locales)tables.push(...[translations[locale as Exclude<Locale,"en">],transactionFollowCopy[locale],ledgerHistoryCopy[locale],redesignExtraCopy[locale],redesignCopy[locale],blockIndexingCopy[locale],restoredPageCopy[locale],poolRefreshCopy[locale],freshnessCopy[locale],walletCopy[locale],usageCopy[locale],sourceCopy[locale],recordCopy[locale],explorerCopy[locale],activityCopy[locale],mobileCopy[locale],chartCopy[locale],chromeCopy[locale],homeCopy[locale],listCopy[locale],contractCopy[locale],dynamicCopy[locale],pageCopy[locale],poolFilterCopy[locale],progressCopy[locale]].filter(Boolean));
   tables.push(...Object.values(statisticsCopy));
   return [...new Set([...tables.flatMap(table=>Object.keys(table)),"reconnecting","blockFeesNote","independent","medianGas"])];
 }
