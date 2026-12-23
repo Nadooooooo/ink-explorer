@@ -43,6 +43,8 @@ test('a refused key leaves the installed one untouched',async()=>{
   assert.equal(await readFile(file,'utf8'),'proapi_installed_before\n');
 });
 test('the key is sent to Blockscout or a loopback test, nowhere else, and is not an argument',async()=>{
+  // A call of an earlier test may still be on its way on a busy machine: count from here.
+  asked.length=0;
   for(const url of ['http://api.blockscout.com','https://example.com','http://127.0.0.1:1@example.com'])assert.equal((await run(key,[],{BLOCKSCOUT_TEST_ORIGIN:url})).code,1,url);
   const {code,output}=await run('',[key]);assert.equal(code,1);assert(!output.includes(key));assert.equal(asked.length,0);
 });

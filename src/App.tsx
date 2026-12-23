@@ -113,7 +113,7 @@ import { TokenMark } from "./TokenMark";
 import { CursorPagination, useCursorPages } from "./CursorPagination";
 import { TransferNfts } from "./TransferNfts";
 import { transferNfts } from "./transfer-data";
-import { TOKEN_STANDARDS, INDEX_TOKEN_SORTS, readBlockWindow, readTokenFilters, tokenCursorQuery, tokenListQuery, tokenOnchainCap, tokenFiatValue, tokenUsd, normalizeTokenProfile, normalizeTokenDirectory, normalizeTokenHolders, type TokenFilters, type BlockWindow } from "./token-data";
+import { TOKEN_STANDARDS, INDEX_TOKEN_SORTS, readBlockWindow as readTokenWindow, readTokenFilters, tokenCursorQuery, tokenListQuery, tokenOnchainCap, tokenFiatValue, tokenUsd, normalizeTokenProfile, normalizeTokenDirectory, normalizeTokenHolders, type TokenFilters, type BlockWindow } from "./token-data";
 import {UsdValue} from "./UsdValue";
 import {isReading,MissingValue,PendingValue as PendingMark,ReadingContext} from "./Reading";
 import { logoUrl, thumbnailUrl } from "./media";
@@ -2958,7 +2958,7 @@ function TokenDetail({ id }: { id: string }) {
     ? compact(scaledSupply) : amount(token.total_supply,token.decimals ?? 0,6);
   const marketValue=(value:unknown)=>profile.current?value:undefined;
   const collection=/^ERC-(721|1155|404)/.test(token.type||"");
-  const fromNode=token._ink_source==="node",recentWindow=readBlockWindow(recent.data);
+  const fromNode=token._ink_source==="node",recentWindow=readTokenWindow(recent.data);
   const pager = <CursorPagination page={pages.page} previous={pages.previous} next={() => pages.next(data.next_page_params)} hasNext={!!data?.next_page_params && tokenCursorQuery(data.next_page_params) !== pages.query} pending={!data}/>;
   return (
     <ReadingContext.Provider value={isReading(profile)}>
@@ -2986,7 +2986,7 @@ function TokenDetail({ id }: { id: string }) {
           {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>{t("unavailable")}</Empty> : !recent.data?.items.length ? <Empty>{recentWindow ? <>{tf("tokenWindowEmpty", { count: num(recentWindow.blocks) })} <BlockWindowInfo window={recentWindow}/></> : t("noRecords")}</Empty> : recent.data.items.slice(0,3).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${index}`} item={item} type="token transfer" tokenContext={id}/>)}
         </div>
       </section></> : section === "holders" ? <TokenHolders id={id} token={token} profileCurrent={profile.current} profileReading={isReading(profile)}/> : section === "instances" ? <NftInstances id={id} token={token}/> : <div className="table-shell address-activity token-activity">
-        {!["contract", "read", "write"].includes(section) && <div className="token-list-controls"><BlockWindowNote value={data}/>{pager}</div>}
+        {!["contract", "read", "write"].includes(section) && <div className="token-list-controls"><TokenWindowNote value={data}/>{pager}</div>}
         {!data ? (
           <Loading />
         ) : ["read","write"].includes(section) ? (
@@ -3005,7 +3005,7 @@ function TokenDetail({ id }: { id: string }) {
               />
             ))
         ) : (
-          <Empty>{data.error || (readBlockWindow(data) ? tf("tokenWindowEmpty", { count: num(readBlockWindow(data)!.blocks) }) : emptyActivity("No {type} found.", section))}</Empty>
+          <Empty>{data.error || (readTokenWindow(data) ? tf("tokenWindowEmpty", { count: num(readTokenWindow(data)!.blocks) }) : emptyActivity("No {type} found.", section))}</Empty>
         )}
         {data?.items?.length > 0 && !["contract", "read", "write"].includes(section) && <div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
       </div>}
@@ -3018,8 +3018,8 @@ function BlockWindowInfo({window}:{window:BlockWindow}) {
   const time=window.since&&new Date(window.since).toLocaleString(activeLocale,{dateStyle:"short",timeStyle:"short"});
   return <Info label={tf("tokenWindowLabel",{count:num(window.blocks)})}>{tf(time?"tokenWindowSince":"tokenWindowHelp",{count:num(window.blocks),time:time||""})}</Info>;
 }
-function BlockWindowNote({value}:{value:unknown}) {
-  const window=readBlockWindow(value);
+function TokenWindowNote({value}:{value:unknown}) {
+  const window=readTokenWindow(value);
   return window ? <span className="token-window">{tf("tokenWindowLabel",{count:num(window.blocks)})}<BlockWindowInfo window={window}/></span> : null;
 }
 
@@ -3111,9 +3111,9 @@ function NftTransfers({id,tokenId}:{id:string;tokenId:string}) {
       if(!Array.isArray(next.items))throw new Error(t("invalidApiResponse"));if(request===dataRequest.current)setTransfers((current:any)=>({...next,items:[...current.items,...next.items]}));
     }catch(e){if(request===dataRequest.current)setPageError(e instanceof Error?e.message:String(e));}finally{if(request===dataRequest.current)setLoadingMore(false);}
   };
-  const window=readBlockWindow(transfers);
+  const window=readTokenWindow(transfers);
   return <section className="nft-activity table-shell">
-    {window&&<div className="token-list-controls"><BlockWindowNote value={transfers}/></div>}
+    {window&&<div className="token-list-controls"><TokenWindowNote value={transfers}/></div>}
     {!transfers?<Loading/>:transfers.error?<ErrorState error={transfers.error} onRetry={()=>setRetry(value=>value+1)}/>:transfers.items.length?
       transfers.items.map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash||"transfer"}:${index}`} item={item} type="NFT transfer" tokenContext={id}/>):<Empty>{window?tf("tokenWindowEmpty",{count:num(window.blocks)}):undefined}</Empty>}
     {pageError&&<p role="alert">{pageError}</p>}

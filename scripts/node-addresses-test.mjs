@@ -215,3 +215,39 @@ test("only the events the standards define are decoded", () => {
   assert.equal(decodeStandardEvent([id("Deposit(address,uint256)"), word(me)], word(5)), null);
   assert.equal(decodeStandardEvent([], "0x"), null);
 });
+
+test("a contract Sourcify holds is verified; unknown, failing or slow leaves the answer open", async () => {
+  const profile = async sourcify => {
+    const calls = [];
+    const answer = ([method, params = []]) => {
+      calls.push(method);
+      if (method === "eth_chainId") return hex(CHAIN);
+      if (method === "eth_syncing") return false;
+      if (method === "eth_getBlockByNumber") return { number: hex(HEAD), hash: word(HEAD + 1), timestamp: hex(NOW / 1000) };
+      if (method === "eth_getBalance") return "0x64";
+      if (method === "eth_getTransactionCount") return "0x1";
+      if (method === "eth_getCode") return params[0].toLowerCase() === target ? "0x6001" : "0x";
+      if (method === "eth_getStorageAt") return word(0);
+      throw new Error(`Unexpected ${method}`);
+    };
+    const chain = { batch: async items => items.map(answer), local: async (...item) => answer(item), pruned: () => false };
+    const family = createAddressesFamily({ chainId: CHAIN, chain, tokens: { list: async () => [], get: async () => null }, now: () => NOW, sourcify,
+      cached: async (_key, _ttl, load) => load(), communityTags: { enrich: async value => value } });
+    return family.answer({ suffix: `addresses/${target}`, params: new URLSearchParams() });
+  };
+  assert.equal((await profile({ summary: async () => ({ name: "Vault" }) })).is_verified, true);
+  assert.equal((await profile({ summary: async () => null })).is_verified, null);
+  assert.equal((await profile({ summary: async () => { throw new Error("down"); } })).is_verified, null);
+  assert.equal((await profile(undefined)).is_verified, null);
+  const started = Date.now();
+  assert.equal((await profile({ summary: () => new Promise(resolve => setTimeout(resolve, 5000, { name: "late" }).unref()) })).is_verified, null);
+  assert.ok(Date.now() - started < 3000, "a slow Sourcify does not hold the profile");
+  // An account is never asked about: Sourcify only knows contracts.
+  let asked = 0;
+  const account = createAddressesFamily({ chainId: CHAIN, now: () => NOW, sourcify: { summary: async () => { asked++; return {}; } }, cached: async (_k, _t, load) => load(),
+    communityTags: { enrich: async value => value }, tokens: { list: async () => [], get: async () => null },
+    chain: { pruned: () => false, local: async () => { throw new Error("unexpected"); }, batch: async items => items.map(([method]) => method === "eth_chainId" ? hex(CHAIN) : method === "eth_syncing" ? false :
+      method === "eth_getBlockByNumber" ? { number: hex(HEAD), hash: word(HEAD + 1), timestamp: hex(NOW / 1000) } : method === "eth_getBalance" ? "0x64" : method === "eth_getTransactionCount" ? "0x1" : method === "eth_getCode" ? "0x" : word(0)) } });
+  assert.equal((await account.answer({ suffix: `addresses/${me}`, params: new URLSearchParams() })).is_verified, null);
+  assert.equal(asked, 0);
+});

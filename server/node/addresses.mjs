@@ -130,7 +130,7 @@ const onlyKnown = (params, names) => [...params.keys()].every(name => names.incl
 export function createAddressesFamily({ chainId, chain, tokens, communityTags, cached, sourcify, now = Date.now }) {
   // A contract whose source Sourcify holds is verified. Unknown there is not "unverified" (another
   // service may hold it), and a slow answer must not hold the page: null in both cases.
-  const verified = async address => {
+  const sourceVerified = async address => {
     if (!sourcify) return null;
     let timer;
     try { return await Promise.race([sourcify.summary(address).then(found => found ? true : null), new Promise(resolve => { timer = setTimeout(resolve, 1500, null); })]); }
@@ -179,7 +179,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     // An account that delegates its code (EIP-7702) stays an account: it is not a token.
     const asset = contract && state.proxy?.type !== "eip7702" ? await tokens.get(address).catch(() => null) : null;
     const token = asset?.address_hash?.toLowerCase() === address.toLowerCase() ? asset : null;
-    const isVerified = contract && state.proxy?.type !== "eip7702" ? await verified(address) : null;
+    const isVerified = contract && state.proxy?.type !== "eip7702" ? await sourceVerified(address) : null;
     // One WETH is one ETH by contract, so its market price is the price of ETH.
     const price = (await known()).find(item => item.address_hash?.toLowerCase() === WETH)?.exchange_rate ?? null;
     const value = {
