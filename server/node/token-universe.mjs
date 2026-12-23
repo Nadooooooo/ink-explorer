@@ -2,7 +2,8 @@
 // price it, or find an address's holdings. See families.mjs for where it is created.
 //
 // Interface (kept stable; other families depend on it):
-//   await universe.list()        -> Token[]   known tokens, most liquid first; never throws (may be [])
+//   await universe.list()        -> Token[]   known tokens, most liquid first; never throws (may be []);
+//                                the same frozen array until something in it changes: copy before editing
 //   await universe.get(address)  -> Token | null   one token, read from the chain when not in the list
 // Token is the index's token object: { address_hash, name, symbol, decimals (string), type
 // ("ERC-20" | "ERC-721" | "ERC-1155"), icon_url, exchange_rate (string USD or null), total_supply
@@ -23,7 +24,7 @@
 //     token only until its contract is read: the contract always wins.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getAddress } from "ethers";
+import { checksum } from "../canonical-feed.mjs";
 import { decodeSymbol } from "../chain-facts.mjs";
 import knownLogos from "../known-logos.json" with { type: "json" };
 
@@ -124,6 +125,8 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
   let tokens = new Map();                // address -> { facts, factsAt, supplyAt, score, seen }
   let markets = new Map(), marketsAt = 0, scanned = 0;
   let refreshing = null, refreshedAt = 0, first = null, restored = null;
+  // The list built from the state above, for all the pages that read it. Whoever changes that state drops it.
+  let built = null;
   const single = new Map(), waiting = new Map();
   let flushing = null, ready;
   const listed = new Promise(resolve => { ready = resolve; });
@@ -169,7 +172,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     const next = readMarkets(await readPools(), chainId);
     // The service has answered with an empty list during its own maintenance: keep what we had.
     if (!next.size && markets.size) throw new Error("Pools answer lost every token");
-    markets = next; marketsAt = now();
+    markets = next; marketsAt = now(); built = null;
   }
 
   /** Counts, block by block, which contracts moved tokens. Each refresh reads only what is new. */
@@ -191,7 +194,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
         if (entry) { entry.score += count; entry.seen = now(); }
         else tokens.set(address, { facts: undefined, factsAt: 0, supplyAt: 0, score: count, seen: now() });
       }
-      scanned = to; from = to + 1;
+      scanned = to; from = to + 1; built = null;
       if (from <= head) await pause(40);  // one large answer at a time: visitors share this process
     }
   }
@@ -206,6 +209,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
       const entry = tokens.get(address);
       entry.facts = value; entry.factsAt = entry.supplyAt = now();
     }
+    built = null;
     // Supplies change; names do not. Prices are divided by them, so they are read with each refresh.
     const known = [...tokens].filter(([address, entry]) => entry.facts && !facts.has(address)).map(([address]) => address);
     const supplies = await calls(known.map(address => [address, READS.supply]));
@@ -213,10 +217,12 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
       const supply = integer(supplies[index]);
       if (supply !== null) Object.assign(tokens.get(address), { facts: { ...tokens.get(address).facts, supply: String(supply) }, supplyAt: now() });
     });
+    built = null;
     if (tokens.size > MAX_TOKENS) {
       const kept = new Set(book);
       const rank = ([address, entry]) => markets.has(address) || kept.has(address) ? Infinity : entry.facts === null ? -1 : entry.score;
       tokens = new Map([...tokens].sort((a, b) => { const x = rank(a), y = rank(b); return x === y ? 0 : y > x ? 1 : -1; }).slice(0, MAX_TOKENS));
+      built = null;
     }
   }
 
@@ -278,7 +284,7 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
     // gives that supply, read within the same refresh, so the division restores the pool's price.
     const supply = facts.supply && facts.decimals !== null ? Number(facts.supply) / 10 ** Number(facts.decimals) : 0;
     const price = market?.valuation && supply > 0 ? plain(market.valuation / supply) : null;
-    return withLogos({ address_hash: getAddress(address), name: facts.name, symbol: facts.symbol, decimals: facts.decimals, type: facts.type,
+    return withLogos({ address_hash: checksum(address), name: facts.name, symbol: facts.symbol, decimals: facts.decimals, type: facts.type,
       icon_url: market?.icon ?? markets.get(address)?.icon ?? null, exchange_rate: price, total_supply: facts.supply, holders_count: null,
       circulating_market_cap: price && market.cap ? plain(market.cap) : null,
       volume_24h: market?.volume > 0 ? plain(market.volume) : market?.volume === 0 ? "0" : null });
@@ -287,9 +293,14 @@ export function createTokenUniverse({ chain, chainId, testnet = false, contractI
   async function list() {
     try {
       await known();
-      return [...tokens].filter(([, entry]) => entry.facts)
+      // Market values are left out once they are old, although nothing else changed.
+      const current = now() - marketsAt < MARKET_LIFE;
+      if (built?.current === current) return built.list;
+      const list = [...tokens].filter(([, entry]) => entry.facts)
         .sort(([a, x], [b, y]) => (markets.get(b)?.liquidity ?? -1) - (markets.get(a)?.liquidity ?? -1) || y.score - x.score || (a < b ? -1 : 1))
-        .map(([address, entry]) => token(address, entry.facts));
+        .map(([address, entry]) => Object.freeze(token(address, entry.facts)));
+      built = { current, list: Object.freeze(list) };
+      return built.list;
     } catch (error) { log(`Token list unavailable: ${error.message}`); return []; }
   }
 
