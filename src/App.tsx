@@ -47,7 +47,6 @@ import {
   TriangleAlert,
   ArrowUp,
   ArrowUpRight,
-  BarChart3,
   Blocks,
   Box,
   Check,
@@ -73,7 +72,6 @@ import {
   X,
   Zap,
   Layers3,
-  TerminalSquare,
   Unplug,
   Download,
   RefreshCw,
@@ -3930,58 +3928,6 @@ function ProtocolRow({ item, mode }: { item: AnyRow; mode: string }) {
           : `${num(item.l2_transaction_gas_limit)} gas`}
       </strong>
     </div>
-  );
-}
-
-function DevelopersPage() {
-  return (
-    <>
-      <PageIntro
-        eyebrow={t("API & STREAM")}
-        title={t("Developer API")}
-        text={t("Read-only explorer routes, live WebSocket events and local node status.")}
-      />
-      <section className="developer-grid">
-        <article>
-          <TerminalSquare />
-          <span>{t("EXPLORER API")}</span>
-          <h2>{t("Chain data")}</h2>
-          <code>{API}/explorer/blocks</code>
-          <code>{API}/explorer/transactions</code>
-          <code>{API}/explorer/tokens</code>
-          <p>{t("Blockscout API v2 data. Responses are cached locally; the last valid response is used during rate limits.")}
-          </p>
-        </article>
-        <article>
-          <Activity />
-          <span>WebSocket</span>
-          <h2>WebSocket</h2>
-          <code>{liveWebSocketUrl}</code>
-          <code>ink-observer.live.v1</code>
-          <code>{API}/live/status</code>
-          <p>{t("New block and node-status messages every two seconds. Frames include sequence IDs and timestamps; clients reconnect automatically.")}
-          </p>
-        </article>
-        <article>
-          <BarChart3 />
-          <span>{t("NODE & STATS")}</span>
-          <h2>{t("Node and charts")}</h2>
-          <code>{API}/network</code>
-          <code>{API}/stats/counters</code>
-          <code>{API}/stats/lines/activeAccounts</code>
-          <p>{t("Current OP-Reth status, Blockscout counters and the time series used on the analytics page.")}
-          </p>
-        </article>
-      </section>
-      <section className="methodology">
-        <span>{t("SECURITY")}</span>
-        <p>
-          {t("Indexed data uses GET and WebSocket. POST /contract-rpc only allows reads and simulations; the server cannot sign or broadcast.").replace("/contract-rpc", `${API}/contract-rpc`)}
-        </p>
-        <p>{t("Your wallet submits a contract transaction only after you confirm it. Keep local node credentials on the server.")}
-        </p>
-      </section>
-    </>
   );
 }
 
