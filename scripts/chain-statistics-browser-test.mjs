@@ -56,7 +56,7 @@ for(const engine of [chromium,webkit]) {
       assert.equal(await value.getAttribute('title'),'59240000','Indexer outage cannot hide a healthy node observation');
       const dictionary=JSON.parse(await readFile('src/locales/'+locale+'.json','utf8'));
       await total.getByRole('button').click();
-      const text=dictionary['Canonical blocks from the local node, including genesis (block 0).'];
+      const text=dictionary['Canonical blocks from our own node, including genesis (block 0).'];
       assert(text);await page.getByText(text,{exact:true}).waitFor();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
       await page.addScriptTag({content:axe.source});
