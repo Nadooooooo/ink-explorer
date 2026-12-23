@@ -55,7 +55,6 @@ html { scroll-padding-block-start: 88px; }
     font-weight: 600;
   }
 
-
   /* Primary content, supporting labels and prose have separate size floors. */
   .block-row, .block-row > div > strong, .block-height :is(button, a:where(.explorer-link)), .protocol-row, .state-row, .holder-row,
   .tx-row, .generic-row, .asset-row, .token-row,
@@ -87,7 +86,7 @@ html { scroll-padding-block-start: 88px; }
   .loading, .search-results > :is(button, a:where(.explorer-link)) small, .health-banner p, .health-banner span,
   .node-note > span, .peer-core > span, .peer-count small, .rpc-community :is(span, small),
   .storage > div:first-child > span, .storage > div:first-child small, .storage > div:last-child,
-  .developer-grid article > span, .developer-grid code, .protocol-row > div > small,
+  .protocol-row > div > small,
   .state-row small, .holder-row small, .definition small, .asset-row > span:nth-child(2) small,
   .nft-item > span, .nft-item > strong, .nft-placeholder small,
   .site-footer :is(p, small, span), .footer-status, .footer-links > span {
@@ -95,8 +94,7 @@ html { scroll-padding-block-start: 88px; }
     line-height: 1.5;
     letter-spacing: 0.02em;
   }
-  .entity-profile p, .nft-facts > p, .methodology p, .node-note p,
-  .developer-grid p, .protocol-note p, .error-state p,
+  .entity-profile p, .nft-facts > p, .methodology p, .node-note p, .protocol-note p, .error-state p,
   .stat-chart p, .analytic-card > p, .rpc-community p { font-size: 14px; line-height: 1.7; }
   header nav :is(button, a:where(.explorer-link)), .panel-head :is(button, a:where(.explorer-link)), .ledger-filters :is(button, a:where(.explorer-link)),
   .pagination :is(button, a:where(.explorer-link)), .pool-filter-status :is(button, a:where(.explorer-link)), .analytics-actions :is(button, a:where(.explorer-link)),

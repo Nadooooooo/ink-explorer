@@ -75,7 +75,6 @@ const groups = [
   ".analytics-counters",
   ".analytics-grid",
   ".stat-chart-grid",
-  ".developer-grid",
   ".contract-grid",
   ".token-hero",
   ".pool-hero",

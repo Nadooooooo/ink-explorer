@@ -2290,50 +2290,6 @@ main > .empty {
   display: inline;
   margin: 0;
 }
-.developer-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border: 1px solid var(--line);
-  border-top: 0;
-  background: var(--paper);
-  margin-bottom: 42px;
-}
-.developer-grid article {
-  padding: 32px;
-  border-inline-end: 1px solid var(--line);
-  min-width: 0;
-}
-.developer-grid article:last-child {
-  border-inline-end: 0;
-}
-.developer-grid svg {
-  width: 22px;
-  color: var(--purple);
-  margin-bottom: 28px;
-}
-.developer-grid article > span {
-  display: block;
-  font: 12px var(--font-mono);
-  letter-spacing: 0.1em;
-  color: var(--purple-deep);
-}
-.developer-grid h2 {
-  font-size: 20px;
-  margin: 7px 0 22px;
-}
-.developer-grid code {
-  display: block;
-  padding: 9px 0;
-  border-top: 1px solid var(--line);
-  font: 12px var(--font-mono);
-  overflow-wrap: anywhere;
-}
-.developer-grid p {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.7;
-  margin: 22px 0 0;
-}
 .code-panel > .empty {
   background: var(--paper);
   color: var(--muted);
@@ -2995,22 +2951,6 @@ main > .empty {
     overflow: visible;
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  .developer-grid {
-    grid-template-columns: 1fr;
-    border-top: 1px solid var(--line);
-    margin-top: 30px;
-  }
-  .developer-grid article {
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--line);
-    padding: 25px;
-  }
-  .developer-grid article:last-child {
-    border-bottom: 0;
-  }
-  .developer-grid svg {
-    margin-bottom: 18px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4577,8 +4517,7 @@ main > .error-state,
 .nft-attributes > div,
 .pool-detail-grid,
 .rpc-community,
-.node-note,
-.developer-grid {
+.node-note {
   overflow: hidden;
   border-color: var(--line);
   border-radius: var(--radius-panel);
@@ -4747,7 +4686,6 @@ main > .error-state,
   box-shadow: none;
   transform: none;
 }
-
 
 .contract-grid,
 .analytics-grid,
@@ -5313,8 +5251,7 @@ main > .error-state,
   .pool-detail-grid,
   .network-detail,
   .rpc-community,
-  .node-note,
-  .developer-grid {
+  .node-note {
     border-radius: var(--radius-panel);
   }
 

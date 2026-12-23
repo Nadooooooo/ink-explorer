@@ -370,7 +370,7 @@ html:lang(ar) { --font-mono:"DM Mono", Arial, sans-serif; }
 html[dir="rtl"] body *:not(.mono, code, pre, .mono *, code *, pre *) { letter-spacing:0 !important; }
 
 /* The small line above a title has one style on every page and every screen. */
-html :is(.page-intro > div, .detail-header, .section-title, .section-title > div, .methodology, .health-banner > div > div, .peer-core, .rpc-community > div > div, .storage > div:first-child, .pool-hero > div, .pool-detail-grid article, .developer-grid article) > span:first-child:not(.status) { font:500 12px/1.5 var(--font-mono); letter-spacing:.15em; }
+html :is(.page-intro > div, .detail-header, .section-title, .section-title > div, .methodology, .health-banner > div > div, .peer-core, .rpc-community > div > div, .storage > div:first-child, .pool-hero > div, .pool-detail-grid article) > span:first-child:not(.status) { font:500 12px/1.5 var(--font-mono); letter-spacing:.15em; }
 /* These scripts join their letters under one line: spacing would cut it. */
 html:is(:lang(hi), :lang(bn)) body :not(.mono, code, pre, .mono *, code *, pre *) { letter-spacing:normal !important; }
 @media (max-width:1100px), (pointer:coarse) {
