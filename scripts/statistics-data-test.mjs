@@ -28,8 +28,8 @@ test('Malformed, empty and duplicate counter collections cannot replace a valid 
  for(const value of [null,[],{}, {counters:null},{counters:{}},{counters:[]},{counters:[null]},{counters:[counter,counter]},{counters:[{...counter,title:7}]}])assert.throws(()=>normalizeCounters(value),/invalidApiResponse/);
 });
 test('Oracle prices keep wei precision and reject misleading coercions or fallback values',()=>{
- const source={gas_price_updated_at:'2026-10-18T00:00:00Z',gas_prices:{slow:{wei:'1',time:0},average:{wei:'',price:50,time:-1},fast:{price:0,time:null}}};
- assert.deepEqual(normalizeGasOracle(source).estimates,{slow:{gwei:1e-9,seconds:0},average:{gwei:null,seconds:null},fast:{gwei:0,seconds:null}});
+ const source={gas_price_updated_at:'2026-10-18T00:00:00Z',gas_prices:{slow:{wei:'1',priority_fee_wei:'0'},average:{wei:'',price:50,priority_fee_wei:'-1'},fast:{price:0}}};
+ assert.deepEqual(normalizeGasOracle(source).estimates,{slow:{gwei:1e-9,tip:0},average:{gwei:null,tip:null},fast:{gwei:0,tip:null}});
  assert.equal(normalizeGasOracle({...source,gas_prices:{slow:{wei:'1.5',price:10}}}).estimates.slow.gwei,null);
  for(const value of [null,{}, {...source,gas_prices:null},{...source,gas_price_updated_at:'yesterday'}])assert.throws(()=>normalizeGasOracle(value),/invalidApiResponse/);
 });

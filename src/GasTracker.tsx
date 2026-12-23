@@ -36,7 +36,7 @@ export default function GasTracker(props: ExplorerPageProps) {
     {oracle.error && <span className="sr-only" role="status">{t("Data source unavailable")}</span>}
     <section className="gas-estimates" aria-busy={oracle.pending&&!oracle.lastData}>{(["slow","average","fast"] as const).map(speed=>{
       const estimate=stats?.estimates[speed];
-      return <article key={speed}><span>{t(speed)}</span><strong>{estimated(estimate?.gwei,9)}{estimate?.gwei!=null && <small> Gwei</small>}</strong><span>{t("Estimated inclusion")} · <bdi dir="ltr">{estimated(estimate?.seconds)}{estimate?.seconds!=null && ` ${t("s")}`}</bdi></span></article>;
+      return <article key={speed}><span>{t(speed)}</span><strong>{estimated(estimate?.gwei,9)}{estimate?.gwei!=null && <small> Gwei</small>}</strong><span>{t("Priority fee")} · <bdi dir="ltr">{estimated(estimate?.tip,9)}{estimate?.tip!=null && " Gwei"}</bdi></span></article>;
     })}</section>
     <section className="stat-chart-grid gas-chart-grid">{[["averageGasPrice","Gas price history","Gwei"],["networkUtilization","Network utilization","%"],["averageGasLimit","Average gas limit",""],["gasUsedGrowth","Total gas usage",""]].map(([metric,title,unit])=><div key={metric}>{props.chart(metric,t(title),unit)}</div>)}</section>
   </div>;

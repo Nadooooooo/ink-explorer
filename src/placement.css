@@ -100,7 +100,7 @@
   .home-overview .home-chart-slot { min-height:128px; }
   .home-overview .chart-head { display:flex; align-items:baseline; gap:8px; }
   .home-overview .chart-head > div:first-child strong { font-size:23px; }
-  .home-overview .chart-head > div:last-child { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; }
+  .home-overview .chart-head > div:last-child { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:flex-end; gap:4px; }
   .home-feed-tabs { border:0; padding:0; background:transparent; gap:8px; border-radius:0; margin-bottom:8px; }
   .home-feed-tabs > button { background:var(--surface-panel); border:1px solid var(--line); }
   .statistics-page .stats-essential article > strong { font-size:17px; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; margin-top:4px; }

@@ -41,7 +41,7 @@ import {createStateBalances} from './state-balances.mjs';
 import { createIndexSource, IndexUnavailableError, USER_AGENT } from "./index-source.mjs";
 import { createChainReader } from "./chain-reader.mjs";
 import { createFamilies } from "./node/families.mjs";
-import { ChainUnavailableError } from "./node/chain-scan.mjs";
+import { fromOwnNode, NODE_RETRY_SECONDS, publicFailure } from "./public-failure.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -822,6 +822,14 @@ const nodeDependencies = {
 const nodeFamilies = createFamilies(nodeDependencies);
 const nodeTransactions = nodeFamilies.families.find(family => family.name === "transactions");
 
+// The public answer names the failure only; its cause goes to our log, once a minute at most.
+let failureReportedAt = 0;
+function reportFailure(error) {
+  if (Date.now() - failureReportedAt < 60_000) return;
+  failureReportedAt = Date.now();
+  console.error("Request failed:", error instanceof Error ? error.message : error);
+}
+
 const server = http.createServer((req, res) => responseFreshness.run({ at: Infinity, stale: false }, async () => {
   let url;
   try {
@@ -872,7 +880,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         const observation=await currentAddressBalance(address);
         if(!res.destroyed)return json(res,200,observation,{'x-ink-data-status':'fresh','x-ink-data-fetched-at':observation.observedAt});
       } catch {
-        if(!res.destroyed)return json(res,503,{error:'Data source unavailable'},{'retry-after':'1'});
+        if(!res.destroyed)return json(res,503,{error:'nodeUnavailable'},{'retry-after':String(NODE_RETRY_SECONDS)});
       }
       return;
     }
@@ -964,7 +972,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         }});
         // Closed index, or credits to keep: every filter of this search can also be read from the chain.
         const fromChain=()=>queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,
-          chain:options=>nodeTransactions.search({...options,archive:receiptArchive,signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))})});
+          chain:options=>fromOwnNode(()=>nodeTransactions.search({...options,archive:receiptArchive,signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))}))});
         const {source="indexed",...result}=indexSource.usable(`${explorerApi}/advanced-filters`,{optional:true}) ? await indexed().catch(error=>{
           if(error instanceof IndexUnavailableError || error instanceof UpstreamHttpError && error.status>=500)return fromChain();
           throw error;
@@ -973,9 +981,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         return json(res,200,{...result,meta:{chainId,source,scope:"parent-transactions",sampledAt:new Date().toISOString()}},{"cache-control":"no-store"});
       } catch(error) {
         if(error instanceof ParentSourceBusyError)return json(res,429,{error:error.message},{'retry-after':String(error.retryAfter)});
-        if(error?.name==='AbortError' || error?.name==='TimeoutError' || /search timed out/.test(error.message))return json(res,504,{error:"Transaction search timed out"});
-        // A message key of the site: the page says what is missing, in the reader's language.
-        if(error instanceof ChainUnavailableError)return json(res,503,{error:error.message});
+        if(Date.now()>=deadline || error?.name==='AbortError' || error?.name==='TimeoutError' || /search timed out/.test(error.message))return json(res,504,{error:"Transaction search timed out"});
         if(/Invalid cursor|Invalid status|Unsupported transaction|Use token|Invalid activity|selector|address|date|amount|relation/.test(error.message))return json(res,400,{error:error.message});
         throw error;
       } finally {transactionQueryBudget.active--;}
@@ -996,7 +1002,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       const family = nodeFamilies.find(suffix);
       const fromNode = async error => {
         if (!family) return undefined;
-        const value = await family.answer({ suffix, params: new URLSearchParams(url.search), error, signal: AbortSignal.timeout(15000) });
+        const value = await fromOwnNode(() => family.answer({ suffix, params: new URLSearchParams(url.search), error, signal: AbortSignal.timeout(15000) }));
         if (value === undefined || res.destroyed) return undefined;
         json(res, 200, value, { "x-ink-data-status": "fresh", "x-ink-data-fetched-at": new Date().toISOString() });
         return true;
@@ -1120,7 +1126,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       return json(
         res,
         200,
-        withLogos(await chainFacts.tokenSymbols(await searchEverywhere(query, AbortSignal.timeout(15000)))),
+        withLogos(await chainFacts.tokenSymbols(await fromOwnNode(() => searchEverywhere(query, AbortSignal.timeout(15000))))),
       );
     }
     if (url.pathname.startsWith("/api/"))
@@ -1148,16 +1154,9 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
     if (!(await staticFile(url.pathname, req, res, url)))
       json(res, 404, { error: "Not found" });
   } catch (error) {
-    // The index answered: this record does not exist. That is not an outage.
-    if (error instanceof UpstreamHttpError && error.status === 404) return json(res, 404, { error: "Not found" });
-    // The index refused the request itself: trying again would not help.
-    if (error instanceof UpstreamHttpError && error.status === 422) return json(res, 400, { error: "Invalid parameters or cursor." });
-    // The index is closed and only it knows this answer. The page says so in its own words
-    // (`indexUnavailable` is a message key); no Retry-After, so that "Retry" asks at once.
-    if (error instanceof IndexUnavailableError) return json(res, 503, { error: "indexUnavailable", reason: error.reason });
-    json(res, 502, {
-      error: error instanceof Error ? error.message : "Upstream unavailable",
-    });
+    const failure = publicFailure(error);
+    if (failure.status === 502) reportFailure(error);
+    json(res, failure.status, failure.body, failure.headers);
   }
 }));
 

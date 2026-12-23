@@ -14,6 +14,8 @@ let pageGeneration = 0;
 // A page may have several polling components. Share the server's cooldown so
 // their timers cannot hammer a throttled API. Keep service errors per resource.
 const cooldowns = new Map<string, number>();
+// What the refused request said. A second look during the pause repeats it, not a vaguer message.
+const refusals = new Map<string, string>();
 function requestScope(url: string) {
   const parsed = new URL(url, typeof location === "undefined" ? "http://localhost" : location.href);
   return parsed.origin + (parsed.pathname.startsWith("/testnet/api/") ? "/testnet/api/" : "/api/");
@@ -100,8 +102,8 @@ export async function requestJson<T = any>(
   const readOnly = ["GET", "HEAD"].includes((init.method || "GET").toUpperCase());
   const scope = requestScope(url);
   const now = Date.now();
-  for (const [key, until] of cooldowns) if (until <= now) cooldowns.delete(key);
-  if (readOnly && ((cooldowns.get(scope) || 0) > now || (cooldowns.get(url) || 0) > now)) throw new Error("Data source unavailable");
+  for (const [key, until] of cooldowns) if (until <= now) { cooldowns.delete(key); refusals.delete(key); }
+  if (readOnly && ((cooldowns.get(scope) || 0) > now || (cooldowns.get(url) || 0) > now)) throw new Error(refusals.get(url) || "Data source unavailable");
   const sequence = ++requestSequence;
   const generation = pageGeneration;
   resourceRequests.set(url, sequence);
@@ -132,6 +134,7 @@ export async function requestJson<T = any>(
         const reason = noteIndexRefusal(url, value?.reason);
         throw Object.assign(problem, { passing: reason === "busy" ? true : "index", reason });
       }
+      if (problem.message === "nodeUnavailable" && cooldowns.has(url)) refusals.set(url, problem.message);
       throw Object.assign(problem, { passing: problem.message !== "recordNotFound" && (response.status === 429 || response.status >= 500) },
         Number.isFinite(value?.retryAfter) ? { retryAfter: value.retryAfter } : {});
     }

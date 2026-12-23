@@ -6,7 +6,7 @@ import { requestJson } from "./api-request";
 import { ExplorerLink } from "./ExplorerLink";
 import { Info } from "./Info";
 import { observePageResource } from "./page-resource";
-import { StatisticsRetry } from "./StatisticsRetry";
+import ErrorState from "./ErrorState";
 import type { Locale } from "./i18n";
 import { readUsageReport, usageKinds, usageRanges, usageScale, usageShare, usageSlots, type UsageKind, type UsageRange, type UsageReport, type UsageRow } from "./usage-data";
 
@@ -84,13 +84,13 @@ function UsageTop({ title, rows, label, code = false, locale, t }: { title: stri
 }
 
 export default function Usage({ t, locale }: { t: Translate; locale: Locale }) {
-  const [range, setRange] = useState<UsageRange>("24h"), [report, setReport] = useState<UsageReport>(), [error, setError] = useState(""), [pending, setPending] = useState(true), [retry, setRetry] = useState(0);
+  const [range, setRange] = useState<UsageRange>("24h"), [report, setReport] = useState<UsageReport>(), [error, setError] = useState(""), [retry, setRetry] = useState(0);
   useEffect(() => observePageResource({
     interval: 15_000,
-    onStart: () => setPending(true),
+    onStart: () => {},
     load: async signal => readUsageReport(await requestJson(`${API}/usage?range=${range}`, { signal }, 12_000), range),
-    onValue: value => { setReport(value); setError(""); setPending(false); },
-    onError: problem => { setError(t(problem instanceof Error ? problem.message : "Data source unavailable")); setPending(false); },
+    onValue: value => { setReport(value); setError(""); },
+    onError: problem => { setError(t(problem instanceof Error ? problem.message : "Data source unavailable")); },
   }), [range, retry]);
   // Figures of the previous range stay while the next one loads, never under its name once it failed.
   const data = error && report?.range !== range ? undefined : report;
@@ -113,9 +113,9 @@ export default function Usage({ t, locale }: { t: Translate; locale: Locale }) {
       <label className="chart-range"><span className="sr-only">{t("chartTimeframe")}</span><select value={range} onChange={event => setRange(event.target.value as UsageRange)}>{usageRanges.map(value => <option key={value} value={value}>{t(rangeLabels[value])}</option>)}</select><ChevronDown size={14} aria-hidden="true"/></label>
       <p className="usage-now" aria-hidden={!report || undefined}><span>{fill("usageNow", { count: number.format(report?.live.requestsLastMinute ?? 0) })}</span><span>{fill("usageLive", { count: number.format(report?.live.connections ?? 0) })}</span></p>
     </div>
-    {error && <div className="counter-source-state" role="status"><span>{error}</span><StatisticsRetry label={t("retry")} pending={pending} onRetry={() => setRetry(value => value + 1)}/></div>}
-    <div className="usage-results" data-updating={Boolean(data && data.range !== range) || undefined} aria-busy={!data && !error}>
-      <section className="stats-counters" aria-label={t("usageTitle")}>{tiles.map(([label, value, help], index) => <article key={label} className={index ? "" : "featured-counter"}><div><span>{t(label)}</span>{help && <Info label={t(label)}>{help}</Info>}</div><strong><span>{value ?? (error ? "—" : waiting)}</span></strong></article>)}</section>
+    {error && <ErrorState t={t} error={error} onRetry={() => { setError(""); setRetry(value => value + 1); }}/>}
+    {(data || !error) && <div className="usage-results" data-updating={Boolean(data && data.range !== range) || undefined} aria-busy={!data && !error}>
+      <section className="stats-counters" aria-label={t("usageTitle")}>{tiles.map(([label, value, help], index) => <article key={label} className={index ? "" : "featured-counter"}><div><span>{t(label)}</span>{help && <Info label={t(label)}>{help}</Info>}</div><strong><span>{value ?? waiting}</span></strong></article>)}</section>
       {data && (data.points.some(point => point.requests) ? <UsageChart data={data} t={t} locale={locale}/> : <section className="usage-panel"><p className="usage-empty">{t("usageEmpty")}</p></section>)}
       {data && <div className="usage-tops">
         <UsageTop title={t("usageMethods")} rows={data.top.methods} code label={name => name === "other" ? t("Other") : name} locale={locale} t={t}/>
@@ -128,6 +128,6 @@ export default function Usage({ t, locale }: { t: Translate; locale: Locale }) {
         {data.period.service > 0 && <p>{fill("usageService", { share: percent.format(usageShare(data.period.service, data.period.requests)) })}</p>}
         <p>{t("usageNotesCount")}</p><p>{t("usageNotesPrivacy")}</p>
       </section>}
-    </div>
+    </div>}
   </div>;
 }

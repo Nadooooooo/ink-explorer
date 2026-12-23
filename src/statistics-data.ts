@@ -6,7 +6,7 @@ export const STATISTICS_INTERVAL=30_000;
 export const STATISTICS_MAX_AGE=90_000;
 export type Counter={id:string;title:string;description:string;units?:string;value:string|number|null};
 export type Counters={counters:Counter[]};
-export type GasEstimate={gwei:number|null;seconds:number|null};
+export type GasEstimate={gwei:number|null;tip:number|null};
 export type GasOracle={updatedAt:string;estimates:Record<'slow'|'average'|'fast',GasEstimate>};
 export type CurrentSnapshot<T>={data:T;expiresAt:number};
 const object=(value:unknown):value is Record<string,any>=>!!value&&typeof value==='object'&&!Array.isArray(value);
@@ -37,8 +37,8 @@ export function normalizeGasOracle(value:unknown):GasOracle {
     const raw=value.gas_prices[speed];
     const hasWei=object(raw)&&raw.wei!=null;
     const price=hasWei&&!/^\d+$/.test(String(raw.wei))?null:object(raw)?statisticNumber(hasWei?raw.wei:raw.price):statisticNumber(raw);
-    const time=object(raw)?statisticNumber(raw.time):null;
-    return [speed,{gwei:price===null?null:object(raw)&&raw.wei!=null?price/1e9:price,seconds:time===null?null:time/1000}];
+    const tip=object(raw)&&/^\d+$/.test(String(raw.priority_fee_wei))?statisticNumber(raw.priority_fee_wei):null;
+    return [speed,{gwei:price===null?null:object(raw)&&raw.wei!=null?price/1e9:price,tip:tip===null?null:tip/1e9}];
   })) as GasOracle['estimates'];
   return {updatedAt:value.gas_price_updated_at,estimates};
 }

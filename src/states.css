@@ -5,10 +5,14 @@
 .error-state.index-closed > div { max-width:58ch; }
 .error-state.index-closed strong { font-size:16px; }
 .error-state.index-closed:not(.compact) p { font-size:14px; line-height:1.6; }
-main .error-state.index-closed:not(.compact) { min-height:260px; }
+main .error-state.index-closed:not(.compact) { min-height:260px; align-content:center; }
+.error-state.index-closed .index-look { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:14px; }
+.error-state.index-closed .index-look button { margin:0; }
+.error-state.index-closed small { color:var(--muted); font-size:12px; line-height:1.5; }
 
 /* The next sections of the same page say it in one line. */
 main .error-state.index-closed.compact { min-height:0; padding:12px 16px; flex-flow:row nowrap; justify-content:flex-start; gap:12px; text-align:start; }
+.error-state.index-closed.compact small { display:block; }
 .error-state.index-closed.compact > svg { width:20px; height:20px; }
 .error-state.index-closed.compact p { flex:1 1 auto; min-width:0; margin:0; font-size:13px; line-height:1.5; }
 .error-state.index-closed button { border-color:var(--line); color:var(--purple); }
@@ -34,7 +38,9 @@ main .error-state.index-closed.compact { min-height:0; padding:12px 16px; flex-f
 .site-footer .footer-sources > svg { flex:none; width:16px; height:16px; }
 .site-footer .footer-sources > p { margin:0; font-size:12px; line-height:1.6; }
 .site-footer .footer-sources a { display:inline; min-height:0; font-size:inherit; text-decoration:underline; text-underline-offset:3px; }
+@media (min-width:761px) { main .error-state.index-closed:not(.compact) { align-items:flex-start; } }
 @media (max-width:760px) {
+  .error-state.index-closed .index-look { justify-content:center; }
   .data-sources { padding:18px; }
   .data-sources dl > div { grid-template-columns:1fr; }
   .data-sources dd { flex-wrap:wrap; gap:10px; }

@@ -555,7 +555,7 @@ main {
 }
 .chart-head > div:first-child strong {
   font-size: 42px;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.02em;
 }
 .chart-head > div:first-child span {
   display: block;
@@ -3819,7 +3819,7 @@ main > .empty {
   padding: 13px 20px;
   cursor: pointer;
 }
-.search-results {
+.search-results:has(> :is(.loading, .empty, .error-state)) {
   min-height: clamp(280px, calc(60vh - 132px), 520px);
 }
 .search-results > :is(button, a:where(.explorer-link)):hover {

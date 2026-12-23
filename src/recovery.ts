@@ -5,7 +5,7 @@ import { indexMayAnswer } from "./data-sources.ts";
 // "index" is the third case: the index is closed to this explorer, for hours maybe.
 // The page may ask again, but only once the API says that the index could answer.
 export type Passing = boolean | "index";
-const passingMessages = new Set(["Data source unavailable", "requestTimeout", "apiConnectionFailed"]);
+const passingMessages = new Set(["Data source unavailable", "nodeUnavailable", "requestTimeout", "apiConnectionFailed"]);
 export function isPassing(error: unknown): Passing {
   if (!(error instanceof Error)) return false;
   return (error as Error & { passing?: Passing }).passing ?? passingMessages.has(error.message);
