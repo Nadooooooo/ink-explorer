@@ -1,6 +1,8 @@
 import { Interface, id, zeroPadValue, ZeroAddress } from "ethers";
 import { nodeReadiness } from "./node-readiness.mjs";
 import { clientAddress } from "./client-address.mjs";
+import { IndexUnavailableError } from "./index-source.mjs";
+import { readRecentLogs } from "./node/addresses.mjs";
 
 export const approvalTopics = [id("Approval(address,address,uint256)"), id("ApprovalForAll(address,address,bool)")];
 const address = /^0x[\da-f]{40}$/i;
@@ -50,7 +52,16 @@ class HistoryBusyError extends Error {
   constructor(until) { super("approvalIndexBusy"); this.retryAfter = Math.max(1, Math.ceil((until - Date.now()) / 1000)); }
 }
 
-export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filtersUrl, send, browserOrigin, fetcher = fetch }) {
+// Permit2 has the same address on every chain and holds most of the allowances given to modern apps.
+const PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3";
+const KNOWN_TOKENS = 100, KNOWN_SPENDERS = 10, SPENDER_BLOCKS = 2000;
+
+/**
+ * `indexSource` (index-source.mjs) is the only door to the index: it holds the key, the credits and the
+ * closure. `chain` (chain-reader.mjs) and `knownTokens` let the node answer in part while it is closed.
+ */
+export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filtersUrl, send, browserOrigin, fetcher = fetch, indexSource, chain, knownTokens = async () => [] }) {
+  const askIndex = (url, init) => indexSource ? indexSource.fetch(String(url), init) : fetcher(url, init);
   const rates = new Map(), history = new Map();
   let indexBlockedUntil = 0, indexQueue = Promise.resolve();
   const call = async (url, method, params) => {
@@ -80,7 +91,7 @@ export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filters
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new Error("Data source unavailable");
       try {
-        const response = await fetcher(url, { signal: AbortSignal.timeout(Math.min(15000, remaining)), headers: { accept: "application/json" } });
+        const response = await askIndex(url, { signal: AbortSignal.timeout(Math.min(15000, remaining)), headers: { accept: "application/json" } });
         if (response.status === 429) {
           const reset = Number(response.headers.get("x-ratelimit-reset"));
           indexBlockedUntil = Date.now() + (Number.isFinite(reset) && reset > 0 ? Math.min(reset, 3600000) : 60000);
@@ -117,7 +128,7 @@ export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filters
     for (let page = 0; page < 4; page++) {
       const url = new URL(filtersUrl);
       for (const [key, value] of Object.entries({ methods: directMethods.join(","), from_address_hashes_to_include: owner, ...cursor })) url.searchParams.set(key, value == null ? "null" : String(value));
-      const response = await fetcher(url, { signal: AbortSignal.timeout(40000), headers: { accept: "application/json" } });
+      const response = await askIndex(url, { signal: AbortSignal.timeout(40000), headers: { accept: "application/json" } });
       if (!response.ok) throw busy;
       const data = await response.json();
       if (!Array.isArray(data?.items)) throw busy;
@@ -142,6 +153,55 @@ export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filters
       if (!previous || event.block > previous.block || event.block === previous.block && event.logIndex > previous.logIndex) unique.set(event.key, event);
     }));
     return { chainId, owner, items: [...unique.values()], from: 0, through: head, snapshot: head, next: null, complete: false, partial: true, retryAfter: busy.retryAfter, source: "owner-transactions" };
+  };
+  // The contracts that received the most ERC-20 approvals lately, as our node saw them: an owner's older
+  // allowance most likely went to one of them. Shared by every owner for ten minutes.
+  let spenders = { until: 0, value: null };
+  const usualSpenders = head => {
+    if (spenders.until > Date.now()) return spenders.value;
+    const value = chain.local("eth_getLogs", [{ topics: [approvalTopics[0]], fromBlock: `0x${Math.max(0, head - SPENDER_BLOCKS + 1).toString(16)}`, toBlock: `0x${head.toString(16)}` }]).then(found => {
+      const uses = new Map();
+      for (const log of Array.isArray(found) ? found : []) {
+        const spender = log?.topics?.length === 3 && topicAddress(log.topics[2]);
+        if (spender && spender !== PERMIT2 && spender !== ZeroAddress) uses.set(spender, (uses.get(spender) || 0) + 1);
+      }
+      return [PERMIT2, ...[...uses].sort((a, b) => b[1] - a[1]).slice(0, KNOWN_SPENDERS - 1).map(([spender]) => spender)];
+    }).catch(() => [PERMIT2]);
+    spenders = { until: Date.now() + 600000, value };
+    return value;
+  };
+  // Without the index, what the chain itself still states: the approvals of the last blocks our node
+  // keeps, and the allowances in force between known tokens and usual spenders. Never a full history.
+  const fromNode = async (owner, selected) => {
+    const head = Number(BigInt(selected.block.number)), unique = new Map();
+    let before = null, recent, pages = 0;
+    do {
+      recent = await readRecentLogs(chain, { head, before, limit: 500, filters: [{ topics: [approvalTopics, zeroPadValue(owner, 32)] }] });
+      for (const row of recent?.logs || []) {
+        let event;
+        // A contract may reuse the signature in its own way: such an event states no permission.
+        try { event = decodeApproval({ address: row.address, topics: row.topics, data: row.data, blockNumber: row.block, logIndex: row.index, transactionHash: row.hash }, owner, 0, head); } catch { continue; }
+        if (!unique.has(event.key)) unique.set(event.key, event);
+      }
+      before = recent?.next && { block: recent.next.block_number, index: recent.next.index };
+    } while (before && ++pages < 4);
+    const tokens = (await knownTokens().catch(() => [])).slice(0, KNOWN_TOKENS), targets = tokens.length ? await usualSpenders(head) : [];
+    const pairs = tokens.flatMap(token => targets.map(spender => ({ token: token.address_hash.toLowerCase(), spender })));
+    let unread = 0;
+    for (let start = 0; start < pairs.length; start += 250) {
+      const part = pairs.slice(start, start + 250);
+      const answers = await chain.batch(part.map(pair => ["eth_call", [{ to: pair.token, data: abi.encodeFunctionData("allowance", [owner.toLowerCase(), pair.spender]), gas: "0x7a120" }, selected.block.number]]));
+      part.forEach((pair, index) => {
+        if (!word.test(answers[index])) { unread++; return; }
+        const key = `erc20:${pair.token}:${pair.spender}`;
+        // The block that granted an allowance found this way is unknown, and said to be so.
+        if (BigInt(answers[index]) > 0n && !unique.has(key)) unique.set(key, { key, kind: "erc20", ...pair, block: null, logIndex: null, transactionHash: null });
+      });
+    }
+    // Reading stopped early on an account that approves without pause: the window starts where it stopped.
+    const from = recent ? before ? before.block + 1 : recent.from : null;
+    return { chainId, owner, items: [...unique.values()], from: 0, through: head, snapshot: head, next: null, complete: false, partial: true, source: "node",
+      window: recent && { from_block: from, to_block: head, blocks: head - from + 1 }, pairs: { tokens: tokens.length, spenders: targets.length, checked: pairs.length - unread } };
   };
   // Reloads and simultaneous visitors share one answer for a minute. Its
   // snapshot block is returned with it, and current state is always read live.
@@ -181,6 +241,7 @@ export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filters
       for (const topic of approvalTopics) {
         try { groups.push(await logs(owner, from, to, topic, deadline)); }
         catch (error) {
+          if (error instanceof IndexUnavailableError && chain && selected.source === "local" && !from && snapshot === head) return await fromNode(owner, selected);
           if (!(error instanceof HistoryBusyError) || !filtersUrl || from || snapshot !== head) throw error;
           return await direct(owner, selected, error).catch(() => { throw error; });
         }
@@ -258,6 +319,8 @@ export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filters
     } catch (error) {
       // 503 and not 429: the browser pauses every API call of the site after a 429.
       if (error instanceof HistoryBusyError) return send(res, 503, { error: error.message, retryAfter: error.retryAfter }, { "cache-control": "no-store", "retry-after": String(error.retryAfter) });
+      // `indexUnavailable` is a message key, as everywhere else in the API.
+      if (error instanceof IndexUnavailableError) return send(res, 503, { error: error.message, reason: error.reason }, { "cache-control": "no-store" });
       return send(res, /^Invalid/.test(error.message) ? 400 : 502, { error: error.message }, { "cache-control": "no-store" });
     }
   };
