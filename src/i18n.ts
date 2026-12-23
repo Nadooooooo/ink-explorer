@@ -736,11 +736,11 @@ const translations: Record<Exclude<Locale, "en">, Messages> = {
     menu: "Abrir navegação",
     readingChain: "Lendo a rede",
     rollupBehind: "Validação L1 atrasada",
-    rollupBehindNote: "Há novos blocos, mas a validação independente do Ethereum está atrasada ou indisponível. As alturas seguras e finalizadas são apresentadas separadamente.",
+    rollupBehindNote: "Há novos blocos, mas a validação independente do Ethereum está atrasada ou indisponível. As alturas seguras e finalizadas são exibidas separadamente.",
     l1Processed: "L1 processado",
     balanceNodeSource: "Fonte · nó local",
-    requestTimeout: "O pedido excedeu o tempo de espera. Tente novamente.",
-    apiConnectionFailed: "Não foi possível ligar à API. Verifique a ligação e tente novamente.",
+    requestTimeout: "A solicitação excedeu o tempo limite. Tente novamente.",
+    apiConnectionFailed: "Não foi possível conectar à API. Verifique sua conexão e tente novamente.",
     invalidApiResponse: "A resposta da API é inválida. Tente novamente.",
     unavailable: "Dados temporariamente indisponíveis",
     retry: "Tentar novamente",
@@ -1295,7 +1295,7 @@ const footerCopy: Record<Locale, string> = {
   "en": "Your explorer dedicated to the Ink blockchain.",
   "fr": "Votre explorateur dédié à la blockchain Ink.",
   "es": "Tu explorador dedicado a la blockchain Ink.",
-  "pt": "O seu explorador dedicado à blockchain Ink.",
+  "pt": "Seu explorador dedicado à blockchain Ink.",
   "zh": "专为 Ink 区块链打造的浏览器。",
   "ja": "Ink ブロックチェーン専用のエクスプローラー。",
   "ru": "Ваш обозреватель блокчейна Ink.",
@@ -1798,7 +1798,7 @@ const mobileCopy: Record<Locale, Messages> = {
 };
 
 const reconnectingCopy: Record<Locale, string> = {
-  en: "Reconnecting", fr: "Reconnexion", es: "Reconectando", pt: "A reconectar", zh: "重新连接中",
+  en: "Reconnecting", fr: "Reconnexion", es: "Reconectando", pt: "Reconectando", zh: "重新连接中",
   hi: "फिर से जुड़ रहा है", ar: "إعادة الاتصال", bn: "আবার সংযোগ হচ্ছে", ru: "Переподключение", ja: "再接続中",
 };
 const blockFeeNotes: Record<Locale, string> = {
@@ -1818,7 +1818,7 @@ const blockIndexingCopy: Record<Locale, Messages> = {
   en: { blockIndexingTitle: "Block details are being indexed", blockTransactionsIndexingTitle: "Block transactions are being indexed", blockIndexingDescription: "The local node has this block. Its indexed details are not ready yet. We check again automatically for up to 90 seconds.", blockTransactionsIndexingDescription: "The transaction list for this block is not ready yet. We check again automatically for up to 90 seconds.", blockIndexingPaused: "Indexing is taking longer than expected. Automatic checks have paused. You can try again without leaving this page." },
   fr: { blockIndexingTitle: "Détails du bloc en cours d’indexation", blockTransactionsIndexingTitle: "Transactions du bloc en cours d’indexation", blockIndexingDescription: "Le nœud local possède ce bloc. Ses détails indexés ne sont pas encore disponibles. Nous réessayons automatiquement pendant 90 secondes maximum.", blockTransactionsIndexingDescription: "La liste des transactions de ce bloc n’est pas encore disponible. Nous réessayons automatiquement pendant 90 secondes maximum.", blockIndexingPaused: "L’indexation prend plus de temps que prévu. Les vérifications automatiques sont suspendues. Vous pouvez réessayer sans quitter cette page." },
   es: { blockIndexingTitle: "Se están indexando los detalles del bloque", blockTransactionsIndexingTitle: "Se están indexando las transacciones del bloque", blockIndexingDescription: "El nodo local tiene este bloque. Sus detalles indexados aún no están disponibles. Volvemos a comprobarlo automáticamente durante un máximo de 90 segundos.", blockTransactionsIndexingDescription: "La lista de transacciones de este bloque aún no está disponible. Volvemos a comprobarlo automáticamente durante un máximo de 90 segundos.", blockIndexingPaused: "La indexación tarda más de lo esperado. Las comprobaciones automáticas están en pausa. Puedes reintentarlo sin salir de esta página." },
-  pt: { blockIndexingTitle: "Os detalhes do bloco estão a ser indexados", blockTransactionsIndexingTitle: "As transações do bloco estão a ser indexadas", blockIndexingDescription: "O nó local tem este bloco. Os detalhes indexados ainda não estão disponíveis. Verificamos novamente de forma automática durante até 90 segundos.", blockTransactionsIndexingDescription: "A lista de transações deste bloco ainda não está disponível. Verificamos novamente de forma automática durante até 90 segundos.", blockIndexingPaused: "A indexação está a demorar mais do que o esperado. As verificações automáticas foram suspensas. Pode tentar novamente sem sair desta página." },
+  pt: { blockIndexingTitle: "Os detalhes do bloco estão sendo indexados", blockTransactionsIndexingTitle: "As transações do bloco estão sendo indexadas", blockIndexingDescription: "O nó local tem este bloco. Os detalhes indexados ainda não estão disponíveis. Verificamos novamente de forma automática por até 90 segundos.", blockTransactionsIndexingDescription: "A lista de transações deste bloco ainda não está disponível. Verificamos novamente de forma automática durante até 90 segundos.", blockIndexingPaused: "A indexação está demorando mais do que o esperado. As verificações automáticas foram suspensas. Você pode tentar novamente sem sair desta página." },
   zh: { blockIndexingTitle: "正在索引区块详情", blockTransactionsIndexingTitle: "正在索引区块交易", blockIndexingDescription: "本地节点已有此区块。索引详情尚未就绪。我们将自动重试，最长持续 90 秒。", blockTransactionsIndexingDescription: "此区块的交易列表尚未就绪。我们将自动重试，最长持续 90 秒。", blockIndexingPaused: "索引耗时超出预期。自动检查已暂停。您可以留在此页面重试。" },
   hi: { blockIndexingTitle: "ब्लॉक का विवरण इंडेक्स किया जा रहा है", blockTransactionsIndexingTitle: "ब्लॉक के लेनदेन इंडेक्स किए जा रहे हैं", blockIndexingDescription: "स्थानीय नोड के पास यह ब्लॉक है। इसका इंडेक्स किया गया विवरण अभी तैयार नहीं है। हम अधिकतम 90 सेकंड तक अपने आप फिर से जाँच करते हैं।", blockTransactionsIndexingDescription: "इस ब्लॉक के लेनदेन की सूची अभी तैयार नहीं है। हम अधिकतम 90 सेकंड तक अपने आप फिर से जाँच करते हैं।", blockIndexingPaused: "इंडेक्स करने में अपेक्षा से अधिक समय लग रहा है। स्वचालित जाँच रोक दी गई है। आप इस पेज को छोड़े बिना फिर कोशिश कर सकते हैं।" },
   ar: { blockIndexingTitle: "جارٍ فهرسة تفاصيل الكتلة", blockTransactionsIndexingTitle: "جارٍ فهرسة معاملات الكتلة", blockIndexingDescription: "تحتوي العقدة المحلية على هذه الكتلة. تفاصيلها المفهرسة ليست جاهزة بعد. نعيد التحقق تلقائياً لمدة تصل إلى 90 ثانية.", blockTransactionsIndexingDescription: "قائمة معاملات هذه الكتلة ليست جاهزة بعد. نعيد التحقق تلقائياً لمدة تصل إلى 90 ثانية.", blockIndexingPaused: "تستغرق الفهرسة وقتاً أطول من المتوقع. توقفت عمليات التحقق التلقائية مؤقتاً. يمكنك المحاولة مجدداً دون مغادرة هذه الصفحة." },
@@ -1870,7 +1870,7 @@ const poolRefreshCopy: Record<Locale, Messages> = {
   en: { poolIdentifier: "Pool ID", poolContractUnavailable: "No separate pool contract address is available for this pool. Contract-wide totals and activity are not shown as pool-specific data." },
   fr: { poolIdentifier: "Identifiant du pool", poolContractUnavailable: "Aucune adresse de contrat propre à ce pool n’est disponible. Les totaux et l’activité d’un contrat partagé ne sont pas présentés comme ceux du pool." },
   es: { poolIdentifier: "ID del pool", poolContractUnavailable: "No hay una dirección de contrato exclusiva para este pool. Los totales y la actividad de un contrato compartido no se muestran como datos del pool." },
-  pt: { poolIdentifier: "ID do pool", poolContractUnavailable: "Não existe um endereço de contrato exclusivo disponível para este pool. Os totais e a atividade de um contrato partilhado não são apresentados como dados do pool." },
+  pt: { poolIdentifier: "ID do pool", poolContractUnavailable: "Não há um endereço de contrato exclusivo para este pool. Os totais e a atividade de um contrato compartilhado não são exibidos como dados do pool." },
   zh: { poolIdentifier: "流动性池 ID", poolContractUnavailable: "此流动性池没有可用的独立合约地址。共享合约的总量和活动不会被当作此池的数据。" },
   hi: { poolIdentifier: "पूल ID", poolContractUnavailable: "इस पूल का अलग कॉन्ट्रैक्ट पता उपलब्ध नहीं है। साझा कॉन्ट्रैक्ट के कुल आँकड़े और गतिविधि को इस पूल का डेटा नहीं दिखाया जाता।" },
   ar: { poolIdentifier: "معرّف المجمع", poolContractUnavailable: "لا يتوفر عنوان عقد مستقل لهذا المجمع. لا تُعرض إجماليات العقد المشترك ونشاطه على أنها بيانات خاصة بالمجمع." },
@@ -1894,7 +1894,7 @@ const ledgerHistoryCopy: Record<Locale, Messages> = {
   },
   "pt": {
     "ledgerHistoryUnavailable": "Histórico indisponível",
-    "ledgerHistoryHelp": "A atividade recente pode continuar a atualizar. As páginas anteriores e os detalhes adicionais regressarão quando a fonte de dados recuperar."
+    "ledgerHistoryHelp": "A atividade recente pode continuar sendo atualizada. As páginas anteriores e os detalhes adicionais voltarão quando a fonte de dados se recuperar."
   },
   "zh": {
     "ledgerHistoryUnavailable": "历史记录暂不可用",
@@ -1939,8 +1939,8 @@ const transactionFollowCopy: Record<Locale, Messages> = {
     "transactionRefreshUnavailable": "No se pudieron actualizar los detalles adicionales. Se reintentará automáticamente."
   },
   "pt": {
-    "transactionInclusionChecking": "A verificar o bloco atual da transação.",
-    "transactionReorganized": "O bloco anterior foi substituído. A aguardar uma nova inclusão.",
+    "transactionInclusionChecking": "Verificando o bloco atual da transação.",
+    "transactionReorganized": "O bloco anterior foi substituído. Aguardando uma nova inclusão.",
     "transactionRefreshUnavailable": "Não foi possível atualizar os detalhes adicionais. Nova tentativa automática."
   },
   "zh": {

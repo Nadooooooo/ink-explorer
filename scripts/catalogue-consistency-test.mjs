@@ -8,6 +8,8 @@ registerHooks({ resolve(specifier, context, next) { try { return next(specifier,
 
 const root = new URL('../', import.meta.url);
 const { locales, message, catalogueKeys, catalogueTables } = await import('../src/i18n.ts');
+const { homeGuideCopy, homeDataCopy, homePageTitles } = await import('../src/home-guide-copy.ts');
+const { notFoundPageCopy } = await import('../src/page-metadata.ts');
 const translated = locales.filter(locale => locale !== 'en');
 const pages = {};
 for (const file of (await readdir(new URL('src/source-messages/', root))).filter(name => name.endsWith('.ts')).sort()) {
@@ -31,21 +33,12 @@ const sameAsEnglish = {
     'average', 'Standard', 'walletConnectQr', 'pools', 's', 'Blockchain', 'Hash', 'Gas'],
   // Spanish and Portuguese keep the crypto loanwords; "s" is the unit symbol of the second.
   es: ['tokens', 'Tokens', 'Token', 'Token {symbol} {id}', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'Gas', 'No'],
-  pt: ['tokens', 'Tokens', 'Token', 'Token {symbol} {id}', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'logs', 'Log', 'nfts', 'DEX POOLS'],
+  pt: ['tokens', 'Tokens', 'Token', 'Token {symbol} {id}', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'logs', 'Log', 'nfts', 'DEX POOLS', 'Status', 'STATUS'],
   // "Gas" is the usual term in Chinese interfaces.
   zh: ['Gas'],
 };
 
 const keepsEnglish = (locale, key) => sameAsEnglish['*'].includes(key) || Boolean(sameAsEnglish[locale]?.includes(key));
-
-// Keys written in two older files. message() reads one of them first; the other text is
-// never shown. This list must only get shorter.
-const shadowed = new Set([
-  'User operation',
-  'Source code',
-  'Updated',
-  'Average transaction fee',
-]);
 
 test('every file of src/source-messages is joined into the interface', async () => {
   for (const [file, table] of Object.entries(pages)) for (const locale of locales) for (const key of Object.keys(table[locale] || {})) {
@@ -83,9 +76,21 @@ test('a key has one text', () => {
   for (const [index, name] of names.entries()) for (const other of names.slice(index + 1)) for (const locale of locales) {
     for (const [key, text] of Object.entries(tables[name][locale] || {})) {
       const second = tables[other][locale]?.[key];
-      if (second !== undefined && second !== text && !shadowed.has(key)) problems.push(`${locale} · ${key}: "${text}" in ${name}, "${second}" in ${other}`);
+      if (second !== undefined && second !== text) problems.push(`${locale} · ${key}: "${text}" in ${name}, "${second}" in ${other}`);
     }
   }
+  report(problems);
+});
+
+// Portuguese is Brazilian on the whole site. These are the European forms found in the older files.
+const europeanPortuguese = /utilizador|ficheiro|sec[cç]?ção|\bregist(?:os?|ad[oa]s?|ar)\b|percentagem|contact[oe]|\bpartilh|telemóvel|ecrã|\bequipa\b|\bsítio\b|\bquota|em direto|de momento|(?:está|estão|continua|continuam) a \p{L}+r\b|^a \p{L}+(?:ar|er|ir)\b|ligação|ligar|descarregar|definições|descodific|detet[aá]|eletrónic|aspeto|retrospetiv|transac[cç]|\b(?:in)?activ|colecção|saltar|levantamento|\bnoutr|aplicaç(?:ão|ões)|\bnum(?:a)?\b|pedidos?\b/iu;
+test('Portuguese keeps to its Brazilian form', () => {
+  const problems = [];
+  for (const [name, table] of Object.entries(tables)) for (const [key, text] of Object.entries(table.pt || {})) {
+    const found = text.match(europeanPortuguese);
+    if (found) problems.push(`${name} · ${key}: "${found[0]}" in "${text}"`);
+  }
+  for (const text of [...homeGuideCopy.pt, ...homeDataCopy.pt, homePageTitles.pt, ...notFoundPageCopy('pt')]) if (europeanPortuguese.test(text)) problems.push(text);
   report(problems);
 });
 

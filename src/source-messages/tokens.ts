@@ -53,7 +53,7 @@ export const tokensSourceCopy: Record<Locale, Record<string, string>> = {
     tokenNodeNoMatch: "পরিচিত কোনো টোকেন মেলেনি। যেকোনো টোকেন খুঁজতে কন্ট্র্যাক্টের ঠিকানা পেস্ট করুন।",
   },
   pt: {
-    tokenNodePrice: "Preço no pool mais profundo da Ink. Só aparece quando esse pool tem pelo menos {amount} e foi negociado nas últimas 24 horas.",
+    tokenNodePrice: "Preço no pool com mais liquidez da Ink. Só aparece quando esse pool tem pelo menos {amount} e teve negociações nas últimas 24 horas.",
     tokenNodeVolume: "Volume negociado em 24 horas nos pools da Ink que contêm este token, conforme a fonte de dados dos pools.",
     tokenNodeSupply: "Oferta do token nesta rede multiplicada pelo preço. Não é a capitalização global em circulação.",
     tokenWindowEmpty: "Nenhuma transferência nos últimos {count} blocos.",

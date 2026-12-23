@@ -32,8 +32,8 @@ export const shellSourceCopy: Record<Locale, Record<string, string>> = {
     apiSources: "ব্লক, লেনদেন, রসিদ ও ব্যালেন্স লোকাল নোড থেকে আসে। ঠিকানার ইতিহাস, টোকেনধারী ও ব্রিজের তালিকা Ink ইনডেক্স থেকে এবং চার্ট তার পরিসংখ্যান পরিষেবা থেকে আসে। X-Ink-Data-Status ও X-Ink-Data-Fetched-At থাকলে দেখুন; সংরক্ষিত তথ্য নতুন পর্যবেক্ষণ নয়।",
   },
   pt: {
-    searchPrompt: "Escreva um endereço, o hash de uma transação, um número de bloco ou o nome de um token na caixa de pesquisa.",
-    apiSources: "Os blocos, as transações, os recibos e os saldos vêm do nó local. O histórico de endereços, os detentores de tokens e as listas da ponte vêm do índice da Ink, e os gráficos do seu serviço de estatísticas. Verifique X-Ink-Data-Status e X-Ink-Data-Fetched-At quando presentes; dados conservados não são uma observação recente.",
+    searchPrompt: "Digite um endereço, o hash de uma transação, um número de bloco ou o nome de um token na caixa de pesquisa.",
+    apiSources: "Os blocos, as transações, os recibos e os saldos vêm do nó local. O histórico de endereços, os detentores de tokens e as listas da ponte vêm do índice Blockscout da Ink, e os gráficos vêm do serviço de estatísticas desse índice. Verifique X-Ink-Data-Status e X-Ink-Data-Fetched-At quando presentes; dados salvos não são uma observação recente.",
   },
   ru: {
     searchPrompt: "Введите в строку поиска адрес, хеш транзакции, номер блока или название токена.",

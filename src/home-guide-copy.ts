@@ -2,7 +2,7 @@ export const homeGuideCopy = {
   en: ["Explore the Ink blockchain", "Ink Explorer is your dedicated explorer for {network}. Track transactions, wallets, tokens, NFTs and smart contracts, all in one place.", "Find a transaction", "Inspect its status, fees, token transfers and contract calls.", "Explore an address", "View ETH balances, tokens, NFTs and account activity.", "Understand network activity", "Compare blocks, transactions, gas usage and account statistics."],
   fr: ["Explorer la blockchain Ink", "Ink Explorer, votre explorateur dédié à {network}. Retrouvez transactions, portefeuilles, jetons, NFT et contrats intelligents au même endroit.", "Retrouver une transaction", "Consultez son statut, ses frais, ses transferts et ses appels de contrats.", "Explorer une adresse", "Consultez les soldes ETH, les jetons, les NFT et l’activité du compte.", "Comprendre l’activité du réseau", "Comparez les blocs, transactions, usages du gas et statistiques des comptes."],
   es: ["Explora la blockchain Ink", "Ink Explorer, tu explorador dedicado a {network}. Consulta transacciones, carteras, tokens, NFT y contratos inteligentes en un solo lugar.", "Encontrar una transacción", "Consulta su estado, comisiones, transferencias y llamadas a contratos.", "Explorar una dirección", "Consulta saldos ETH, tokens, NFT y la actividad de la cuenta.", "Entender la actividad de la red", "Compara bloques, transacciones, uso de gas y estadísticas de cuentas."],
-  pt: ["Explore a blockchain Ink", "Ink Explorer, o seu explorador dedicado à {network}. Consulte transações, carteiras, tokens, NFT e contratos inteligentes num só lugar.", "Encontrar uma transação", "Consulte o estado, taxas, transferências e chamadas de contratos.", "Explorar um endereço", "Consulte saldos ETH, tokens, NFT e atividade da conta.", "Compreender a atividade da rede", "Compare blocos, transações, utilização de gás e estatísticas de contas."],
+  pt: ["Explore a blockchain Ink", "Ink Explorer, seu explorador dedicado à {network}. Consulte transações, carteiras, tokens, NFTs e contratos inteligentes em um só lugar.", "Encontrar uma transação", "Consulte o status, as taxas, as transferências e as chamadas de contratos.", "Explorar um endereço", "Consulte saldos de ETH, tokens, NFTs e atividade da conta.", "Entender a atividade da rede", "Compare blocos, transações, uso de gás e estatísticas de contas."],
   ar: ["استكشف بلوكتشين Ink", "Ink Explorer، مستكشفك المخصص لشبكة {network}. تابع المعاملات والمحافظ والرموز وNFT والعقود الذكية في مكان واحد.", "العثور على معاملة", "اطّلع على حالتها ورسومها وتحويلاتها واستدعاءات العقود.", "استكشاف عنوان", "اطّلع على أرصدة ETH والرموز وNFT ونشاط الحساب.", "فهم نشاط الشبكة", "قارن الكتل والمعاملات واستخدام الغاز وإحصاءات الحسابات."],
   ru: ["Исследуйте блокчейн Ink", "Ink Explorer — ваш обозреватель {network}. Транзакции, кошельки, токены, NFT и смарт-контракты в одном месте.", "Найти транзакцию", "Проверьте статус, комиссии, переводы и вызовы контрактов.", "Изучить адрес", "Просмотрите баланс ETH, токены, NFT и активность счёта.", "Изучить активность сети", "Сравните блоки, транзакции, расход газа и статистику счетов."],
   zh: ["探索 Ink 区块链", "Ink Explorer，专为 {network} 打造的区块链浏览器。在一处查看交易、钱包、代币、NFT 和智能合约。", "查找交易", "查看交易状态、手续费、代币转账和合约调用。", "探索地址", "查看 ETH 余额、代币、NFT 和账户活动。", "了解网络活动", "比较区块、交易、Gas 用量和账户统计数据。"],
@@ -15,7 +15,7 @@ export const homePageTitles = {
   "en": "Ink Explorer — Ink Mainnet Block Explorer, Tokens & NFTs",
   "fr": "Ink Explorer — Explorateur Ink Mainnet, jetons et NFT",
   "es": "Ink Explorer — Explorador de Ink Mainnet, tokens y NFT",
-  "pt": "Ink Explorer — Explorador Ink Mainnet, tokens e NFT",
+  "pt": "Ink Explorer — Explorador da Ink Mainnet, tokens e NFTs",
   "zh": "Ink Explorer — Ink Mainnet 区块链浏览器、代币与 NFT",
   "ja": "Ink Explorer — Ink Mainnet ブロック・トークン・NFT",
   "ru": "Ink Explorer — Ink Mainnet, транзакции, токены и NFT",
@@ -47,11 +47,11 @@ export const homeDataCopy = {
     "Consultar las API y la documentación de datos"
   ],
   "pt": [
-    "Muito mais do que procurar uma transação",
-    "O Ink Explorer reúne Ink Mainnet e Ink Sepolia. Pesquise um endereço, hash de transação, número de bloco ou contrato de token. Consulte o estado, taxas, participantes, transferências de tokens e chamadas a contratos de cada transação.",
-    "Explore tokens e coleções NFT, consulte código verificado e compare o gás e a atividade da rede sem ligar uma carteira. Confirme sempre a rede e o endereço do contrato antes de assinar uma transação.",
-    "A cadeia e o histórico indexado podem atualizar-se em momentos diferentes. Atrasos e dados indisponíveis são indicados. Nomes e imagens dos NFT vêm dos metadados das coleções e podem mudar.",
-    "Consultar as API e a documentação dos dados"
+    "Muito mais do que buscar uma transação",
+    "O Ink Explorer reúne a Ink Mainnet e a Ink Sepolia. Pesquise um endereço, um hash de transação, um número de bloco ou um contrato de token. Consulte o status, as taxas, os participantes, as transferências de tokens e as chamadas a contratos de cada transação.",
+    "Explore tokens e coleções NFT, consulte código verificado e compare o gás e a atividade da rede sem conectar uma carteira. Sempre confirme a rede e o endereço do contrato antes de assinar uma transação.",
+    "A cadeia e o histórico indexado podem ser atualizados em momentos diferentes. Atrasos e dados indisponíveis são indicados. Nomes e imagens dos NFTs vêm dos metadados das coleções e podem mudar.",
+    "Consultar as APIs e a documentação dos dados"
   ],
   "zh": [
     "不止是交易查询",

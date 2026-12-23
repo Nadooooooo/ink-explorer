@@ -138,7 +138,7 @@ export const addressesSourceCopy: Record<Locale, Record<string, string>> = {
     nodeHoldingsFaked: "Omitidos por indicarem saldo para qualquer endereço: {count}",
     nodeHoldingsEmpty: "Este endereço não possui nenhum destes tokens.",
     addressSent: "Transações enviadas",
-    addressSentNote: "As recebidas requerem o índice",
+    addressSentNote: "As transações recebidas precisam do índice",
     addressSentHelp: "O nonce da conta, lido no nosso nó. Também conta as autorizações EIP-7702.",
     addressCodeSize: "Tamanho do código",
     addressIndexGap: "As transações recebidas, o total de transferências e o gás usado constam apenas no índice, que não está respondendo agora.",

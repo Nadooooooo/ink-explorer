@@ -27,13 +27,13 @@ export const developerCopy: Record<string, Record<string, string>> = {
     "Use the explorer WebSocket below for indexed live events. This RPC uses HTTP only.": "Usa el WebSocket del explorador indicado abajo para eventos indexados en directo. Este RPC solo usa HTTP."
   },
   "pt": {
-    "Connection URLs": "Endereços de ligação",
-    "Read-only JSON-RPC": "JSON-RPC só de leitura",
-    "Read chain data and simulate calls through Ink Explorer. Wallet signing and transaction broadcasting are not supported.": "Consulte a cadeia e simule chamadas através do Ink Explorer. A assinatura e a transmissão de transações não são suportadas.",
-    "RPC requests use HTTP POST. Open the URL to inspect its supported methods and limits.": "Os pedidos RPC usam HTTP POST. Abra o endereço para consultar os métodos e limites disponíveis.",
+    "Connection URLs": "URLs de conexão",
+    "Read-only JSON-RPC": "JSON-RPC somente leitura",
+    "Read chain data and simulate calls through Ink Explorer. Wallet signing and transaction broadcasting are not supported.": "Consulte dados da cadeia e simule chamadas pelo Ink Explorer. A assinatura e a transmissão de transações não estão disponíveis.",
+    "RPC requests use HTTP POST. Open the URL to inspect its supported methods and limits.": "As solicitações RPC usam HTTP POST. Abra o endereço para consultar os métodos e limites disponíveis.",
     "Supported RPC methods": "Métodos RPC disponíveis",
-    "RPC limits: {batch} calls per batch, {rate} calls per minute per IP and {blocks} blocks per log query.": "Limites RPC: {batch} chamadas por lote, {rate} chamadas por minuto e IP e {blocks} blocos por consulta de registos.",
-    "Use the explorer WebSocket below for indexed live events. This RPC uses HTTP only.": "Use o WebSocket do explorador abaixo para eventos indexados em direto. Este RPC usa apenas HTTP."
+    "RPC limits: {batch} calls per batch, {rate} calls per minute per IP and {blocks} blocks per log query.": "Limites RPC: {batch} chamadas por lote, {rate} chamadas por minuto e IP e {blocks} blocos por consulta de logs.",
+    "Use the explorer WebSocket below for indexed live events. This RPC uses HTTP only.": "Use o WebSocket do explorador abaixo para eventos indexados ao vivo. Este RPC usa apenas HTTP."
   },
   "ru": {
     "Connection URLs": "Адреса подключения",
