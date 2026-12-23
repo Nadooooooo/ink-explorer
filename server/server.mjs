@@ -428,11 +428,11 @@ async function networkSnapshot() {
     chainId: hexNumber(value(4)),
     head,
     gasPriceWei: hexNumber(value(3)),
-    executionPeers: hexNumber(value(2)) ?? 0,
-    rollupPeers: p2p.connected ?? 0,
-    routingTablePeers: p2p.table ?? 0,
-    knownPeers: p2p.known ?? 0,
-    topicPeers: p2p.blocksTopicV4 ?? p2p.blocksTopicV3 ?? p2p.blocksTopic ?? 0,
+    executionPeers: hexNumber(value(2)),
+    rollupPeers: p2p.connected ?? null,
+    routingTablePeers: p2p.table ?? null,
+    knownPeers: p2p.known ?? null,
+    topicPeers: p2p.blocksTopicV4 ?? p2p.blocksTopicV3 ?? p2p.blocksTopic ?? null,
     safeBlock: rollup?.safe_l2?.number ?? null,
     finalizedBlock: finalized,
     finalityLag: head && finalized ? head - finalized : null,
@@ -542,7 +542,7 @@ function rpcTransactions(block) {
         value,
         method:
           transaction.input && transaction.input !== "0x"
-            ? "contract call"
+            ? transaction.input.slice(0, 10)
             : "transfer",
         transaction_types: [],
         _live: true,

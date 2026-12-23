@@ -27,7 +27,9 @@ export function createChainReader({ localUrl, historyUrls = [], fetcher = fetch,
   async function post(url, body, signal) {
     const deadline = AbortSignal.timeout(timeoutMs);
     const response = await fetcher(url, { method: "POST", redirect: "error", headers: { "content-type": "application/json" },
-      signal: signal ? AbortSignal.any([signal, deadline]) : deadline, body: JSON.stringify(body) });
+      signal: signal ? AbortSignal.any([signal, deadline]) : deadline, body: JSON.stringify(body) })
+      // A refused connection says only "fetch failed": name the source that is missing.
+      .catch(error => { throw signal?.aborted ? error : new ChainReadError("RPC endpoint is not answering"); });
     if (!response.ok) { await response.body?.cancel(); throw new ChainReadError(`RPC returned ${response.status}`, response.status); }
     if (Number(response.headers.get("content-length")) > maxBytes) { await response.body?.cancel(); throw new ChainReadError("RPC answer too large"); }
     const text = await response.text();

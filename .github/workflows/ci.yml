@@ -27,6 +27,8 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: npm run test:data
+      - name: Test everything else that needs no node, index or network
+        run: npm run test:offline
       - run: npm run test:node-source
       - run: npm run test:record-arrival
       - run: node --experimental-strip-types --test scripts/activity-data-test.mjs

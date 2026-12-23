@@ -1980,7 +1980,7 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
   // The four bytes that name the function, whatever name stands for them.
   const called = String(tx.raw_input || tx.method || "").slice(0, 10), selector = tx.to && isSelector(called) ? called : undefined;
   const calledName = tx.decoded_input?.method_call || methodSignature(selector) || !isSelector(tx.method) && tx.method;
-  const selectorCopy = selector && <span title={calledName ? undefined : tf("methodSelector", { selector })}><Copyable value={selector} display={selector}/></span>;
+  const selectorCopy = selector && <span title={calledName ? undefined : tf("methodSelectorUnknown", { selector })}><Copyable value={selector} display={selector}/></span>;
   return (
     <>
       <DetailHeader
@@ -4170,7 +4170,7 @@ function NetworkPage({ live }: { live: LiveData }) {
         </div>
         {observation ? <StatusPill ok={data.online && data.synced && data.derivation?.synced !== false}>{data.online ? data.synced ? data.derivation?.synced === false ? t("Behind") : t("Operational") : data.stale ? t("Behind") : t("Syncing") : t("Unavailable")}</StatusPill> : <span className="status">{gap}</span>}
       </section>
-      {data.derivation?.synced === false && <section className="sync-progress" aria-label={t("rollupBehind")}>
+      {data.online && data.derivation?.synced === false && <section className="sync-progress" aria-label={t("rollupBehind")}>
         <h2>{t("rollupBehind")}</h2>
         <p>{t("rollupBehindNote")}</p>
         <dl><div><dt>{t("L1 head observed")}</dt><dd>{metricValue(data.derivation.l1Head)}</dd></div><div><dt>{t("l1Processed")}</dt><dd>{metricValue(data.derivation.l1Block)}</dd></div><div><dt>{t("Behind")}</dt><dd>{metricValue(data.derivation.lag)}</dd></div></dl>
@@ -4270,7 +4270,7 @@ function NetworkPage({ live }: { live: LiveData }) {
             {isTestnet ? t("Direct connection") : data.l1Rpc?.online ? t("Available") : t("Degraded")}
           </StatusPill> : <span className="status">{gap}</span>}
           <small>
-            {!observation ? gap : isTestnet ? t("See L1 head observed above") : tf("{ready}/{total} upstreams ready", { ready: num(rpcReady), total: num(rpcUpstreams.length) })}
+            {!observation ? gap : isTestnet ? t("See L1 head observed above") : !rpcUpstreams.length ? "N/A" : tf("{ready}/{total} upstreams ready", { ready: num(rpcReady), total: num(rpcUpstreams.length) })}
           </small>
         </div>
       </section>
