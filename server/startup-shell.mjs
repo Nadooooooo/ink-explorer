@@ -4,10 +4,10 @@ import { notFoundPageCopy } from '../src/page-metadata.ts';
 
 export const startupCopy = {
   en: ['Loading the explorer', 'Taking longer than expected? Check your connection and reload this page.', 'Reload page', 'Enable JavaScript to use the explorer, then reload this page.'],
-  fr: ['Chargement de l’explorateur', 'Le chargement prend du temps ? Vérifiez votre connexion et rechargez cette page.', 'Recharger la page', 'Activez JavaScript pour utiliser l’explorateur, puis rechargez cette page.'],
+  fr: ['Chargement de l’explorateur', 'Le chargement prend du temps\u00a0? Vérifiez votre connexion et rechargez cette page.', 'Recharger la page', 'Activez JavaScript pour utiliser l’explorateur, puis rechargez cette page.'],
   es: ['Cargando el explorador', '¿Tarda más de lo esperado? Comprueba tu conexión y recarga esta página.', 'Recargar página', 'Activa JavaScript para usar el explorador y recarga esta página.'],
-  pt: ['A carregar o explorador', 'Está a demorar? Verifique a sua ligação e recarregue esta página.', 'Recarregar página', 'Ative o JavaScript para usar o explorador e recarregue esta página.'],
-  zh: ['正在加载浏览器', '加载时间过长？请检查网络连接并重新加载此页面。', '重新加载页面', '请启用 JavaScript 以使用区块链浏览器，然后重新加载此页面。'],
+  pt: ['Carregando o explorador', 'Está demorando? Verifique sua conexão e recarregue esta página.', 'Recarregar página', 'Ative o JavaScript para usar o explorador e recarregue esta página.'],
+  zh: ['正在加载区块浏览器', '加载时间过长？请检查网络连接并重新加载此页面。', '重新加载页面', '请启用 JavaScript 以使用区块浏览器，然后重新加载此页面。'],
   ja: ['エクスプローラーを読み込み中', '時間がかかっていますか？接続を確認して、このページを再読み込みしてください。', 'ページを再読み込み', 'エクスプローラーを使用するには JavaScript を有効にして、ページを再読み込みしてください。'],
   ru: ['Загрузка обозревателя', 'Загрузка затянулась? Проверьте подключение и перезагрузите страницу.', 'Перезагрузить страницу', 'Включите JavaScript для работы с обозревателем и перезагрузите страницу.'],
   ar: ['جارٍ تحميل المستكشف', 'هل يستغرق التحميل وقتًا طويلًا؟ تحقّق من اتصالك وأعد تحميل الصفحة.', 'إعادة تحميل الصفحة', 'فعّل JavaScript لاستخدام المستكشف، ثم أعد تحميل الصفحة.'],
