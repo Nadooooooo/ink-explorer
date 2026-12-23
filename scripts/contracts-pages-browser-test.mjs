@@ -66,7 +66,7 @@ for (const locale of ["en", "fr"]) for (const [size, viewport] of [["desktop", {
     await method.locator("summary").first().click();
     await method.locator("button.primary-action").click();
     await method.locator(".contract-result").waitFor();
-    assert.match(await method.locator(".contract-result").innerText(), /uint256\): \d+/);
+    assert.match(await method.locator(".contract-result").innerText(), /uint256\): "\d+"/);
   });
   if (!prefix) await step("proxy-read", async () => {
     // The proxy itself is not verified; its implementation is.
@@ -97,9 +97,11 @@ for (const locale of ["en", "fr"]) for (const [size, viewport] of [["desktop", {
     // The file does not have the hash the metadata names: refused by this server, before Sourcify.
     const answer = page.waitForResponse(response => response.url().endsWith("/api/verification/submit"));
     await page.locator('.explorer-form button[type="submit"]').click();
-    assert.equal((await answer).status(), 400);
-    await page.locator('.explorer-feedback[role="alert"]').waitFor();
-    assert.ok(!/verification[A-Z]/.test(await page.locator('.explorer-feedback[role="alert"]').innerText()), "an untranslated message");
+    assert.equal((await (await answer).json()).message, "verificationSourcesMissing");
+    const feedback = page.locator('.explorer-feedback[role="status"]');
+    await feedback.waitFor();
+    assert.match(await feedback.innerText(), /A\.sol/);
+    assert.ok(!/verification[A-Z]/.test(await feedback.innerText()), "an untranslated message");
   });
   await step("search-name", async () => {
     await open("/search?q=zzzznotatoken");

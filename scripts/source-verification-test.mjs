@@ -61,6 +61,13 @@ test("metadata sources are found by their hash, whatever the file is called", ()
   assert.throws(() => sourcifyVerification(body({ method: "solidity-metadata", source: JSON.stringify({ metadata, files: { "Vault.sol": "changed" } }) })), error => error.message === "verificationSourcesMissing" && error.cause === "src/Vault.sol");
 });
 
+test("missing files are named to the visitor, and nothing is sent", async () => {
+  const metadata = { compiler: { version: "0.8.28" }, settings: { compilationTarget: { "A.sol": "A" } }, sources: { "A.sol": { keccak256: "0x00" } } };
+  const answer = await service({ sourcify: { verifyMetadata: async () => assert.fail("sent") } }).post(body({ method: "solidity-metadata", source: JSON.stringify({ metadata, files: {} }) }));
+  assert.equal(answer.status, 200);
+  assert.deepEqual(answer.value, { ticket: null, address, status: "failed", message: "verificationSourcesMissing", detail: "A.sol", destination: "sourcify" });
+});
+
 test("a verification is followed until Sourcify decides", async t => {
   let result = { done: false }, reads = 0;
   t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });

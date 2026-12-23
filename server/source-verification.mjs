@@ -52,7 +52,7 @@ function contractIdentifier(name, sources) {
 
 // The metadata file lists each source by its path and hash: files are matched by content, so their
 // names on the visitor's computer do not matter.
-function metadataSources(metadata, files) {
+function metadataSources(metadata, files, address) {
   const byHash = new Map(
     Object.values(files).map((content) => [keccak256(toUtf8Bytes(content)), content]),
   );
@@ -67,7 +67,10 @@ function metadataSources(metadata, files) {
     else sources[file] = content;
   }
   if (missing.length)
-    throw new VerificationInputError("verificationSourcesMissing", { cause: missing.slice(0, 20).join(", ").slice(0, 1000) });
+    throw Object.assign(
+      new VerificationInputError("verificationSourcesMissing", { cause: missing.slice(0, 20).join(", ").slice(0, 1000) }),
+      { address: address.toLowerCase() },
+    );
   return sources;
 }
 
@@ -102,7 +105,7 @@ export function sourcifyVerification(value) {
       refuse("verificationMetadataInvalid");
     return {
       kind: "metadata",
-      payload: { metadata, sources: metadataSources(metadata, files), ...creationTransactionHash },
+      payload: { metadata, sources: metadataSources(metadata, files, value.address), ...creationTransactionHash },
     };
   }
   if (!["standard-input", "vyper-standard-input"].includes(method))
@@ -553,7 +556,10 @@ export function createSourceVerification({
         job.socket?.close();
       }
       if (error instanceof VerificationInputError)
-        return send(res, 400, { error: error.message, ...(error.cause ? { detail: error.cause } : {}) });
+        // Missing files are named: a finished, failed verification carries them to the form.
+        return error.cause
+          ? send(res, 200, { ticket: null, address: error.address, status: "failed", message: error.message, detail: error.cause, destination: "sourcify" })
+          : send(res, 400, { error: error.message });
       if (error instanceof SourcifyUnavailableError)
         return send(res, 503, { error: "verificationServiceUnavailable" });
       // The index closed between the form and this request: the form must be read again.
