@@ -236,11 +236,12 @@ if (
   );
 const clickText = async label => {
   for (const button of await page.$$('button')) {
-    if (await button.evaluate((el,label)=>el.textContent?.trim()===label && el.getClientRects().length>0,label)) { await button.click();return; }
+    // A tab whose only source is the closed index carries a mark after its label.
+    if (await button.evaluate((el,label)=>(el.textContent?.trim()===label || el.classList.contains('tab-unavailable') && el.firstChild?.textContent?.trim()===label) && el.getClientRects().length>0,label)) { await button.click();return; }
   }
   const picker=await page.$('.section-picker select');
   if (picker && await picker.evaluate(el=>el.getClientRects().length>0)) {
-    const value=await picker.evaluate((el,label)=>[...el.options].find(option=>option.textContent.trim()===label)?.value,label);
+    const value=await picker.evaluate((el,label)=>[...el.options].find(option=>option.textContent.trim()===label || option.textContent.trim().startsWith(label+' · '))?.value,label);
     if (value) {await page.select('.section-picker select',value);return;}
   }
   throw new Error(`Visible control '${label}' not found`);
