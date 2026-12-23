@@ -36,7 +36,7 @@ What you see on Ink Mainnet with neither a node nor a key:
 
 | Works | Says that its source is missing |
 | --- | --- |
-| Home page and guides, statistics charts, liquidity pools, applications, verified contracts and their source from Sourcify, contract reads through the public Ink RPC, developer page | Latest blocks and transactions, block, transaction and address pages, token lists, gas estimates, live updates |
+| Home page and guides, statistics charts, liquidity pools, applications, verified contracts and their source from Sourcify, contract reads through the public Ink RPC | Latest blocks and transactions, block, transaction and address pages, token lists, gas estimates, live updates |
 
 Open **Charts & stats → Network** (`/network`). "Ink Mainnet node unavailable", "Unavailable" next to "Our own Ink node" and "N/A" for the heads are expected: they describe the machine that runs the explorer, not Ink. To tell a missing node from a fault of the site:
 
