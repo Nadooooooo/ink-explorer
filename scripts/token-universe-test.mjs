@@ -59,11 +59,15 @@ test("pages of pools become named, priced tokens, most liquid first", async () =
 test("wrapped ether shows the ether price of the page header, and its cap follows", async () => {
   const weth = "0x4200000000000000000000000000000000000006", other = address(2);
   const { make } = world({ contracts: { [weth]: erc20("Wrapped Ether", "WETH"), [other]: erc20("Beta", "BET") }, pages: [{ items: [pool(7, weth, other)], next_page_params: null }] });
-  const keys = [], priced = make({ testnet: false, cached: async key => { keys.push(key); return "1500.05"; } });
+  let ether = "1500.05";
+  const keys = [], priced = make({ testnet: false, cached: async key => { keys.push(key); return ether; } });
   await priced.refresh();
-  const token = (await priced.list()).find(item => item.symbol === "WETH");
+  const kept = await priced.list(), token = kept.find(item => item.symbol === "WETH");
+  assert.strictEqual(await priced.list(), kept, "the same list while the ether price stands");
   assert.deepEqual([token.exchange_rate, Number(token.circulating_market_cap)], ["1500.05", 1500 * 1500.05 / 2]);
   assert.equal((await priced.get(weth)).exchange_rate, "1500.05"); assert.ok(keys.every(key => key === "node-stats:price"), "the header's own cached answer");
+  ether = "1600";
+  assert.equal((await priced.list()).find(item => item.symbol === "WETH").exchange_rate, "1600", "a new ether price rebuilds the kept list");
   const silent = make({ testnet: false, cached: async () => null });
   await silent.refresh();
   assert.equal((await silent.get(weth)).exchange_rate, "2", "a silent feed leaves the pool's price");
