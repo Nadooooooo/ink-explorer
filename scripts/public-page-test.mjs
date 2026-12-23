@@ -103,7 +103,9 @@ test("rewritten and original URLs share localized metadata without leaking searc
     assert.equal(response.status, 200);
     assert(response.body.includes('<html lang="ar" dir="rtl">'));
     assert(response.body.includes('<link rel="canonical" href="https://explorer.example/testnet/blocks?lang=ar" />'));
-    assert(response.body.includes("Latest Ink Sepolia blocks"));
+    // The document speaks the language it declares, title and description alike.
+    assert(response.body.includes("<title>الكتل — Ink Explorer · Ink Sepolia</title>"));
+    assert(!response.body.includes("Latest Ink Sepolia blocks"));
     assert.equal((response.body.match(/rel="alternate"/g) || []).length, 10);
     assert(!response.body.includes("secret="));
     assert(response.body.includes('href="/testnet/api/explorer/blocks" as="fetch"'));

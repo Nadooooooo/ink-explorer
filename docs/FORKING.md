@@ -1,6 +1,33 @@
 # Configuration and forking
 
-Start with the project quick start. Its default Mainnet setup uses public indexers and runs the web server on loopback. The Node server reads `.env` with `npm start`, and values exported by the process environment take precedence. Keep real configuration in your local environment files. [Quick start](../README.md#quick-start) · [Mainnet example](../.env.example)
+Start with the project quick start. It runs the web server on loopback and needs neither a node nor a key to start. The Node server reads `.env` with `npm start`, and values exported by the process environment take precedence. Keep real configuration in your local environment files. [Quick start](../README.md#quick-start) · [Mainnet example](../.env.example)
+
+## What works with a node, with a key, and with neither
+
+The explorer reads the chain from an Ink node and the rest from the Blockscout index. Both are optional, and each page says what is missing.
+
+| Setup | What works |
+| --- | --- |
+| Neither | The site, its guides, the application catalogue, the statistics charts, the pools and name lookup, as long as those public services answer. Contract reads and wallet simulations use the public Ink RPC. Index data depends on the Blockscout instance: the Sepolia one still answered programs without a key on 2026-12-23, the Mainnet one did not. Live blocks, network health and answers from the node are missing. |
+| A key, no node | Index data: full address history, holders, internal calls, bridge lists, search among every name, blocks and transactions. The daily credits limit how much. No live stream and no network health. |
+| A node, no key | Live blocks, network health, every block and transaction, balances, code, contract calls, known tokens, contracts verified on Sourcify, and the token transfers and events of about the last 10,000 blocks. Sections that only the index knows say that it is not answering. |
+| A node and a key | Everything. The node carries the traffic and the credits last longer. |
+
+"A node" means synced OP-Reth and OP Node endpoints for the network. A pruned node is enough: public history providers complete old receipts and logs.
+
+To start without a node, leave `INK_RPC` and `INK_OP_NODE_RPC` as they are. The server finds nothing there and reports the node as unavailable. Do not point them at a public RPC: this explorer presents them as your own node. To see the site as visitors do during an outage of the index, start a worker with `INK_INDEX=off`.
+
+## Install a Blockscout key
+
+Create a free key at [dev.blockscout.com](https://dev.blockscout.com), then run this command as the user that runs the API:
+
+```bash
+ops/set-blockscout-key.sh
+```
+
+It asks for the key without showing it, tests it with one real call (20 credits) and writes it to `~/.config/ink-explorer/blockscout-api-key`, readable by that user only. It then prints the state from `/api/sources`. The workers of both networks read this file again by themselves: no restart is needed. If the local API is not on port 4188, set `INK_LOCAL_API`, for example `INK_LOCAL_API=http://127.0.0.1:4194`. `ops/set-blockscout-key.sh --remove` removes the key.
+
+Never put the key in a URL, a `VITE_` variable or a file under version control.
 
 ## Run both networks
 
@@ -33,6 +60,12 @@ For other ports, match the main worker's `INK_TESTNET_PORT` to the Sepolia worke
 | `INK_SITE_VERSION` | Optional deployment identifier returned in `x-ink-version`. The Node site derives its default from the prepared artifact manifest. |
 | `INK_ROLLING_DATA_DIR`, `ROLLING_DATA_DIR` | Set the API reader and the collector, respectively, to the same persistent directory when using rolling metrics. |
 | `BLOCKSCOUT_API`, `BLOCKSCOUT_STATS_API`, `CONTRACT_INFO_API` | Network-specific sources for indexed history, statistics and pool metadata. |
+| `BLOCKSCOUT_API_KEY_FILE` | File holding the Blockscout API key, read again when it changes. Defaults to `~/.config/ink-explorer/blockscout-api-key`. |
+| `BLOCKSCOUT_API_KEY` | The key itself. It wins over the file and needs a restart to change. Prefer the file. |
+| `BLOCKSCOUT_RPS` | Calls per second that one worker sends to the keyed API. Defaults to 4. The free plan allows 5 for the key: with two workers, use 2 for each. |
+| `BLOCKSCOUT_RESERVE` | Credits kept for answers only the index can give. Defaults to 60000. |
+| `INK_INDEX` | `off` never asks the index. Use it to rehearse an outage. |
+| `INK_HISTORY_RPCS` | Comma-separated public RPC endpoints for receipts, logs and state that the node has pruned. Defaults to `INK_PUBLIC_RPC` and two public Ink endpoints. |
 | `BLOCKSCOUT_LOGS_API` | Optional network-specific logs endpoint. Defaults to `/api` on the configured Blockscout API origin. Its own query parameters, such as an API key, are kept. |
 | `INK_RPC`, `INK_RPC_WS`, `INK_OP_NODE_RPC` | Optional local execution HTTP, execution WebSocket and OP Node endpoints. |
 | `INK_PUBLIC_RPC` | Network-specific public fallback for supported reads and simulations. |

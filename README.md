@@ -1,6 +1,6 @@
 # Ink Explorer
 
-Ink Explorer is an independent, open source explorer for Ink Mainnet and Ink Sepolia. Look up blocks, transactions, addresses, contracts, tokens and NFTs. The explorer combines indexed history with independent live checks from local Ink nodes when available.
+Ink Explorer is an independent, open source explorer for Ink Mainnet and Ink Sepolia. Look up blocks, transactions, addresses, contracts, tokens and NFTs. What the chain can state is read from our own Ink nodes; history that only an index keeps comes from Blockscout.
 
 Choose a network to start exploring, or use the guide on the home page to learn how to read a block, transaction or address. [Ink Mainnet](https://inkexplorer.xyz/) · [Ink Sepolia](https://inkexplorer.xyz/testnet/) · [Explorer guide](https://inkexplorer.xyz/#home-guide-title)
 
@@ -17,7 +17,9 @@ HOST=127.0.0.1 npm start
 
 Open `http://127.0.0.1:4188`. On Linux, use `npm exec -- playwright-core install --with-deps chromium` at the browser installation step if Chromium needs system libraries. Some browser tests and Lighthouse use Google Chrome at `/usr/bin/google-chrome`. [Test requirements](docs/TEST_PROTOCOL.md)
 
-The build generates the browser language catalogues and prerenders localized page shells. The server reads `.env` if the file exists. Use the checked-in examples to configure a second worker for Sepolia, a public HTTPS origin or optional OP-Reth and OP Node endpoints. Public indexers provide historical data by default. [Configuration and Sepolia setup](docs/FORKING.md)
+The build generates the browser language catalogues and prerenders localized page shells. The server reads `.env` if the file exists. Use the checked-in examples to configure a second worker for Sepolia, a public HTTPS origin or optional OP-Reth and OP Node endpoints. [Configuration and Sepolia setup](docs/FORKING.md)
+
+No node and no key are needed to start, but they decide what the pages can show. An Ink node gives live blocks, transactions, balances, known tokens and contract calls. A free Blockscout API key gives full address history, holders, internal calls and search among every name; install it with `ops/set-blockscout-key.sh`. Without either, those sections say that their source is not answering. [What works with a node, with a key, and with neither](docs/FORKING.md#what-works-with-a-node-with-a-key-and-with-neither)
 
 ## What you can explore
 

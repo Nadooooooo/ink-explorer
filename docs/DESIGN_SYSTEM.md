@@ -92,6 +92,7 @@ The shared tokens originate in `src/styles.css`; `redesign.css` and the visual-d
 | Identifiers, addresses, hashes, method names and code | `--font-mono`: DM Mono, falling back to monospace. Amounts, counts, dates, block numbers and known names use `--font-ui` with tabular figures |
 | Small line above a title ("BLOCK", "NODE STORAGE") | `500 12px/1.5 --font-mono`, `.15em`, on every page and width; no added spacing in Arabic, Hindi and Bengali, whose letters join |
 | Missing record, failed request | `src/ErrorState.tsx`: one component for a record that does not exist, a source that is down and a retry |
+| Section whose only source, the index, is closed | `ErrorState` again, on a neutral surface with the unplugged icon: nothing is broken. The first such section of a page explains it, the next ones take one line (`compact`). Drop the toolbar, counters and export of a list that cannot be shown |
 | Recovery after a refusal | `src/recovery.ts`: the page reads again by itself after 5, 10, 20, 40, then 60 seconds. The message stays still until the answer comes; a missing record is read once |
 | Token or collection without a logo | `src/TokenMark.tsx`: the first letter or digit of its name (else its symbol) in `--purple` on `--surface-muted`, 44 % of the mark; the coin icon only when neither has a letter |
 | Value still being read | `src/Reading.tsx`: a grey bar the height of the text (`PendingValue`). `N/A` is kept for a value that could not be read or does not exist; a page never goes through `N/A` while it loads |
