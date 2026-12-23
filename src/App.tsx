@@ -2018,10 +2018,10 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
             {tx.timestamp ? <>{new Date(tx.timestamp).toLocaleString(activeLocale)} <span className="detail-age">({age(tx.timestamp)})</span></> : "—"}
           </Definition>
           <Definition label={t("from")} wide>
-            {from ? <DetailParty address={from} entity={tx.from}/> : "N/A"}
+            {from ? <DetailParty address={from} entity={tx.from}/> : <Missing/>}
           </Definition>
           <Definition label={t(!tx.to && tx.created_contract ? "createdContract" : "to")} wide>
-            {to ? <DetailParty address={to} entity={tx.to || tx.created_contract}/> : "N/A"}
+            {to ? <DetailParty address={to} entity={tx.to || tx.created_contract}/> : <Missing/>}
           </Definition>
           <Definition label={t("value")}>{exactEth(tx.value)}</Definition>
           <Definition label={t("transactionFee")} wide>
@@ -2032,9 +2032,9 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
           </Definition>
           <Definition label={t("gasPrice")}>{known(tx.gas_price, gasPrice({ wei: tx.gas_price }))}</Definition>
           <Definition label={t("method")} wide>
-            {tx.method || tx.transaction_types?.length || tx.raw_input === "0x" ? <span className="method-with-selector">{(calledName || !selector) && <Method tx={tx} />}{selectorCopy}</span> : "N/A"}
+            {tx.method || tx.transaction_types?.length || tx.raw_input === "0x" ? <span className="method-with-selector">{(calledName || !selector) && <Method tx={tx} />}{selectorCopy}</span> : <Missing/>}
           </Definition>
-          <Definition label={t("nonce")}>{tx.nonce != null ? num(tx.nonce) : "N/A"}</Definition>
+          <Definition label={t("nonce")}>{tx.nonce != null ? num(tx.nonce) : <Missing/>}</Definition>
         </dl>
       )}
       {tab === "input" && (
@@ -2297,7 +2297,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
       {showSummary && <section className="address-summary">
         <Metric
           label={t("ETH balance")}
-          value={<span data-address-balance={balance ?? ""} data-balance-block={currentBalance.data?.block.number ?? ""} data-balance-hash={currentBalance.data?.block.hash ?? ""}>{balance != null ? <bdi dir="ltr">{formatChainAmount(balance,18,activeLocale,6)}<span className="balance-unit"> ETH</span></bdi> : currentBalance.pending ? <PendingValue/> : "N/A"}</span>}
+          value={<span data-address-balance={balance ?? ""} data-balance-block={currentBalance.data?.block.number ?? ""} data-balance-hash={currentBalance.data?.block.hash ?? ""}>{balance != null ? <bdi dir="ltr">{formatChainAmount(balance,18,activeLocale,6)}<span className="balance-unit"> ETH</span></bdi> : currentBalance.pending ? <PendingValue/> : <Missing small={false}/>}</span>}
           note={currentBalance.pending || balance != null && isReading(profile) ? <PendingValue small/> : balance != null && profile.current && address.exchange_rate == null ? t("No price data") : money(tokenFiatValue(balance,18,profile.current ? address.exchange_rate : undefined))}
           help={balance == null ? currentBalance.pending ? t("loadingRecords") : "N/A" : <>
             <bdi dir="ltr">{exactEth(balance)}</bdi><br />
@@ -2316,12 +2316,12 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
           note={address.token?.type || (address.proxy_type ? proxyLabel(address.proxy_type) : t("smartContract"))}
         /> : <Metric
           label={t("Transactions")}
-          value={<bdi dir="ltr">{count("transactions_count")}</bdi>}
+          value={<bdi dir="ltr">{!isReading(counts) && count("transactions_count") === "N/A" ? <Missing small={false}/> : count("transactions_count")}</bdi>}
           note={isReading(counts) ? <PendingValue small/> : counted("{count} token transfers", counts.current ? counts.data?.token_transfers_count : null, count("token_transfers_count") as string)}
         />}
         <Metric
           label={t("Token holdings")}
-          value={<bdi dir="ltr">{assets.current ? num(assets.data) : isReading(assets) ? <PendingValue/> : "N/A"}</bdi>}
+          value={<bdi dir="ltr">{assets.current ? num(assets.data) : isReading(assets) ? <PendingValue/> : <Missing/>}</bdi>}
           note={t("known assets")}
         />
       </section>}
@@ -2988,7 +2988,7 @@ function TokenDetail({ id }: { id: string }) {
     <ReadingContext.Provider value={isReading(profile)}>
       <section className="token-hero token-detail-header">
         <div className="token-id"><TokenMark token={token} eager/><div><h1>{token.name || t("Unknown token")}</h1><div className="token-subtitle"><span>{token.symbol}</span><span>{token.type}</span></div></div></div>
-        {!collection && !isTestnet && <div className="token-price"><span>{t("Price")}{(fromNode || wrappedEther) && <> <Info label={t("Price")}>{wrappedEther ? t("wrappedEtherPrice") : tf("tokenNodePrice", { amount: tokenUsd(token._ink_floor, activeLocale, "cap") })}</Info></>}</span><strong><UsdValue value={marketValue(token.exchange_rate)} locale={activeLocale} mode="price"/></strong></div>}
+        {!collection && (!isTestnet || token.exchange_rate != null) && <div className="token-price"><span>{t("Price")}{(fromNode || wrappedEther) && <> <Info label={t("Price")}>{wrappedEther ? t("wrappedEtherPrice") : tf("tokenNodePrice", { amount: tokenUsd(token._ink_floor, activeLocale, "cap") })}</Info></>}</span><strong><UsdValue value={marketValue(token.exchange_rate)} locale={activeLocale} mode="price"/></strong></div>}
         <div className="token-contract-id"><Copyable value={id} display={id} link={`/address/${id}`}/></div>
       </section>
       {profile.error && <div className="token-refresh-error"><ResourceError error={profile.error} pending={profile.pending} onRetry={profile.retry}/></div>}
@@ -2999,10 +2999,10 @@ function TokenDetail({ id }: { id: string }) {
       ]} indexOnly={token._ink_enumerable ? ["holders"] : ["holders", "instances"]}/>
       {section === "overview" ? <>{(!collection || holdersKnown || transfersKnown || token.total_supply != null) && <section className={cx("address-summary token-summary",collection && "collection-summary")}>
         {holdersKnown && <Metric label={t("Holders")} value={<bdi dir="ltr">{shown(amount(token.holders_count,0))}</bdi>}/>}
-        {transfersKnown && <Metric label={t("Transfers")} value={<bdi dir="ltr">{counters.current ? formatChainAmount(counters.data?.transfers_count,0,activeLocale).replace(/^—$/,"N/A") : isReading(counters) ? <PendingValue/> : "N/A"}</bdi>}/>}
+        {transfersKnown && <Metric label={t("Transfers")} value={<bdi dir="ltr">{counters.current && counters.data?.transfers_count != null ? formatChainAmount(counters.data.transfers_count,0,activeLocale) : isReading(counters) ? <PendingValue/> : <Missing small={false}/>}</bdi>}/>}
         {collection ? token.total_supply != null && <Metric label={t("Total supply")} value={<bdi dir="ltr">{shown(amount(token.total_supply,0))}</bdi>}/> : <>
         <Metric label={t("Total supply")} value={<span title={profile.current?supply:undefined}><bdi dir="auto">{shown(shortSupply)}</bdi></span>} help={<><bdi dir="ltr">{supply}</bdi> {token.decimals == null ? t("base units") : token.symbol}<br/>{token.decimals != null && tf("{count} decimals", {count: num(token.decimals)})}</>}/>
-        {!isTestnet && <><Metric label={t("On-chain market cap")} value={<span title={tokenUsd(marketValue(tokenOnchainCap(token)), activeLocale)}><UsdValue value={marketValue(tokenOnchainCap(token))} locale={activeLocale} mode="cap"/></span>} help={<>{t(fromNode ? "tokenNodeSupply" : "Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}<br/><br/>{t("Circulating market cap reported by the token price source.")}<br/><UsdValue value={marketValue(token.circulating_market_cap)} locale={activeLocale}/><br/>{t("This market cap may include other networks.")}</>}/>
+        {(!isTestnet || token.exchange_rate != null) && <><Metric label={t("On-chain market cap")} value={<span title={tokenUsd(marketValue(tokenOnchainCap(token)), activeLocale)}><UsdValue value={marketValue(tokenOnchainCap(token))} locale={activeLocale} mode="cap"/></span>} help={<>{t(fromNode ? "tokenNodeSupply" : "Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}<br/><br/>{t("Circulating market cap reported by the token price source.")}<br/><UsdValue value={marketValue(token.circulating_market_cap)} locale={activeLocale}/><br/>{t("This market cap may include other networks.")}</>}/>
         <Metric label={t("Market volume · 24h")} value={<span title={tokenUsd(marketValue(token.volume_24h), activeLocale)}><UsdValue value={marketValue(token.volume_24h)} locale={activeLocale} mode="cap"/></span>} help={t(fromNode ? "tokenNodeVolume" : "Trading volume reported by the token price source across its tracked markets. This is not the value transferred on Ink.")}/></>}</>}
       </section>}{(!holdersKnown || !transfersKnown) && <p className="node-scope token-index-gap" role="note"><span>{t("tokenTotalsGap")}</span></p>}<section className="token-overview-activity" aria-label={t("Token transfers")}>
         <div className="token-overview-head"><h2>{t("Token transfers")}</h2><button type="button" aria-label={`${t("All")} · ${t("Token transfers")}`} title={`${t("All")} · ${t("Token transfers")}`} onClick={() => {const url=new URL(location.href);url.searchParams.set("tab","transfers");history.replaceState({},"",url.pathname+url.search+url.hash);setTab("transfers");}}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></button></div>
@@ -3098,7 +3098,7 @@ function NftDetail({ id, tokenId }: { id: string; tokenId: string }) {
       <section className="nft-detail">
         <NftMedia key={`${id}:${tokenId}`} source={source} name={name} t={t}/>
         <div className="nft-facts"><dl>
-          {(owner||token.type!=="ERC-1155")&&<Definition label={t("owner")}><span className="nft-owner nft-entity">{owner?<><EntityMark address={owner} entity={instance.owner}/><Copyable value={owner} display={labelOf(instance.owner)||short(owner,10,8)} link={`/address/${owner}`}/></>:isReading(profile)?<PendingValue/>:"N/A"}</span></Definition>}
+          {(owner||token.type!=="ERC-1155")&&<Definition label={t("owner")}><span className="nft-owner nft-entity">{owner?<><EntityMark address={owner} entity={instance.owner}/><Copyable value={owner} display={labelOf(instance.owner)||short(owner,10,8)} link={`/address/${owner}`}/></>:isReading(profile)?<PendingValue/>: <Missing/>}</span></Definition>}
           {creator&&<Definition label={t("creator")}><span className="nft-entity"><EntityMark address={creator} entity={instance.creator}/><Copyable value={creator} display={labelOf(instance.creator)||short(creator,10,8)} link={`/address/${creator}`}/></span></Definition>}
           <Definition label={t("tokenId")}><Copyable value={tokenId} display={tokenId}/></Definition>
           {!(count.current&&count.data?.transfers_count==null)&&<Definition label={t("Transfers")}><button type="button" className="nft-transfer-count text-link" onClick={chooseTransfers}><bdi dir="ltr">{isReading(count)?<PendingValue small/>:formatChainAmount(transfersCount,0,activeLocale).replace(/^—$/,"N/A")}</bdi><ArrowUpRight size={16} aria-hidden="true"/></button></Definition>}
