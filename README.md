@@ -34,7 +34,7 @@ HOST=127.0.0.1 npm start
 
 What you see on Ink Mainnet with neither a node nor a key:
 
-| Works | Says that its source is missing |
+| Works | Empty, or says that its source is missing |
 | --- | --- |
 | Home page and guides, statistics charts, liquidity pools, applications, verified contracts and their source from Sourcify, contract reads through the public Ink RPC | Latest blocks and transactions, block, transaction and address pages, token lists, gas estimates, live updates |
 
