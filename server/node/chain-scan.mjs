@@ -8,7 +8,7 @@ import { nodeReadiness } from "../node-readiness.mjs";
 import { integer, isHash, quantity, same, toHex } from "../chain-values.mjs";
 
 /** Above every position in a block: "start with the whole block". */
-export const BLOCK_TOP = 999999;
+const BLOCK_TOP = 999999;
 
 /** The newest block, only while our node follows the chain: a node left behind would show an old head as new. */
 export async function currentHead({ chain, chainId, now = Date.now }, signal) {

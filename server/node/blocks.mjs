@@ -108,7 +108,7 @@ export function readReceipts(block, receipts) {
 }
 
 /** One transaction of a block, in the index's row shape. Without a receipt its result and fee stay unknown. */
-export function transactionRow(block, tx, { receipt = null, head = null, parties = new Map() } = {}) {
+function transactionRow(block, tx, { receipt = null, head = null, parties = new Map() } = {}) {
   const input = typeof tx.input === "string" ? tx.input : "0x", type = paddedInteger(tx.type), number = paddedInteger(block.number);
   const to = partyIn(parties, tx.to), creation = tx.to == null, called = !creation && (to.is_contract ?? input !== "0x"), value = decimal(tx.value);
   const kinds = [value !== null && value !== "0" && "coin_transfer", called && "contract_call", creation && "contract_creation", receipt?.transfers && "token_transfer",

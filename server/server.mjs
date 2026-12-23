@@ -497,58 +497,6 @@ const liveState = {
 const liveWss = new WebSocketServer({ noServer: true, maxPayload: 1024, autoPong: false, handleProtocols: protocols => protocols.has("ink-explorer.delta.v1") ? "ink-explorer.delta.v1" : false });
 const transactionQueryBudget = { active:0, requests:0, reset:Date.now()+60000 };
 
-function rpcBlock(block) {
-  if (!block) return null;
-  const gasUsed = hexNumber(block.gasUsed) || 0;
-  const gasLimit = hexNumber(block.gasLimit) || 0;
-  return {
-    hash: block.hash,
-    height: hexNumber(block.number),
-    timestamp: new Date(hexNumber(block.timestamp) * 1000).toISOString(),
-    transactions_count: block.transactions?.length || 0,
-    gas_used: String(gasUsed),
-    gas_limit: String(gasLimit),
-    gas_used_percentage: gasLimit ? (gasUsed / gasLimit) * 100 : 0,
-    size: hexNumber(block.size),
-    transaction_fees: null,
-    _live: true,
-    miner: block.miner,
-  };
-}
-
-function rpcTransactions(block) {
-  if (!Array.isArray(block?.transactions)) return [];
-  const blockNumber = hexNumber(block.number);
-  const timestamp = new Date(hexNumber(block.timestamp) * 1000).toISOString();
-  return block.transactions
-    .slice(0, 50)
-    .filter((transaction) => transaction && typeof transaction === "object")
-    .map((transaction) => {
-      let value = null;
-      try {
-        if (transaction.value != null) value = BigInt(transaction.value).toString();
-      } catch {
-        /* malformed values remain unavailable */
-      }
-      return {
-        hash: transaction.hash,
-        status: null,
-        result: "confirmed",
-        block_number: blockNumber,
-        timestamp,
-        from: { hash: transaction.from },
-        to: transaction.to ? { hash: transaction.to } : null,
-        value,
-        method:
-          transaction.input && transaction.input !== "0x"
-            ? transaction.input.slice(0, 10)
-            : "transfer",
-        transaction_types: [],
-        _live: true,
-      };
-    });
-}
-
 // The rows as text, once for all the feeds: each one only compares them with what it already sent.
 let liveRows = null;
 function currentRows() {

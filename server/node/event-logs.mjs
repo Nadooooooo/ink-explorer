@@ -26,7 +26,7 @@ const weth = new Interface(["event Deposit(address indexed dst, uint256 wad)", "
 
 const topicOf = (contract, name) => contract.getEvent(name).topicHash;
 export const TRANSFER = topicOf(standards, "Transfer"), TRANSFER_SINGLE = topicOf(standards, "TransferSingle"), TRANSFER_BATCH = topicOf(standards, "TransferBatch");
-export const WETH_DEPOSIT = topicOf(weth, "Deposit"), WETH_WITHDRAWAL = topicOf(weth, "Withdrawal");
+const WETH_DEPOSIT = topicOf(weth, "Deposit"), WETH_WITHDRAWAL = topicOf(weth, "Withdrawal");
 
 const isLog = log => log && typeof log === "object" && isAddress(log.address) && Array.isArray(log.topics) && log.topics.length <= 4 &&
   log.topics.every(isHash) && isData(log.data);
@@ -101,7 +101,7 @@ export const transferKind = ({ from, to }) => from === ZERO_ADDRESS ? to === ZER
 
 // ERC-4337: one event for each user operation, trusted only from the published EntryPoint contracts.
 const entryPoint = new Interface(["event UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)"]);
-export const ENTRY_POINTS = new Map([
+const ENTRY_POINTS = new Map([
   ["0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789", "v0.6"],
   ["0x0000000071727de22e5e9d8baf0edac6f37da032", "v0.7"],
   ["0x4337084d9e255ff0702461cf8895ce9e3b5ff108", "v0.8"],

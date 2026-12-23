@@ -70,7 +70,7 @@ export function verifiedContract(record, { chainId, address, fact, implementatio
 }
 
 /** A contract without a known source: the shape the index gives, with the bytecode of our node. */
-export const unverifiedContract = (fact, implementationName) => ({
+const unverifiedContract = (fact, implementationName) => ({
   ...proxyFields(fact, implementationName), is_verified: false, deployed_bytecode: fact.code, creation_bytecode: null, creation_status: "success",
   conflicting_implementations: null, _ink_source: "node", _ink_sourcify: "unknown", _ink_proxy_admin: fact.admin,
 });
