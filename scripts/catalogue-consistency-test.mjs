@@ -124,6 +124,27 @@ test('no text silently stays in English', () => {
   report(problems);
 });
 
+test('every text of src/source-messages has a reader', async () => {
+  // A key is read by its name in a call, or by the name of an error the server answers with.
+  const code = [];
+  for (const folder of ['src/', 'server/', 'server/node/', 'cloudflare/']) for (const name of (await readdir(new URL(folder, root))).filter(name => /\.(tsx?|mjs)$/.test(name)))
+    if (!name.endsWith('-copy.ts') && name !== 'i18n.ts') code.push(await readFile(new URL(folder + name, root), 'utf8'));
+  const source = code.join('\n'), problems = [];
+  for (const [file, table] of Object.entries(pages)) for (const key of Object.keys(table.en)) {
+    if (!['"', "'", '`'].some(quote => source.includes(quote + key + quote))) problems.push(`${file}: ${key}`);
+  }
+  report(problems);
+});
+
+test('a text never writes how many blocks our node keeps', () => {
+  // The server gives the number with its answer; a text takes it as {count} or {blocks}.
+  const window = /(?<!\p{Nd})(?:10|१०|١٠|১০)[.,٬\s]?(?:000|०००|٠٠٠|০০০)(?!\p{Nd})|(?<!\p{Nd})(?:9|९|٩|৯)[.,٬\s]?(?:9|९|٩|৯)\p{Nd}{2}(?!\p{Nd})|[1一]\s?万/u, problems = [];
+  for (const [name, table] of Object.entries(tables)) for (const [locale, rows] of Object.entries(table)) for (const [key, text] of Object.entries(rows)) {
+    if (window.test(text)) problems.push(`${name} · ${locale} · ${key}: ${text}`);
+  }
+  report(problems);
+});
+
 test('every text the source asks for exists', async () => {
   const known = new Set(catalogueKeys()), problems = [];
   // The same word in every language, written directly in the call.
