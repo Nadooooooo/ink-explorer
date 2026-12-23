@@ -5,6 +5,18 @@ and a reproducible test report. A successful production build alone is not a
 release acceptance test. Never treat an upstream outage, a timed-out test or an
 unavailable browser as a passing check.
 
+## What a test needs
+
+| Kind | Needs | How to recognise it |
+| --- | --- | --- |
+| Data and server tests | Nothing: no network, no node, no browser. Prerender tests need `dist/` | Run with `node --experimental-strip-types --test`, they start their own servers and fixtures |
+| Browser tests | A built explorer at `BASE_URL`, and the three browser engines for most of them | They import `playwright-core` or `puppeteer-core` |
+| Browser tests named `-real` or `-live` | The same, and sources that answer: a node, and an index that accepts this explorer. A few require a public HTTPS address | They read current records instead of fixtures |
+
+While the index refuses programs, the tests that list what only it knows (accounts, internal transactions, bridge lists, holders, history of an address) fail on Ink Mainnet. That is a missing source, not a passing check: record it as not tested. `GET /api/sources` tells which source answers.
+
+WebKit needs `GIO_USE_NETWORK_MONITOR=base` where its network monitor wrongly reports no connection (pages then never load), and the browser tests expect `NODE_ENV` to be unset.
+
 ## Run the complete campaign
 
 Use a separate review directory for the build, worker caches and reports.

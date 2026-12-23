@@ -122,7 +122,7 @@ The index is the source of history, but a few of its answers are late or rounded
 
 ## Translations and styles
 
-The entry catalogue combines English source labels, locale dictionaries and feature copy. The locale generator resolves them into JSON under `src/locales/`. The browser starts with English and loads the selected locale on demand. Edit the source dictionaries and run the generator when changing translations. [Catalogue](../src/i18n.ts) · [Generator](../scripts/generate-locales.mjs) · [Browser loader](../src/i18n-browser.ts)
+The entry catalogue combines English source labels, locale dictionaries and feature copy. The locale generator resolves them into JSON under `src/locales/`. The browser starts with English and loads the selected locale on demand. Edit the source dictionaries and run the generator when changing translations. Newer texts live by page family under `src/source-messages/`; a test checks that the ten languages have the same keys and placeholders, and that no text stays in English by accident. [Catalogue](../src/i18n.ts) · [Generator](../scripts/generate-locales.mjs) · [Browser loader](../src/i18n-browser.ts) · [Consistency test](../scripts/catalogue-consistency-test.mjs)
 
 The entry file imports shared tokens, component styles and later responsive corrections in cascade order. Keep rules near the relevant component, and check the current imports before reorganizing CSS. [Stylesheet imports](../src/main.tsx) · [Design system](DESIGN_SYSTEM.md)
 

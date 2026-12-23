@@ -21,6 +21,31 @@ The build generates the browser language catalogues and prerenders localized pag
 
 No node and no key are needed to start, but they decide what the pages can show. An Ink node gives live blocks, transactions, balances, known tokens and contract calls. A free Blockscout API key gives full address history, holders, internal calls and search among every name; install it with `ops/set-blockscout-key.sh`. Without either, those sections say that their source is not answering. [What works with a node, with a key, and with neither](docs/FORKING.md#what-works-with-a-node-with-a-key-and-with-neither)
 
+### Run it without a node
+
+The commands above are enough: Node.js, npm and the default public sources. If another program already listens on the default node ports, point the local addresses at a port that refuses connections, so that the explorer never reads it:
+
+```bash
+INK_RPC=http://127.0.0.1:4999 INK_RPC_WS=ws://127.0.0.1:4999 \
+INK_OP_NODE_RPC=http://127.0.0.1:4999 INK_METRICS_URL=http://127.0.0.1:4999/metrics \
+INK_L1_FAILOVER_STATUS=http://127.0.0.1:4999/readyz \
+HOST=127.0.0.1 npm start
+```
+
+What you see on Ink Mainnet with neither a node nor a key:
+
+| Works | Says that its source is missing |
+| --- | --- |
+| Home page and guides, statistics charts, liquidity pools, applications, verified contracts and their source from Sourcify, contract reads through the public Ink RPC, developer page | Latest blocks and transactions, block, transaction and address pages, token lists, gas estimates, live updates |
+
+Open **Charts & stats → Network** (`/network`). "Ink Mainnet node unavailable", "Unavailable" next to "Our own Ink node" and "N/A" for the heads are expected: they describe the machine that runs the explorer, not Ink. To tell a missing node from a fault of the site:
+
+- `curl http://127.0.0.1:4188/api/health` answers `"ok":true`: the site itself runs.
+- `curl http://127.0.0.1:4188/api/sources` answers `"online":false` under `node` when no node is reachable, and `"state":"closed"` under `index` when the Blockscout index refuses this explorer. Sections that need them then show "Data temporarily unavailable" or name the source that is not answering.
+- A blank page, a script error in the browser console, or an error in a section whose source is available is a fault: please report it.
+
+`/testnet` answers "Testnet explorer temporarily unavailable" until a second worker runs. [Sepolia setup](docs/FORKING.md)
+
 ## What you can explore
 
 - Browse blocks, transactions, transfers, logs, traces and address activity with cursor pagination.
