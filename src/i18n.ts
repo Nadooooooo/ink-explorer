@@ -908,8 +908,8 @@ const translations: Record<Exclude<Locale, "en">, Messages> = {
     uniqueAddresses: "ユニークアドレス",
     networkLoad: "ネットワーク負荷",
     blocksIntro:
-      "取引数、ガス使用量、サイズ、手数料を含む最新の Ink ブロック。",
-    txIntro: "最新の承認済み取引、トークン転送、内部呼び出し。",
+      "トランザクション数、ガス使用量、サイズ、手数料を含む最新の Ink ブロック。",
+    txIntro: "最新の承認済みトランザクション、トークン転送、内部呼び出し。",
     tokenDirectory: "{network} 上のトークンと NFT コレクション。",
     contractDirectory:
       "ソースコード、コンパイラ情報、デプロイデータを確認できる検証済みコントラクト。",
@@ -922,7 +922,7 @@ const translations: Record<Exclude<Locale, "en">, Messages> = {
     advanced: "高度なデータ",
     network: "ネットワーク",
     search: "検索",
-    searchPlaceholder: "アドレス、取引ハッシュ、ブロック、トークン、プール",
+    searchPlaceholder: "アドレス、トランザクション、ブロック、トークン、プール",
     language: "言語",
     menu: "ナビゲーションを開く",
     readingChain: "チェーンを読み込み中",
@@ -1309,7 +1309,7 @@ const homeCopy: Record<Locale, Messages> = {
   en: {
     primaryNavigation: "Primary navigation", testnetLabel: "Testnet",
     safe: "Safe", finalized: "Finalized", live: "LIVE", block: "Block", fee: "Fee",
-    gasUsed: "Gas used", size: "Size", fees: "Fees",
+    gasUsed: "Gas used", size: "Size",
     dailyTransactions: "Daily transactions",
     viewAnalytics: "View analytics", transactionsPerDay: "transactions / day", previous7Days: "7d / prev. 7d",
     dailyTransactionsChart: "Daily Ink transactions over the last 30 days", latestBlocksTransactions: "Latest blocks and transactions",
@@ -1318,7 +1318,7 @@ const homeCopy: Record<Locale, Messages> = {
   zh: {
     primaryNavigation: "主导航", testnetLabel: "测试网",
     safe: "安全区块", finalized: "已最终确认", live: "实时", block: "区块", fee: "手续费",
-    gasUsed: "已用 Gas", size: "大小", fees: "手续费",
+    gasUsed: "已用 Gas", size: "大小",
     dailyTransactions: "每日交易",
     viewAnalytics: "查看分析", transactionsPerDay: "笔交易 / 天", previous7Days: "近 7 天 / 前 7 天",
     dailyTransactionsChart: "过去 30 天 Ink 每日交易量", latestBlocksTransactions: "最新区块和交易",
@@ -1327,7 +1327,7 @@ const homeCopy: Record<Locale, Messages> = {
   hi: {
     primaryNavigation: "मुख्य नेविगेशन", testnetLabel: "टेस्टनेट",
     safe: "सुरक्षित", finalized: "अंतिम रूप से पुष्ट", live: "लाइव", block: "ब्लॉक", fee: "शुल्क",
-    gasUsed: "उपयोग किया गया गैस", size: "आकार", fees: "शुल्क",
+    gasUsed: "उपयोग किया गया गैस", size: "आकार",
     dailyTransactions: "दैनिक लेनदेन",
     viewAnalytics: "विश्लेषण देखें", transactionsPerDay: "लेनदेन / दिन", previous7Days: "7 दिन / पिछले 7 दिन",
     dailyTransactionsChart: "पिछले 30 दिनों में Ink के दैनिक लेनदेन", latestBlocksTransactions: "नवीनतम ब्लॉक और लेनदेन",
@@ -1336,7 +1336,7 @@ const homeCopy: Record<Locale, Messages> = {
   es: {
     primaryNavigation: "Navegación principal", testnetLabel: "Red de pruebas",
     safe: "Seguro", finalized: "Finalizado", live: "EN DIRECTO", block: "Bloque", fee: "Comisión",
-    gasUsed: "Gas utilizado", size: "Tamaño", fees: "Comisiones",
+    gasUsed: "Gas utilizado", size: "Tamaño",
     dailyTransactions: "Transacciones diarias",
     viewAnalytics: "Ver análisis", transactionsPerDay: "transacciones / día", previous7Days: "7 días / 7 días anteriores",
     dailyTransactionsChart: "Transacciones diarias de Ink en los últimos 30 días", latestBlocksTransactions: "Últimos bloques y transacciones",
@@ -1345,7 +1345,7 @@ const homeCopy: Record<Locale, Messages> = {
   fr: {
     primaryNavigation: "Navigation principale", testnetLabel: "Réseau de test",
     safe: "Sécurisé", finalized: "Finalisé", live: "EN DIRECT", block: "Bloc", fee: "Frais",
-    gasUsed: "Gas utilisé", size: "Taille", fees: "Frais",
+    gasUsed: "Gas utilisé", size: "Taille",
     dailyTransactions: "Transactions quotidiennes",
     viewAnalytics: "Voir les statistiques", transactionsPerDay: "transactions / jour", previous7Days: "7 j / 7 j précédents",
     dailyTransactionsChart: "Transactions quotidiennes sur Ink durant les 30 derniers jours", latestBlocksTransactions: "Derniers blocs et transactions",
@@ -1354,7 +1354,7 @@ const homeCopy: Record<Locale, Messages> = {
   ar: {
     primaryNavigation: "التنقل الرئيسي", testnetLabel: "شبكة الاختبار",
     safe: "آمن", finalized: "نهائي", live: "مباشر", block: "كتلة", fee: "الرسوم",
-    gasUsed: "الغاز المستخدم", size: "الحجم", fees: "الرسوم",
+    gasUsed: "الغاز المستخدم", size: "الحجم",
     dailyTransactions: "المعاملات اليومية",
     viewAnalytics: "عرض التحليلات", transactionsPerDay: "معاملة / يوم", previous7Days: "7 أيام / 7 أيام سابقة",
     dailyTransactionsChart: "معاملات Ink اليومية خلال آخر 30 يومًا", latestBlocksTransactions: "أحدث الكتل والمعاملات",
@@ -1363,7 +1363,7 @@ const homeCopy: Record<Locale, Messages> = {
   bn: {
     primaryNavigation: "প্রধান নেভিগেশন", testnetLabel: "টেস্টনেট",
     safe: "নিরাপদ", finalized: "চূড়ান্ত", live: "লাইভ", block: "ব্লক", fee: "ফি",
-    gasUsed: "ব্যবহৃত গ্যাস", size: "আকার", fees: "ফি",
+    gasUsed: "ব্যবহৃত গ্যাস", size: "আকার",
     dailyTransactions: "দৈনিক লেনদেন",
     viewAnalytics: "বিশ্লেষণ দেখুন", transactionsPerDay: "লেনদেন / দিন", previous7Days: "৭ দিন / আগের ৭ দিন",
     dailyTransactionsChart: "গত ৩০ দিনে Ink-এর দৈনিক লেনদেন", latestBlocksTransactions: "সর্বশেষ ব্লক ও লেনদেন",
@@ -1372,7 +1372,7 @@ const homeCopy: Record<Locale, Messages> = {
   pt: {
     primaryNavigation: "Navegação principal", testnetLabel: "Rede de testes",
     safe: "Seguro", finalized: "Finalizado", live: "AO VIVO", block: "Bloco", fee: "Taxa",
-    gasUsed: "Gás utilizado", size: "Tamanho", fees: "Taxas",
+    gasUsed: "Gás utilizado", size: "Tamanho",
     dailyTransactions: "Transações diárias",
     viewAnalytics: "Ver análises", transactionsPerDay: "transações / dia", previous7Days: "7 dias / 7 dias anteriores",
     dailyTransactionsChart: "Transações diárias da Ink nos últimos 30 dias", latestBlocksTransactions: "Blocos e transações mais recentes",
@@ -1381,7 +1381,7 @@ const homeCopy: Record<Locale, Messages> = {
   ru: {
     primaryNavigation: "Основная навигация", testnetLabel: "Тестовая сеть",
     safe: "Безопасный", finalized: "Финализирован", live: "ОНЛАЙН", block: "Блок", fee: "Комиссия",
-    gasUsed: "Использовано газа", size: "Размер", fees: "Комиссии",
+    gasUsed: "Использовано газа", size: "Размер",
     dailyTransactions: "Транзакции по дням",
     viewAnalytics: "Посмотреть аналитику", transactionsPerDay: "транзакций / день", previous7Days: "7 дней / предыдущие 7 дней",
     dailyTransactionsChart: "Ежедневные транзакции Ink за последние 30 дней", latestBlocksTransactions: "Последние блоки и транзакции",
@@ -1390,7 +1390,7 @@ const homeCopy: Record<Locale, Messages> = {
   ja: {
     primaryNavigation: "メインナビゲーション", testnetLabel: "テストネット",
     safe: "安全", finalized: "確定済み", live: "ライブ", block: "ブロック", fee: "手数料",
-    gasUsed: "使用 Gas", size: "サイズ", fees: "手数料",
+    gasUsed: "使用 Gas", size: "サイズ",
     dailyTransactions: "日別トランザクション",
     viewAnalytics: "分析を見る", transactionsPerDay: "トランザクション / 日", previous7Days: "直近 7 日 / 前の 7 日",
     dailyTransactionsChart: "過去 30 日の Ink の日別トランザクション", latestBlocksTransactions: "最新のブロックとトランザクション",
@@ -1402,7 +1402,7 @@ const listCopy: Record<Locale, Messages> = {
   en: {
     searchDescription: "Search addresses, contracts, tokens, blocks and transactions on Ink.", resultsFor: "Results for “{query}”",
     searchResult: "Search result", noSearchResults: "No results for this search.", inkBlocks: "INK BLOCKS", inkTransactions: "INK TRANSACTIONS",
-    allTransactions: "All transactions", shown: "{count} shown", loadingRecords: "Loading records", liveHead: "Live · head #{number}",
+    allTransactions: "All transactions", shown: "{count} shown", loadingRecords: "Loading records",
     blockKind: "BLOCK", produced: "Produced {age} · {date}", blockHash: "Block hash",
     gasLimit: "Gas limit", baseFee: "Base fee", parentBlock: "Parent block",
     transactionsInBlock: "Transactions in this block", total: "{count} total", blockEmpty: "This block has no transactions.",
@@ -1412,7 +1412,7 @@ const listCopy: Record<Locale, Messages> = {
   zh: {
     searchDescription: "搜索 Ink 上的地址、合约、代币、区块和交易。", resultsFor: "“{query}”的搜索结果",
     searchResult: "搜索结果", noSearchResults: "没有找到搜索结果。", inkBlocks: "INK 区块", inkTransactions: "INK 交易",
-    allTransactions: "所有交易", shown: "显示 {count} 条", loadingRecords: "正在加载记录", liveHead: "实时 · 区块头 #{number}",
+    allTransactions: "所有交易", shown: "显示 {count} 条", loadingRecords: "正在加载记录",
     blockKind: "区块", produced: "生成于 {age} · {date}", blockHash: "区块哈希",
     gasLimit: "Gas 上限", baseFee: "基础费用", parentBlock: "父区块",
     transactionsInBlock: "此区块中的交易", total: "共 {count} 条", blockEmpty: "此区块没有交易。",
@@ -1422,7 +1422,7 @@ const listCopy: Record<Locale, Messages> = {
   hi: {
     searchDescription: "Ink पर पते, अनुबंध, टोकन, ब्लॉक और लेनदेन खोजें।", resultsFor: "“{query}” के परिणाम",
     searchResult: "खोज परिणाम", noSearchResults: "इस खोज के लिए कोई परिणाम नहीं मिला।", inkBlocks: "INK ब्लॉक", inkTransactions: "INK लेनदेन",
-    allTransactions: "सभी लेनदेन", shown: "{count} दिखाए गए", loadingRecords: "रिकॉर्ड लोड हो रहे हैं", liveHead: "लाइव · हेड #{number}",
+    allTransactions: "सभी लेनदेन", shown: "{count} दिखाए गए", loadingRecords: "रिकॉर्ड लोड हो रहे हैं",
     blockKind: "ब्लॉक", produced: "{age} बनाया गया · {date}", blockHash: "ब्लॉक हैश",
     gasLimit: "गैस सीमा", baseFee: "आधार शुल्क", parentBlock: "मूल ब्लॉक",
     transactionsInBlock: "इस ब्लॉक में लेनदेन", total: "कुल {count}", blockEmpty: "इस ब्लॉक में कोई लेनदेन नहीं है।",
@@ -1432,7 +1432,7 @@ const listCopy: Record<Locale, Messages> = {
   es: {
     searchDescription: "Busca direcciones, contratos, tokens, bloques y transacciones en Ink.", resultsFor: "Resultados para «{query}»",
     searchResult: "Resultado de búsqueda", noSearchResults: "No hay resultados para esta búsqueda.", inkBlocks: "BLOQUES DE INK", inkTransactions: "TRANSACCIONES DE INK",
-    allTransactions: "Todas las transacciones", shown: "{count} mostrados", loadingRecords: "Cargando registros", liveHead: "En directo · cabecera #{number}",
+    allTransactions: "Todas las transacciones", shown: "{count} mostrados", loadingRecords: "Cargando registros",
     blockKind: "BLOQUE", produced: "Producido {age} · {date}", blockHash: "Hash del bloque",
     gasLimit: "Límite de gas", baseFee: "Comisión base", parentBlock: "Bloque padre",
     transactionsInBlock: "Transacciones de este bloque", total: "{count} en total", blockEmpty: "Este bloque no tiene transacciones.",
@@ -1442,7 +1442,7 @@ const listCopy: Record<Locale, Messages> = {
   fr: {
     searchDescription: "Recherchez des adresses, contrats, jetons, blocs et transactions sur Ink.", resultsFor: "Résultats pour «\u00a0{query}\u00a0»",
     searchResult: "Résultat de recherche", noSearchResults: "Aucun résultat pour cette recherche.", inkBlocks: "BLOCS INK", inkTransactions: "TRANSACTIONS INK",
-    allTransactions: "Toutes les transactions", shown: "{count} affichés", loadingRecords: "Chargement des données", liveHead: "En direct · tête #{number}",
+    allTransactions: "Toutes les transactions", shown: "{count} affichés", loadingRecords: "Chargement des données",
     blockKind: "BLOC", produced: "Produit {age} · {date}", blockHash: "Hash du bloc",
     gasLimit: "Limite de gas", baseFee: "Frais de base", parentBlock: "Bloc parent",
     transactionsInBlock: "Transactions de ce bloc", total: "{count} au total", blockEmpty: "Ce bloc ne contient aucune transaction.",
@@ -1452,7 +1452,7 @@ const listCopy: Record<Locale, Messages> = {
   ar: {
     searchDescription: "ابحث عن العناوين والعقود والرموز والكتل والمعاملات على Ink.", resultsFor: "نتائج البحث عن «{query}»",
     searchResult: "نتيجة البحث", noSearchResults: "لا توجد نتائج لهذا البحث.", inkBlocks: "كتل INK", inkTransactions: "معاملات INK",
-    allTransactions: "جميع المعاملات", shown: "المعروض {count}", loadingRecords: "جارٍ تحميل السجلات", liveHead: "مباشر · رأس السلسلة #{number}",
+    allTransactions: "جميع المعاملات", shown: "المعروض {count}", loadingRecords: "جارٍ تحميل السجلات",
     blockKind: "كتلة", produced: "أُنتجت {age} · {date}", blockHash: "تجزئة الكتلة",
     gasLimit: "حد الغاز", baseFee: "الرسوم الأساسية", parentBlock: "الكتلة الأم",
     transactionsInBlock: "المعاملات في هذه الكتلة", total: "الإجمالي {count}", blockEmpty: "لا توجد معاملات في هذه الكتلة.",
@@ -1462,7 +1462,7 @@ const listCopy: Record<Locale, Messages> = {
   bn: {
     searchDescription: "Ink-এ ঠিকানা, কন্ট্র্যাক্ট, টোকেন, ব্লক ও লেনদেন খুঁজুন।", resultsFor: "“{query}” এর ফলাফল",
     searchResult: "অনুসন্ধানের ফলাফল", noSearchResults: "এই অনুসন্ধানে কোনো ফলাফল পাওয়া যায়নি।", inkBlocks: "INK ব্লক", inkTransactions: "INK লেনদেন",
-    allTransactions: "সব লেনদেন", shown: "{count}টি দেখানো হয়েছে", loadingRecords: "রেকর্ড লোড হচ্ছে", liveHead: "লাইভ · হেড #{number}",
+    allTransactions: "সব লেনদেন", shown: "{count}টি দেখানো হয়েছে", loadingRecords: "রেকর্ড লোড হচ্ছে",
     blockKind: "ব্লক", produced: "{age} তৈরি · {date}", blockHash: "ব্লক হ্যাশ",
     gasLimit: "গ্যাস সীমা", baseFee: "বেস ফি", parentBlock: "পূর্ববর্তী ব্লক",
     transactionsInBlock: "এই ব্লকের লেনদেন", total: "মোট {count}", blockEmpty: "এই ব্লকে কোনো লেনদেন নেই।",
@@ -1472,7 +1472,7 @@ const listCopy: Record<Locale, Messages> = {
   pt: {
     searchDescription: "Pesquise endereços, contratos, tokens, blocos e transações na Ink.", resultsFor: "Resultados para “{query}”",
     searchResult: "Resultado da pesquisa", noSearchResults: "Nenhum resultado para esta pesquisa.", inkBlocks: "BLOCOS DA INK", inkTransactions: "TRANSAÇÕES DA INK",
-    allTransactions: "Todas as transações", shown: "{count} exibidos", loadingRecords: "Carregando registros", liveHead: "Ao vivo · cabeça #{number}",
+    allTransactions: "Todas as transações", shown: "{count} exibidos", loadingRecords: "Carregando registros",
     blockKind: "BLOCO", produced: "Produzido {age} · {date}", blockHash: "Hash do bloco",
     gasLimit: "Limite de gás", baseFee: "Taxa base", parentBlock: "Bloco pai",
     transactionsInBlock: "Transações neste bloco", total: "{count} no total", blockEmpty: "Este bloco não tem transações.",
@@ -1482,7 +1482,7 @@ const listCopy: Record<Locale, Messages> = {
   ru: {
     searchDescription: "Ищите адреса, контракты, токены, блоки и транзакции в Ink.", resultsFor: "Результаты для «{query}»",
     searchResult: "Результат поиска", noSearchResults: "По этому запросу ничего не найдено.", inkBlocks: "БЛОКИ INK", inkTransactions: "ТРАНЗАКЦИИ INK",
-    allTransactions: "Все транзакции", shown: "Показано: {count}", loadingRecords: "Загрузка записей", liveHead: "Онлайн · вершина #{number}",
+    allTransactions: "Все транзакции", shown: "Показано: {count}", loadingRecords: "Загрузка записей",
     blockKind: "БЛОК", produced: "Создан {age} · {date}", blockHash: "Хеш блока",
     gasLimit: "Лимит газа", baseFee: "Базовая комиссия", parentBlock: "Родительский блок",
     transactionsInBlock: "Транзакции в этом блоке", total: "Всего: {count}", blockEmpty: "В этом блоке нет транзакций.",
@@ -1492,7 +1492,7 @@ const listCopy: Record<Locale, Messages> = {
   ja: {
     searchDescription: "Ink のアドレス、コントラクト、トークン、ブロック、トランザクションを検索します。", resultsFor: "「{query}」の検索結果",
     searchResult: "検索結果", noSearchResults: "検索結果はありません。", inkBlocks: "INK ブロック", inkTransactions: "INK トランザクション",
-    allTransactions: "すべてのトランザクション", shown: "{count} 件表示", loadingRecords: "データを読み込み中", liveHead: "ライブ · 先頭 #{number}",
+    allTransactions: "すべてのトランザクション", shown: "{count} 件表示", loadingRecords: "データを読み込み中",
     blockKind: "ブロック", produced: "{age} に生成 · {date}", blockHash: "ブロックハッシュ",
     gasLimit: "Gas 上限", baseFee: "基本手数料", parentBlock: "親ブロック",
     transactionsInBlock: "このブロックのトランザクション", total: "合計 {count} 件", blockEmpty: "このブロックにトランザクションはありません。",
@@ -1767,9 +1767,9 @@ const contractCopy: Record<Locale, Messages> = {
 
 const pageAliases: Record<string, string> = {
   Transactions: "transactions", Transfers: "transfers", Holders: "holders",
-  Blocks: "blocks", Success: "success", Failed: "failed", "No records found.": "noRecords",
-  Language: "language", "Token instances": "instances", Finalized: "finalized",
-  Account: "account", From: "from", "Loading records": "loadingRecords",
+  Blocks: "blocks", Success: "success", Failed: "failed",
+  "Token instances": "instances", Finalized: "finalized",
+  Account: "account", From: "from",
 };
 
 const chromeCopy: Record<Locale, Messages> = {
@@ -1798,10 +1798,6 @@ const mobileCopy: Record<Locale, Messages> = {
   ja: { pageSection: "セクション" },
 };
 
-const reconnectingCopy: Record<Locale, string> = {
-  en: "Reconnecting", fr: "Reconnexion", es: "Reconectando", pt: "Reconectando", zh: "重新连接中",
-  hi: "फिर से जुड़ रहा है", ar: "إعادة الاتصال", bn: "আবার সংযোগ হচ্ছে", ru: "Переподключение", ja: "再接続中",
-};
 const blockFeeNotes: Record<Locale, string> = {
   en: "Execution fees only. L1 data fees are shown on each transaction.",
   fr: "Frais d’exécution uniquement. Les frais de données L1 figurent dans chaque transaction.",
@@ -1812,7 +1808,7 @@ const blockFeeNotes: Record<Locale, string> = {
   ar: "رسوم التنفيذ فقط. تُعرض رسوم بيانات L1 في كل معاملة.",
   bn: "শুধু নির্বাহের ফি। L1 ডেটা ফি প্রতিটি লেনদেনে দেখানো হয়।",
   ru: "Только комиссии за исполнение. Плата за данные L1 указана в каждой транзакции.",
-  ja: "実行手数料のみ。L1 データ手数料は各取引に表示されます。",
+  ja: "実行手数料のみ。L1 データ手数料は各トランザクションに表示されます。",
 };
 
 const blockIndexingCopy: Record<Locale, Messages> = {
@@ -1825,7 +1821,7 @@ const blockIndexingCopy: Record<Locale, Messages> = {
   ar: { blockIndexingTitle: "جارٍ فهرسة تفاصيل الكتلة", blockTransactionsIndexingTitle: "جارٍ فهرسة معاملات الكتلة", blockIndexingDescription: "تحتوي عقدتنا على هذه الكتلة. تفاصيلها المفهرسة ليست جاهزة بعد. نعيد التحقق تلقائياً لمدة تصل إلى 90 ثانية.", blockTransactionsIndexingDescription: "قائمة معاملات هذه الكتلة ليست جاهزة بعد. نعيد التحقق تلقائياً لمدة تصل إلى 90 ثانية.", blockIndexingPaused: "تستغرق الفهرسة وقتاً أطول من المتوقع. توقفت عمليات التحقق التلقائية مؤقتاً. يمكنك المحاولة مجدداً دون مغادرة هذه الصفحة." },
   bn: { blockIndexingTitle: "ব্লকের বিবরণ ইনডেক্স করা হচ্ছে", blockTransactionsIndexingTitle: "ব্লকের লেনদেন ইনডেক্স করা হচ্ছে", blockIndexingDescription: "আমাদের নোডে এই ব্লকটি আছে। এর ইনডেক্স করা বিবরণ এখনো প্রস্তুত নয়। আমরা সর্বোচ্চ ৯০ সেকেন্ড পর্যন্ত স্বয়ংক্রিয়ভাবে আবার যাচাই করি।", blockTransactionsIndexingDescription: "এই ব্লকের লেনদেনের তালিকা এখনো প্রস্তুত নয়। আমরা সর্বোচ্চ ৯০ সেকেন্ড পর্যন্ত স্বয়ংক্রিয়ভাবে আবার যাচাই করি।", blockIndexingPaused: "ইনডেক্স করতে প্রত্যাশার চেয়ে বেশি সময় লাগছে। স্বয়ংক্রিয় যাচাই থামানো হয়েছে। এই পৃষ্ঠা না ছেড়েই আবার চেষ্টা করতে পারেন।" },
   ru: { blockIndexingTitle: "Данные блока индексируются", blockTransactionsIndexingTitle: "Транзакции блока индексируются", blockIndexingDescription: "Этот блок есть на нашем узле. Его индексированные данные ещё не готовы. Мы повторяем проверку автоматически в течение не более 90 секунд.", blockTransactionsIndexingDescription: "Список транзакций этого блока ещё не готов. Мы повторяем проверку автоматически в течение не более 90 секунд.", blockIndexingPaused: "Индексация занимает больше времени, чем ожидалось. Автоматические проверки приостановлены. Можно повторить попытку, не покидая страницу." },
-  ja: { blockIndexingTitle: "ブロックの詳細をインデックス中です", blockTransactionsIndexingTitle: "ブロックの取引をインデックス中です", blockIndexingDescription: "当サイトのノードにはこのブロックが存在します。インデックスの詳細はまだ準備できていません。最大90秒間、自動的に再確認します。", blockTransactionsIndexingDescription: "このブロックの取引一覧はまだ準備できていません。最大90秒間、自動的に再確認します。", blockIndexingPaused: "インデックスに予想以上の時間がかかっています。自動確認を一時停止しました。このページを離れずに再試行できます。" },
+  ja: { blockIndexingTitle: "ブロックの詳細をインデックス中です", blockTransactionsIndexingTitle: "ブロックのトランザクションをインデックス中です", blockIndexingDescription: "当サイトのノードにはこのブロックが存在します。インデックスの詳細はまだ準備できていません。最大90秒間、自動的に再確認します。", blockTransactionsIndexingDescription: "このブロックのトランザクション一覧はまだ準備できていません。最大90秒間、自動的に再確認します。", blockIndexingPaused: "インデックスに予想以上の時間がかかっています。自動確認を一時停止しました。このページを離れずに再試行できます。" },
 };
 
 const restoredPageCopy: Record<Locale, Messages> = {
@@ -1999,7 +1995,6 @@ function resolveMessage(locale: Locale, key: string): string {
   if (key in blockIndexingCopy[locale]) return blockIndexingCopy[locale][key];
   if (key in restoredPageCopy[locale]) return restoredPageCopy[locale][key];
   if (key in poolRefreshCopy[locale]) return poolRefreshCopy[locale][key];
-  if (key === "reconnecting") return reconnectingCopy[locale];
   if (key === "blockFeesNote") return blockFeeNotes[locale];
   if (key in freshnessCopy[locale]) return freshnessCopy[locale][key];
   if (key in walletCopy[locale]) return walletCopy[locale][key];
@@ -2045,6 +2040,6 @@ export const catalogueTables: Record<string, Partial<Record<Locale, Messages>>> 
 // resolved strings into one chunk per locale. Both consume identical wording.
 export function catalogueKeys(): string[] {
   const tables = [pageAliases, statisticsAliases, ...Object.values(catalogueTables).flatMap(table => Object.values(table))];
-  return [...new Set([...tables.flatMap(table => Object.keys(table)), "reconnecting", "blockFeesNote", "independent", "homeDescription"])];
+  return [...new Set([...tables.flatMap(table => Object.keys(table)), "blockFeesNote", "independent", "homeDescription"])];
 }
 export async function loadLocale(_locale:Locale):Promise<void> { /* Full server catalogue is already loaded. */ }

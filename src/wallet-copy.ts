@@ -37,7 +37,6 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalScanned": "History checked through block {block} / {total}. Reading current permissions…",
     "approvalRevokeReview": "This transaction removes only this permission. The wallet confirms the network fee.",
     "approvalScope": "Discovery uses standard Approval / ApprovalForAll events from the index; current state is read on chain. Non-standard contracts, unindexed events and Permit2 permissions are outside this scan.",
-    "liveHttp": "LIVE · HTTP",
     "cancel": "Cancel"
   },
   "fr": {
@@ -78,7 +77,6 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalScanned": "Historique analysé jusqu’au bloc {block} / {total}. Lecture des permissions actuelles…",
     "approvalRevokeReview": "Cette transaction retire uniquement cette permission. Le portefeuille confirme les frais réseau.",
     "approvalScope": "La recherche utilise les événements standards Approval / ApprovalForAll de l’index ; l’état actuel est relu sur la chaîne. Les contrats non standards, événements non indexés et permissions Permit2 ne sont pas couverts.",
-    "liveHttp": "DIRECT · HTTP",
     "cancel": "Annuler"
   },
   "es": {
@@ -119,7 +117,6 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalScanned": "Historial revisado hasta el bloque {block} / {total}. Leyendo permisos actuales…",
     "approvalRevokeReview": "Esta transacción elimina solo este permiso. La cartera confirma la comisión de red.",
     "approvalScope": "La búsqueda usa eventos estándar Approval / ApprovalForAll del índice; el estado actual se lee en la cadena. Contratos no estándar, eventos no indexados y permisos Permit2 quedan fuera.",
-    "liveHttp": "EN VIVO · HTTP",
     "cancel": "Cancelar"
   },
   "pt": {
@@ -160,7 +157,6 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalScanned": "Histórico verificado até o bloco {block} / {total}. Lendo permissões atuais…",
     "approvalRevokeReview": "Esta transação remove apenas esta permissão. A carteira confirma a taxa de rede.",
     "approvalScope": "A busca usa eventos padrão Approval / ApprovalForAll do índice; o estado atual é lido na rede. Contratos não padrão, eventos não indexados e permissões Permit2 não são cobertos.",
-    "liveHttp": "AO VIVO · HTTP",
     "cancel": "Cancelar"
   },
   "zh": {
@@ -201,7 +197,6 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalScanned": "历史已检查至区块 {block} / {total}。正在读取当前授权…",
     "approvalRevokeReview": "此交易仅移除此授权。钱包将确认网络费用。",
     "approvalScope": "通过索引中的标准 Approval / ApprovalForAll 事件发现授权，链上读取当前状态。不涵盖非标准合约、未索引事件或 Permit2 授权。",
-    "liveHttp": "实时 · HTTP",
     "cancel": "取消"
   },
   "hi": {
@@ -242,7 +237,6 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalScanned": "ब्लॉक {block} / {total} तक इतिहास जाँचा। वर्तमान अनुमतियाँ पढ़ रहे हैं…",
     "approvalRevokeReview": "यह लेनदेन केवल यह अनुमति हटाता है। वॉलेट नेटवर्क शुल्क की पुष्टि करता है।",
     "approvalScope": "इंडेक्स के मानक Approval / ApprovalForAll घटनाओं से खोज; वर्तमान स्थिति चेन से पढ़ी जाती है। गैर-मानक कॉन्ट्रैक्ट, गैर-इंडेक्स घटनाएँ और Permit2 शामिल नहीं हैं।",
-    "liveHttp": "लाइव · HTTP",
     "cancel": "रद्द करें"
   },
   "ar": {
@@ -283,7 +277,6 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalScanned": "تم فحص السجل حتى الكتلة {block} / {total}. تُقرأ الأذونات الحالية…",
     "approvalRevokeReview": "تزيل هذه المعاملة هذا الإذن فقط. تؤكد المحفظة رسوم الشبكة.",
     "approvalScope": "يعتمد الاكتشاف على أحداث Approval / ApprovalForAll القياسية المفهرسة، والحالة الحالية تُقرأ على السلسلة. لا يشمل العقود غير القياسية والأحداث غير المفهرسة وأذونات Permit2.",
-    "liveHttp": "مباشر · HTTP",
     "cancel": "إلغاء"
   },
   "bn": {
@@ -324,7 +317,6 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalScanned": "ব্লক {block} / {total} পর্যন্ত ইতিহাস যাচাই। বর্তমান অনুমতি পড়া হচ্ছে…",
     "approvalRevokeReview": "এই লেনদেন শুধু এই অনুমতি সরায়। ওয়ালেট নেটওয়ার্ক ফি নিশ্চিত করে।",
     "approvalScope": "ইন্ডেক্সের স্ট্যান্ডার্ড Approval / ApprovalForAll ইভেন্ট দিয়ে অনুসন্ধান; বর্তমান অবস্থা চেইন থেকে পড়া হয়। অস্ট্যান্ডার্ড কন্ট্র্যাক্ট, অনইন্ডেক্সড ইভেন্ট ও Permit2 এর বাইরে।",
-    "liveHttp": "লাইভ · HTTP",
     "cancel": "বাতিল"
   },
   "ru": {
@@ -365,7 +357,6 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalScanned": "История проверена до блока {block} / {total}. Чтение текущих разрешений…",
     "approvalRevokeReview": "Транзакция удаляет только это разрешение. Кошелёк подтверждает комиссию сети.",
     "approvalScope": "Поиск по стандартным событиям Approval / ApprovalForAll в индексе; текущее состояние читается из сети. Нестандартные контракты, неиндексированные события и Permit2 не охвачены.",
-    "liveHttp": "ОНЛАЙН · HTTP",
     "cancel": "Отмена"
   },
   "ja": {
@@ -404,9 +395,8 @@ export const walletCopy: Record<string, Record<string, string>> = {
     "approvalIndexBusy": "履歴サービスのリクエスト上限に達しました。約 {minutes} 分後にもう一度お試しください。",
     "approvalPartial": "このアドレスから直接送られた承認を表示しています。署名による許可や他のコントラクト経由の承認は、約 {minutes} 分後に全履歴が利用できるようになると表示されます。",
     "approvalScanned": "ブロック {block} / {total} まで履歴を確認。現在の承認を読み取り中…",
-    "approvalRevokeReview": "この取引はこの承認のみを削除します。ネットワーク手数料はウォレットで確認してください。",
+    "approvalRevokeReview": "このトランザクションはこの承認のみを削除します。ネットワーク手数料はウォレットで確認してください。",
     "approvalScope": "標準の Approval / ApprovalForAll イベントから検出し、現在の状態をオンチェーンで確認します。非標準コントラクト、未登録イベント、Permit2 は対象外です。",
-    "liveHttp": "ライブ · HTTP",
     "cancel": "キャンセル"
   }
 };
