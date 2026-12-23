@@ -680,12 +680,14 @@ input::placeholder {
 }
 .health-banner .status.ok {
   color: #68d6ae;
+  border-color: currentColor;
 }
 .status.bad {
   color: var(--red);
 }
 .health-banner .status.bad {
   color: #ffc0d6;
+  border-color: currentColor;
 }
 .live-section {
   padding: 58px 0 70px;
