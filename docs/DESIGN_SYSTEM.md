@@ -99,6 +99,7 @@ The shared tokens originate in `src/styles.css`; `redesign.css` and the visual-d
 | Column no row can fill | Not shown. A table never has a column that reads `N/A` on every row; the page says once, in its subtitle or its strip, what the list covers |
 | Closed list with lists our node can read | `NodeLists` under the closed state names the lists that still work, as links |
 | Tab whose only source, the index, is closed | The unplugged icon on the tab, with a title and a text for screen readers; in the phone's select the option says "not available now". Nothing is marked while the index answers |
+| Record overview while the index is closed | The facts our node knows, one line that names what the index alone records, then a short preview of the latest token transfers our node holds (three on a token, five on an address) under a heading with the way to the full list. An empty preview says how many blocks were read |
 | Method of a call | `src/MethodLabel.tsx` everywhere: the name from `src/method-names.ts` when the selector is known, else the four raw bytes in `.method-selector` with a hint that says what they are |
 | Top bar controls | Network, language and theme have no box of their own in the top bar; the language picker is a field only in the phone drawer |
 | Value still being read | `src/Reading.tsx`: a grey bar the height of the text (`PendingValue`). `N/A` is kept for a value that could not be read or does not exist; a page never goes through `N/A` while it loads |
