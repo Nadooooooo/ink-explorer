@@ -140,7 +140,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
         _ink_source: "node" })),
       next_page_params: more ? { block_number: last.block, index: last.index, ...(last.place === undefined ? {} : { index_in_batch: last.place }) } : null,
       _ink_source: "node",
-      _ink_window: { from_block: floor, to_block: head, blocks: head - floor + 1, from_time: started > 0 ? new Date(started * 1000).toISOString() : null } };
+      _ink_window: { from_block: floor, to_block: head, blocks: head - floor + 1, from_timestamp: started > 0 ? new Date(started * 1000).toISOString() : null } };
   }
 
   async function instance(token, id, signal) {

@@ -165,7 +165,9 @@ test("a batch longer than a page is cut between two ids and resumed there", asyn
 test("recent transfers stop at the edge of the kept logs and say it is a window", async () => {
   const { ask, calls } = world({ retained: 120 }), pages = await walkPages(ask, "token-transfers"), rows = pages.flatMap(page => page.items);
   assert.equal(rows.length, 120); assert.equal(rows.at(-1).block_number, HEAD - 119); assert.equal(new Set(rows.map(row => row.transaction_hash)).size, 120);
-  assert.ok(pages.every(page => page._ink_recent_window)); assert.equal(calls.some(call => call.old), false);
+  // The node keeps less than usual here: the last page, which met the edge, states the shorter window.
+  assert.deepEqual(pages.at(-1)._ink_window, { from_block: HEAD - 119, to_block: HEAD, blocks: 120, from_timestamp: new Date((T0 + HEAD - 119) * 1000).toISOString() });
+  assert.ok(pages.every(page => page._ink_window.to_block === HEAD)); assert.equal(calls.some(call => call.old), false);
 });
 
 test("user operations are read from the published entry points only", async () => {

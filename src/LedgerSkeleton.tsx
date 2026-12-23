@@ -1,4 +1,4 @@
-type Props = { kind: "blocks" | "transactions" | "records"; label: string };
+type Props = { kind: "blocks" | "transactions" | "records" | "tokens" | "pools" | "contracts" | "directory"; label: string };
 
 // The placeholders preserve the shape and height of ledger rows while their
 // source is pending. They never stand in for real counts or values.

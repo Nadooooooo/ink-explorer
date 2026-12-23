@@ -77,7 +77,7 @@ test("transfers: newest first, whole pages without overlap, the window stated", 
   for (let page = 0; page < 5; page++) {
     const value = await ask(`tokens/${TOKEN}/transfers`, query);
     seen.push(...value.items.map(item => `${item.block_number}:${item.log_index}`));
-    assert.deepEqual(value._ink_window, { from_block: HEAD - 9999, to_block: HEAD, blocks: 10000, from_time: new Date(0x64000000 * 1000).toISOString() });
+    assert.deepEqual(value._ink_window, { from_block: HEAD - 9999, to_block: HEAD, blocks: 10000, from_timestamp: new Date(0x64000000 * 1000).toISOString() });
     if (!value.next_page_params) break;
     query = String(new URLSearchParams(value.next_page_params));
   }

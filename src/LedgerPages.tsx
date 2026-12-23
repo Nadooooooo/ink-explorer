@@ -19,6 +19,7 @@ import type { ExplorerPageProps } from './ExplorerPages';
 import ErrorState, { isIndexUnavailable } from './ErrorState';
 import { readUntilAnswered } from './recovery';
 import { PendingValue } from './Reading';
+import { NodeLists } from './NodeScope';
 
 type Row=Record<string,any>;
 type Column={key:string;label:string;cell:(row:Row,index:number)=>ReactNode};
@@ -102,5 +103,6 @@ export default function LedgerPages(props:ExplorerPageProps){
       </LedgerScroll>}
       {items.length>0&&<div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
     </section>
+    {closed&&<NodeLists locale={locale}/>}
   </div>;
 }

@@ -527,8 +527,6 @@ export const explorerCopy: Record<string, Record<string, string>> = {
     "Batch ID": "Identifiant du lot",
     "First L2 block": "Premier bloc L2",
     "Last L2 block": "Dernier bloc L2",
-    "Dispute games challenge L2 output claims on Ethereum. Their contract addresses belong to L1.":
-      "Les litiges contestent les engagements de la chaîne L2 sur Ethereum. Leurs contrats se trouvent sur L1.",
     "L1 contract": "Contrat L1",
     "Game type": "Type de litige",
     "L2 timestamp": "Date L2",
