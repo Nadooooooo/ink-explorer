@@ -1,15 +1,15 @@
 import {getAddress} from 'ethers';
 import {nodeReadiness} from './node-readiness.mjs';
 
-const hash = value => typeof value === 'string' && /^0x[\da-f]{64}$/i.test(value);
-const address = value => typeof value === 'string' && /^0x[\da-f]{40}$/i.test(value);
-const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
-const quantity = value => {
+export const hash = value => typeof value === 'string' && /^0x[\da-f]{64}$/i.test(value);
+export const address = value => typeof value === 'string' && /^0x[\da-f]{40}$/i.test(value);
+export const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+export const quantity = value => {
   if (typeof value !== 'string' || !/^0x(?:0|[1-9a-f][\da-f]*)$/i.test(value) || value.length > 66) return null;
   return BigInt(value);
 };
-const integer = value => { const n=quantity(value); return n!==null && n<=BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : null; };
-const blockIdentity = block => {
+export const integer = value => { const n=quantity(value); return n!==null && n<=BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : null; };
+export const blockIdentity = block => {
   const number=integer(block?.number),timestamp=integer(block?.timestamp);
   return hash(block?.hash) && number!==null && timestamp!==null ? {number,timestamp,hash:block.hash.toLowerCase()} : null;
 };
@@ -38,6 +38,21 @@ function feeFromReceipt(receipt,gas,price,type) {
   if(refund>0n || !deposit && (l1===null || operator===null && (scalar>0n || constant>0n)))return null;
   const execution=gas*price;
   return {type:'actual',value:String(execution+(l1??0n)+(operator??0n)),execution:String(execution),l1:l1===null?null:String(l1),operator:operator===null?null:String(operator)};
+}
+
+// The receipt of exactly this transaction in exactly this block, read into exact amounts. Null when
+// anything disagrees: a receipt of another branch or a malformed answer proves nothing.
+export function settledReceipt(tx,receipt,block,position) {
+  if(!same(receipt?.transactionHash,tx.hash)||!same(receipt.blockHash,block.hash)||
+    integer(receipt.blockNumber)!==block.number||integer(receipt.transactionIndex)!==position ||
+    !address(tx.from)||!same(receipt.from,tx.from)||tx.to!==null&&(!address(tx.to)||!same(receipt.to,tx.to))||tx.to===null&&receipt.to!==null)return null;
+  // The nonce of a deposit is stated by its receipt alone: a node that pruned it leaves the field out.
+  const value=quantity(tx.value),nonce=quantity(tx.nonce??receipt.depositNonce),limit=quantity(tx.gas),gas=quantity(receipt.gasUsed),price=quantity(receipt.effectiveGasPrice),status=quantity(receipt.status),type=quantity(receipt.type??tx.type);
+  if([value,nonce,limit,gas,price,type].some(v=>v===null)||gas>limit||status!==0n&&status!==1n ||
+    tx.type!=null&&quantity(tx.type)!==type ||typeof tx.input!=='string'||!/^0x(?:[\da-f]{2})*$/i.test(tx.input) ||
+    receipt.contractAddress!=null&&(!address(receipt.contractAddress)||tx.to!==null||status!==1n)||
+    tx.to===null&&status===1n&&!address(receipt.contractAddress))return null;
+  return {value,nonce,limit,gas,price,status,type,fee:feeFromReceipt(receipt,gas,price,type)};
 }
 
 // Any age is usable only while the node retains its matching receipt. A fresh
@@ -70,15 +85,10 @@ export function createTransactionCore({chainId,localUrl,fetcher=fetch,now=Date.n
         included===head.number&&!same(identity.hash,head.hash)||!Array.isArray(block.transactions)||!same(block.transactions[position],id) ||
         block.transactions.some(value=>!hash(value))||new Set(block.transactions.map(value=>value.toLowerCase())).size!==block.transactions.length)return null;
       const age=Math.floor(now()/1000)-identity.timestamp;
-      if(age< -30 || !same(receipt?.transactionHash,id)||!same(receipt.blockHash,identity.hash)||
-        integer(receipt.blockNumber)!==included||integer(receipt.transactionIndex)!==position ||
-        !address(tx.from)||!same(receipt.from,tx.from)||tx.to!==null&&(!address(tx.to)||!same(receipt.to,tx.to))||tx.to===null&&receipt.to!==null)return null;
-      const value=quantity(tx.value),nonce=quantity(tx.nonce),limit=quantity(tx.gas),gas=quantity(receipt.gasUsed),price=quantity(receipt.effectiveGasPrice),status=quantity(receipt.status),type=quantity(receipt.type??tx.type);
-      if([value,nonce,limit,gas,price,type].some(v=>v===null)||gas>limit||status!==0n&&status!==1n ||
-        tx.type!=null&&quantity(tx.type)!==type ||typeof tx.input!=='string'||!/^0x(?:[\da-f]{2})*$/i.test(tx.input)||tx.input.length>262146 ||
-        receipt.contractAddress!=null&&(!address(receipt.contractAddress)||tx.to!==null||status!==1n)||
-        tx.to===null&&status===1n&&!address(receipt.contractAddress))return null;
-      const fee=feeFromReceipt(receipt,gas,price,type);
+      if(age< -30)return null;
+      const settled=settledReceipt(tx,receipt,identity,position);
+      if(!settled||tx.input.length>262146)return null;
+      const {value,nonce,limit,gas,price,status,fee}=settled;
       // A branch can change while the transaction and receipt are being read.
       const checked=blockIdentity(await call('eth_getBlockByNumber',[tx.blockNumber,false]));
       const observedAt=now(),currentAge=Math.floor(observedAt/1000)-identity.timestamp;

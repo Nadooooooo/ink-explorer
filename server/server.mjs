@@ -41,6 +41,7 @@ import {createStateBalances} from './state-balances.mjs';
 import { createIndexSource, IndexUnavailableError, USER_AGENT } from "./index-source.mjs";
 import { createChainReader } from "./chain-reader.mjs";
 import { createFamilies } from "./node/families.mjs";
+import { ChainUnavailableError } from "./node/chain-scan.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -569,8 +570,15 @@ function broadcastLive(type) {
 let liveTransport = "polling";
 let snapshotRequestedAt=0;
 const liveIdentities=createLiveIdentities({enabled:()=>liveWss.clients.size>0 || Date.now()-snapshotRequestedAt<30000,
-  // Names for the live feed are a comfort: never worth index credits, so only the keyless instance is asked.
-  get:hash=>indexSource.status().mode==="keyed"?Promise.reject(new IndexUnavailableError("credits")):fetchJson(`${explorerApi}/addresses/${hash}`,8000,true,false,false,true),onChange:()=>{
+  // Names for the live feed are a comfort: never worth index credits, so only the keyless instance is
+  // asked, while it is open. The node, the known tokens and the community labels answer otherwise.
+  get:async hash=>{
+    const profile=`${explorerApi}/addresses/${hash}`;
+    if(indexSource.status().mode!=="keyed"&&indexSource.usable(profile,{optional:true})) {
+      try{return await fetchJson(profile,8000,true,false,false,true);}catch{/* the node's own word follows */}
+    }
+    return (await nodeTransactions.describe([hash])).get(hash);
+  },onChange:()=>{
   if(!liveState.network?.synced)return;
   const snapshot=liveIdentities.apply(canonicalFeed.snapshot());
   liveState.transactions=snapshot.transactions;liveState.sequence++;broadcastLive("network");
@@ -621,9 +629,8 @@ async function hasCode(address) {
 async function namedTransactions(items) {
   if(items.every(item=>item.to?.is_contract!=null||item.created_contract||!item.to))return items;
   const rows=liveIdentities.apply({transactions:items}).transactions;
-  const unknown=[...new Set(rows.filter(item=>item.to&&item.to.is_contract==null).map(item=>item.to.hash))];
-  const code=new Map(await Promise.all(unknown.map(async hash=>[hash,await rpc(rpcUrl,"eth_getCode",[hash,"latest"]).catch(()=>null)])));
-  return rows.map(item=>typeof code.get(item.to?.hash)==='string'?{...item,to:{...item.to,is_contract:code.get(item.to.hash).length>2}}:item);
+  const known=await nodeTransactions.describe(rows.filter(item=>item.to&&item.to.is_contract==null).map(item=>item.to.hash));
+  return rows.map(item=>{const found=item.to&&known.get(item.to.hash.toLowerCase());return found&&found.is_contract!==null&&item.to.is_contract==null?{...item,to:{...found,...Object.fromEntries(Object.entries(item.to).filter(([,value])=>value!=null))}}:item;});
 }
 async function sampleLive() {
   if (liveSampling) return;
@@ -804,6 +811,7 @@ const nodeDependencies = {
   dataDir: path.join(root, "data"),
 };
 const nodeFamilies = createFamilies(nodeDependencies);
+const nodeTransactions = nodeFamilies.families.find(family => family.name === "transactions");
 
 const server = http.createServer((req, res) => responseFreshness.run({ at: Infinity, stale: false }, async () => {
   let url;
@@ -936,18 +944,27 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
           if(Array.isArray(value?.items))liveIdentities.seed(value.items);
           return value;
         };
-        const {source="indexed",...result}=await queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,walk:createTransactionWalk({rpc:(method,params)=>rpc(rpcUrl,method,params),get:read,history:receiptArchive,ready:()=>Boolean(liveState.network?.online&&liveState.network?.synced)}),get:read,node:async row=>{
+        const indexed=()=>queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,walk:createTransactionWalk({rpc:(method,params)=>rpc(rpcUrl,method,params),get:read,history:receiptArchive,ready:()=>Boolean(liveState.network?.online&&liveState.network?.synced)}),get:read,node:async row=>{
           // The event names the method; everything else is the node's own record.
           const value=await currentTransaction(row.hash);
           if(!value)return null;
           const {is_pending_update:_pending,_ink_node_observation:_observation,...parent}=value;
           return {...parent,method:row.method||parent.method,transaction_index:parent.position};
         }});
+        // Closed index, or credits to keep: every filter of this search can also be read from the chain.
+        const fromChain=()=>queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,
+          chain:options=>nodeTransactions.search({...options,archive:receiptArchive,signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))})});
+        const {source="indexed",...result}=indexSource.usable(`${explorerApi}/advanced-filters`,{optional:true}) ? await indexed().catch(error=>{
+          if(error instanceof IndexUnavailableError || error instanceof UpstreamHttpError && error.status>=500)return fromChain();
+          throw error;
+        }) : await fromChain();
         result.items=await namedTransactions(result.items);
         return json(res,200,{...result,meta:{chainId,source,scope:"parent-transactions",sampledAt:new Date().toISOString()}},{"cache-control":"no-store"});
       } catch(error) {
         if(error instanceof ParentSourceBusyError)return json(res,429,{error:error.message},{'retry-after':String(error.retryAfter)});
         if(error?.name==='AbortError' || error?.name==='TimeoutError' || /search timed out/.test(error.message))return json(res,504,{error:"Transaction search timed out"});
+        // A message key of the site: the page says what is missing, in the reader's language.
+        if(error instanceof ChainUnavailableError)return json(res,503,{error:error.message});
         if(/Invalid cursor|Invalid status|Unsupported transaction|Use token|Invalid activity|selector|address|date|amount|relation/.test(error.message))return json(res,400,{error:error.message});
         throw error;
       } finally {transactionQueryBudget.active--;}

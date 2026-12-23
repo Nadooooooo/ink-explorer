@@ -7,6 +7,26 @@ const hex=value=>'0x'+value.toString(16);
 const END=999999; // Above every position in a block: "start with the whole block".
 const matches=(row,status)=>status==='failed'?row.status==='error':status==='success'?row.status==='ok':true;
 
+export const blockHeader=rpc=>async tag=>{
+  const block=await rpc('eth_getBlockByNumber',[tag,false]);
+  if(!block?.hash)throw Error('Missing local block');
+  return {number:number(block.number),timestamp:number(block.timestamp)};
+};
+// The last block at or before a moment. Ink makes one block each second, so
+// the distance in seconds is a good first step and the next ones correct it.
+export async function lastBlockAt(header,seconds,head) {
+  let low={number:-1,timestamp:-Infinity},high=head,at=head;
+  if(seconds>=head.timestamp)return head.number;
+  for(let step=0;step<60&&high.number-low.number>1;step++) {
+    const guess=at.number-(at.timestamp-seconds);
+    const middle=Math.floor((low.number+high.number)/2);
+    at=await header(hex(step<10&&guess>low.number&&guess<high.number?guess:step<10?(guess<=low.number?low.number+1:high.number-1):middle));
+    if(at.timestamp<=seconds)low=at;else high=at;
+  }
+  if(high.number-low.number>1)throw Error('Block time search did not settle');
+  return low.number;
+}
+
 // The index answers "failed" or "until this date" by reading its rows one by
 // one: empty pages for the first, no answer within a minute for the second.
 // Blocks are a direct address. This walks the canonical chain back from a
@@ -20,25 +40,7 @@ const matches=(row,status)=>status==='failed'?row.status==='error':status==='suc
 // `ready` tells whether the node follows the chain: one that is behind would
 // show an old head as the newest block, so the index answers instead.
 export function createTransactionWalk({rpc,get,history,ready=()=>true,limit=25,maxBlocks=1500,batch=30,indexBlocks=12,historyBlocks=600,historyBatch=150}) {
-  const header=async tag=>{
-    const block=await rpc('eth_getBlockByNumber',[tag,false]);
-    if(!block?.hash)throw Error('Missing local block');
-    return {number:number(block.number),timestamp:number(block.timestamp)};
-  };
-  // The last block at or before a moment. Ink makes one block each second, so
-  // the distance in seconds is a good first step and the next ones correct it.
-  const blockAt=async(seconds,head)=>{
-    let low={number:-1,timestamp:-Infinity},high=head,at=head;
-    if(seconds>=head.timestamp)return head.number;
-    for(let step=0;step<60&&high.number-low.number>1;step++) {
-      const guess=at.number-(at.timestamp-seconds);
-      const middle=Math.floor((low.number+high.number)/2);
-      at=await header(hex(step<10&&guess>low.number&&guess<high.number?guess:step<10?(guess<=low.number?low.number+1:high.number-1):middle));
-      if(at.timestamp<=seconds)low=at;else high=at;
-    }
-    if(high.number-low.number>1)throw Error('Block time search did not settle');
-    return low.number;
-  };
+  const header=blockHeader(rpc),blockAt=(seconds,head)=>lastBlockAt(header,seconds,head);
   const fromNode=async(height,receipts,status)=>{
     if(status==='failed'&&!receipts.some(receipt=>number(receipt.status)===0))return [];
     const block=await rpc('eth_getBlockByNumber',[hex(height),true]);
