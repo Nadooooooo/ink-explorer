@@ -94,7 +94,7 @@ const approvals = createApprovals({ localUrl: rpcUrl, chainId,
   browserOrigin, send: json, indexSource, chain,
   // Asked at the first visit, once the families below exist.
   knownTokens: () => nodeFamilies.families.find(family => family.name === "addresses").knownTokens() });
-const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json});
+const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json,indexSource,chainId});
 const communityTags = communityTagStore(path.join(root,"data","community-tags",String(chainId)));
 const submitCommunityTag = createTagSubmission({store:communityTags,browserOrigin,send:json});
 const l1FailoverStatusUrl =
@@ -1111,10 +1111,11 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       const query = searchQuery(url.searchParams);
       if (!query) return json(res, 400, { error: "Invalid search parameters" });
       if (!query.get("q")) return json(res, 200, { items: [] });
+      const { search: searchEverywhere } = nodeFamilies.families.find(family => family.name === "contracts");
       return json(
         res,
         200,
-        withLogos(await chainFacts.tokenSymbols(await fetchJson(`${explorerApi}/search?${query}`))),
+        withLogos(await chainFacts.tokenSymbols(await searchEverywhere(query, AbortSignal.timeout(15000)))),
       );
     }
     if (url.pathname.startsWith("/api/"))

@@ -437,11 +437,14 @@ function Method({
 export default function ContractInteraction({
   address,
   contract,
+  error,
   mode,
   locale,
 }: {
   address: string;
   contract: Record<string, any>;
+  /** Why the contract could not be read: a missing ABI is then unknown, not absent. */
+  error?: string;
   mode: "read" | "write";
   locale: Locale;
 }) {
@@ -449,7 +452,7 @@ export default function ContractInteraction({
   const cf = (key: string, values: Record<string, string | number>) => formatMessage(locale, key, values);
   const connection = useWallet();
   const { wallet } = connection;
-  const [abiSource, setAbiSource] = useState("direct");
+  const [chosenSource, setAbiSource] = useState<string>();
   const [custom, setCustom] = useState("");
   const [customAbi, setCustomAbi] = useState<any[]>();
   const [abiRevision, setAbiRevision] = useState(0);
@@ -457,6 +460,10 @@ export default function ContractInteraction({
   const [abiError, setAbiError] = useState("");
   const [filter, setFilter] = useState("");
   const implementations = contract.implementations || [];
+  // A proxy often has no function of its own to call: start with the interface its visitors want.
+  const ownFunctions = (Array.isArray(contract.abi) ? contract.abi : []).some((entry: any) => entry?.type === "function" &&
+    (mode === "read") === (entry.constant ?? ["view", "pure"].includes(entry.stateMutability)));
+  const abiSource = chosenSource ?? (!ownFunctions && implementations[0]?.address_hash || "direct");
   useEffect(() => {
     if (abiSource === "direct" || abiSource === "custom") return;
     const controller = new AbortController();
@@ -574,7 +581,7 @@ export default function ContractInteraction({
           !implementation &&
           !abiError
             ? ct("loadingImplementationAbi")
-            : ct("noAbiAvailable")}
+            : ct(error && abiSource === "direct" ? error : "noAbiAvailable")}
         </p>
       ) : (
         <>
