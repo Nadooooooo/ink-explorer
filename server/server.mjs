@@ -91,7 +91,9 @@ const approvals = createApprovals({ localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   logsUrl: process.env.BLOCKSCOUT_LOGS_API || new URL("/api", explorerApi).href,
   filtersUrl: `${explorerApi.replace(/\/$/, "")}/advanced-filters`,
-  browserOrigin, send: json });
+  browserOrigin, send: json, indexSource, chain,
+  // Asked at the first visit, once the families below exist.
+  knownTokens: () => nodeFamilies.families.find(family => family.name === "addresses").knownTokens() });
 const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json});
 const communityTags = communityTagStore(path.join(root,"data","community-tags",String(chainId)));
 const submitCommunityTag = createTagSubmission({store:communityTags,browserOrigin,send:json});

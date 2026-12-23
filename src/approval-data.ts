@@ -1,7 +1,9 @@
 import { Interface, ZeroAddress, formatUnits } from "ethers";
 export type Approval = {
   key: string; kind: "erc20" | "erc721" | "operator"; token: string; spender: string;
-  tokenId?: string; block: number; logIndex: number; transactionHash: string;
+  tokenId?: string;
+  /** Null for an allowance read from the chain without the event that granted it. */
+  block: number | null; logIndex: number | null; transactionHash: string | null;
   active?: boolean | null; standard?: string; amount?: string; symbol?: string; decimals?: number; error?: string;
 };
 export const revokeAbi = new Interface([

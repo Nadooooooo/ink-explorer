@@ -33,7 +33,10 @@ export function currentAddressBalance(value:AddressBalance|undefined,frame:Balan
   // After that, a disconnected stream cannot establish canonical membership.
   if(frame.initialPending)return value;
   const head=addressBalanceHead(frame,chainId,now);
-  if(!head||value.block.number>head.number)return;
+  if(!head)return;
+  // The node was read a moment before the stream announced that block. Nothing contradicts the value
+  // yet and its age is bounded above; once the stream reaches the block, its hash must match.
+  if(value.block.number>head.number)return value;
   const block=value.block.number===head.number?frame.block:frame.blocks?.find(b=>b.height===value.block.number);
   if(block&&hash(block.hash)&&block.hash.toLowerCase()===value.block.hash.toLowerCase())return value;
 }
