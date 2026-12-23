@@ -209,6 +209,10 @@ test("pruned blocks shorten the window; an answer too large is asked again in sm
   const large = (method, [filter]) => method === "eth_getLogs" && Number(filter.toBlock) - Number(filter.fromBlock) > 100 ? new ChainReadError("query exceeds max results 20000") : undefined;
   const logs = Array.from({ length: 60 }, (_, index) => log(HEAD - index, 0, [TRANSFER, word(other), word(target)], word(1), me));
   assert.equal((await setup({ override: large, logs }).ask(`${me}/logs`)).items.length, 50);
+  // The reader itself refuses an answer beyond its size: the whole request then fails, not one call of it.
+  const heavy = setup({ logs }), single = heavy.chain.batch;
+  heavy.chain.batch = async items => { if (items.some(([method, [filter]]) => method === "eth_getLogs" && Number(filter.toBlock) - Number(filter.fromBlock) > 100)) throw new ChainReadError("RPC answer too large"); return single(items); };
+  assert.equal((await heavy.ask(`${me}/logs`)).items.length, 50);
   await assert.rejects(setup({ override: method => method === "eth_getLogs" ? new ChainReadError("query exceeds max results 20000") : undefined }).ask(`${me}/logs`));
 });
 

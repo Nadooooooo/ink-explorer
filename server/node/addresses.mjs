@@ -15,7 +15,7 @@ import { onlyKnown, position } from "./query.mjs";
 
 const PAGE = 50;
 const BALANCE_OF = "0x70a08231";
-const FIRST_RANGE = 500, MAX_READS = 12;
+const FIRST_RANGE = 500, MAX_READS = 12, TOO_MANY_LOGS = /exceed|too (?:large|many)|limit/i;
 
 /**
  * The newest logs our node still keeps, newest first, read backwards in growing ranges until `limit`
@@ -31,12 +31,14 @@ export async function readRecentLogs(chain, { head, filters, keep = () => true, 
       break;
     }
     const from = Math.max(floor, to - size + 1);
-    const answers = await chain.batch(filters.map(filter => ["eth_getLogs", [{ ...filter, fromBlock: toHex(from), toBlock: toHex(to) }]]), signal);
+    const answers = await chain.batch(filters.map(filter => ["eth_getLogs", [{ ...filter, fromBlock: toHex(from), toBlock: toHex(to) }]]), signal)
+      // An answer beyond the size we read fails as a whole: it too asks for fewer blocks.
+      .catch(error => { if (!TOO_MANY_LOGS.test(error?.message)) throw error; return [error]; });
     const failed = answers.find(answer => answer instanceof Error);
     if (failed) {
       if (chain.pruned(failed)) { floor = from + Math.ceil((to - from + 1) / 2); continue; }
       // Too many logs for one answer: ask for fewer blocks.
-      if (size > 1 && /exceed|too (?:large|many)|limit/i.test(failed.message)) { size = Math.max(1, Math.floor(Math.min(size, to - from + 1) / 4)); continue; }
+      if (size > 1 && TOO_MANY_LOGS.test(failed.message)) { size = Math.max(1, Math.floor(Math.min(size, to - from + 1) / 4)); continue; }
       throw failed;
     }
     for (const log of answers.flatMap(answer => { if (!Array.isArray(answer)) throw new ChainUnavailableError(); return answer; })) {
