@@ -8,11 +8,10 @@ import { randomUUID } from "node:crypto";
 import { keccak256, toUtf8Bytes } from "ethers";
 import { WebSocket } from "ws";
 import { clientAddress } from "./client-address.mjs";
+import { isAddress, isHash } from "./chain-values.mjs";
 import { IndexUnavailableError } from "./index-source.mjs";
 import { createSourcify, forgetUnknown, SourcifyRefusal, SourcifyUnavailableError } from "./sourcify.mjs";
 
-const addressPattern = /^0x[\da-f]{40}$/i;
-const transactionPattern = /^0x[\da-f]{64}$/i;
 
 /** "blockscout" or "sourcify": where a verification submitted now is sent. */
 export const verificationDestination = (indexSource) =>
@@ -76,11 +75,11 @@ function metadataSources(metadata, files, address) {
 
 /** Checks a request for Sourcify and turns it into `{ kind, payload }`. */
 export function sourcifyVerification(value) {
-  if (!value || value.consent !== true || !addressPattern.test(value.address || ""))
+  if (!value || value.consent !== true || !isAddress(value.address))
     throw new Error("Confirm source publication and provide a valid contract address");
   const method = value.method || "standard-input";
   const creation = value.creation_transaction || "";
-  if (creation && (typeof creation !== "string" || !transactionPattern.test(creation)))
+  if (creation && !isHash(creation))
     refuse("verificationCreationInvalid");
   const creationTransactionHash = creation ? { creationTransactionHash: creation.toLowerCase() } : {};
   if (method === "solidity-metadata") {
@@ -133,7 +132,7 @@ export function validateVerification(value) {
   if (
     !value ||
     value.consent !== true ||
-    !addressPattern.test(value.address || "")
+    !isAddress(value.address)
   )
     throw new Error(
       "Confirm source publication and provide a valid contract address",
@@ -236,7 +235,7 @@ export function validateVerification(value) {
       Array.isArray(value.libraries) ||
       Object.entries(value.libraries).some(
         ([name, address]) =>
-          !name || name.length > 250 || !addressPattern.test(address),
+          !name || name.length > 250 || !isAddress(address),
       ))
   )
     throw new Error("Invalid library addresses");

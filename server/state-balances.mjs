@@ -1,11 +1,10 @@
 // Balance changes of a transaction, read from our own node for recent blocks while the index has
 // not fetched them yet. See createStateBalances() for when the index figures are trusted again.
-import {TRANSFER,ZERO} from './node/event-logs.mjs';
+import {isAddress,isHash,paddedQuantity,toHex,word,ZERO_ADDRESS} from './chain-values.mjs';
+import {TRANSFER} from './node/event-logs.mjs';
 
-const ADDRESS=/^0x[\da-f]{40}$/i,WORD=/^0x[\da-f]{64}$/i,INTEGER=/^-?\d+$/;
+const INTEGER=/^-?\d+$/;
 const integer=value=>typeof value==='number'&&Number.isSafeInteger(value)?BigInt(value):typeof value==='string'&&INTEGER.test(value)?BigInt(value):null;
-const quantity=value=>typeof value==='string'&&/^0x[\da-f]{1,64}$/i.test(value)?BigInt(value):null;
-const hex=value=>'0x'+value.toString(16);
 
 // The index fetches the balances of a transaction when someone first asks for it.
 // Until then it answers null, or counts from zero; the node gives the exact figures
@@ -44,19 +43,19 @@ export function createStateBalances({localUrl,fetcher=fetch,now=Date.now,timeout
   };
   // Exact [before, after] pairs for the rows the node can still prove.
   const prove=async(rows,number,position,blockHash)=>{
-    const reads=rows.flatMap(row=>[number-1n,number].map(block=>row.type==='coin'?['eth_getBalance',[row.address.hash,hex(block)]]
-      :['eth_call',[{to:row.token.address_hash,data:'0x70a08231'+row.address.hash.slice(2).toLowerCase().padStart(64,'0')},hex(block)]]));
+    const reads=rows.flatMap(row=>[number-1n,number].map(block=>row.type==='coin'?['eth_getBalance',[row.address.hash,toHex(block)]]
+      :['eth_call',[{to:row.token.address_hash,data:'0x70a08231'+word(row.address.hash)},toHex(block)]]));
     const tokens=[...new Set(rows.filter(row=>row.type==='token').map(row=>row.token.address_hash.toLowerCase()))];
     const [balances,[logs]]=await Promise.all([batch(reads),tokens.length?batch([['eth_getLogs',[{blockHash,address:tokens,topics:[TRANSFER]}]]]):[[]]]);
     return new Map(rows.flatMap((row,index)=>{
-      const [previous,current]=balances.slice(index*2,index*2+2).map(quantity);
+      const [previous,current]=balances.slice(index*2,index*2+2).map(paddedQuantity);
       let moves;
       if(row.type==='token') {
         if(!Array.isArray(logs))return [];
         const holder=row.address.hash.slice(2).toLowerCase();moves=[];
         for(const log of logs) {
-          if(String(log.address).toLowerCase()!==row.token.address_hash.toLowerCase()||log.topics?.length!==3||!WORD.test(log.data||''))continue;
-          const amount=BigInt(log.data),index=quantity(log.transactionIndex);
+          if(String(log.address).toLowerCase()!==row.token.address_hash.toLowerCase()||log.topics?.length!==3||!isHash(log.data))continue;
+          const amount=BigInt(log.data),index=paddedQuantity(log.transactionIndex);
           if(log.topics[1].slice(-40).toLowerCase()===holder)moves.push({index,amount:-amount});
           if(log.topics[2].slice(-40).toLowerCase()===holder)moves.push({index,amount});
         }
@@ -70,17 +69,17 @@ export function createStateBalances({localUrl,fetcher=fetch,now=Date.now,timeout
     const key=id.toLowerCase(),time=now();
     if(!firstLook.has(key)){firstLook.set(key,time);if(firstLook.size>limit)firstLook.delete(firstLook.keys().next().value);}
     const looked=time-firstLook.get(key)>=fetched;
-    const rows=(Array.isArray(value.items)?value.items:[]).filter(row=>ADDRESS.test(row?.address?.hash||'')&&integer(row.change)!==null&&
-      (row.type==='coin'||row.type==='token'&&row.address.hash.toLowerCase()!==ZERO));
+    const rows=(Array.isArray(value.items)?value.items:[]).filter(row=>isAddress(row?.address?.hash)&&integer(row.change)!==null&&
+      (row.type==='coin'||row.type==='token'&&row.address.hash.toLowerCase()!==ZERO_ADDRESS));
     // `silent`: the node gave no head, so a recent block cannot be told from an old one.
     let age=null,exact=new Map(),silent=false;
     try {
       const [head,receipt]=await batch([['eth_blockNumber',[]],['eth_getTransactionReceipt',[id]]]);
-      silent=quantity(head)===null;
-      const number=quantity(receipt?.blockNumber),position=quantity(receipt?.transactionIndex);
-      if(quantity(head)!==null&&number&&position!==null) {
-        age=quantity(head)-number;
-        const provable=rows.filter(row=>row.type==='coin'||row.token?.type==='ERC-20'&&ADDRESS.test(row.token.address_hash||'')).slice(0,maxRows);
+      silent=paddedQuantity(head)===null;
+      const number=paddedQuantity(receipt?.blockNumber),position=paddedQuantity(receipt?.transactionIndex);
+      if(paddedQuantity(head)!==null&&number&&position!==null) {
+        age=paddedQuantity(head)-number;
+        const provable=rows.filter(row=>row.type==='coin'||row.token?.type==='ERC-20'&&isAddress(row.token.address_hash)).slice(0,maxRows);
         if(provable.length)exact=await prove(provable,number,position,receipt.blockHash);
       }
     } catch {silent=true;/* Without the node, every figure waits for the second look. */}

@@ -23,16 +23,13 @@
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
 import { checksum } from "../canonical-feed.mjs";
-import { isoTime } from "../chain-values.mjs";
-import { LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind, ZERO } from "./event-logs.mjs";
+import { isAddress, isHash, isoTime, toHex, word, wordValue, ZERO_ADDRESS } from "../chain-values.mjs";
+import { LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind } from "./event-logs.mjs";
 
 const PAGE = 50, FIRST_SPAN = 200;
 const PATH = /^tokens(?:\/(0x[\da-f]{40})(?:\/(transfers|holders|counters|instances)(?:\/([\w.-]{1,160})(?:\/(transfers|transfers-count))?)?)?)?$/i;
 const DEAD = `0x${"0".repeat(36)}dead`;
 const SORTS = { circulating_market_cap: "circulating_market_cap", fiat_value: "exchange_rate", volume_24h: "volume_24h" };
-const word = value => BigInt(value).toString(16).padStart(64, "0");
-const hex = value => `0x${value.toString(16)}`;
-const integer = data => typeof data === "string" && /^0x[\da-f]{64}$/i.test(data) ? BigInt(data) : null;
 const addressAt = data => typeof data === "string" && /^0x0{24}[\da-f]{40}$/i.test(data) ? getAddress(`0x${data.slice(-40)}`) : null;
 const reverted = error => error?.code === 3 || /revert|invalid opcode|out of gas|stack underflow/i.test(error?.message || "");
 const whole = value => /^\d{1,15}$/.test(value ?? "") ? Number(value) : null;
@@ -63,7 +60,7 @@ export function selectTokens(tokens, params) {
 /** One log read into the rows the index makes of it, newest item last. Malformed logs give nothing. */
 export function transferRows(log) {
   const block = Number(log?.blockNumber), index = Number(log?.logIndex), time = Number(log?.blockTimestamp);
-  if (!log || log.removed || !Number.isSafeInteger(block) || !Number.isSafeInteger(index) || !/^0x[\da-f]{64}$/i.test(log.transactionHash || "")) return [];
+  if (!log || log.removed || !Number.isSafeInteger(block) || !Number.isSafeInteger(index) || !isHash(log.transactionHash)) return [];
   return logTransfers(log).map(({ from, to, value, tokenId, batchIndex }) => ({ from: checksum(from), to: checksum(to), value, id: tokenId, place: batchIndex,
     block, index, transaction: log.transactionHash, blockHash: log.blockHash, time: Number.isSafeInteger(time) && time > 0 ? time : null }));
 }
@@ -76,10 +73,10 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
 
   /** Address objects of the index. Names, tags and verification are the index's: null here, never guessed. */
   async function entities(addresses, signal) {
-    const hashes = [...new Set(addresses)], unknown = hashes.filter(hash => !code.has(hash) && hash !== ZERO);
+    const hashes = [...new Set(addresses)], unknown = hashes.filter(hash => !code.has(hash) && hash !== ZERO_ADDRESS);
     const answers = await chain.batch(unknown.map(hash => ["eth_getCode", [hash, "latest"]]), signal).catch(() => []);
     unknown.forEach((hash, place) => { if (typeof answers[place] === "string") remember(code, hash, answers[place].length > 2); });
-    return new Map(hashes.map(hash => [hash, { hash, name: null, ens_domain_name: null, is_contract: hash === ZERO ? false : code.get(hash) ?? null, is_verified: null, is_scam: null,
+    return new Map(hashes.map(hash => [hash, { hash, name: null, ens_domain_name: null, is_contract: hash === ZERO_ADDRESS ? false : code.get(hash) ?? null, is_verified: null, is_scam: null,
       implementations: [], proxy_type: null, metadata: null, private_tags: [], public_tags: [], watchlist_names: [], reputation: null }]));
   }
 
@@ -98,7 +95,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     while (to >= floor && rows.length <= PAGE) {
       const from = Math.max(floor, to - span + 1);
       let logs;
-      try { logs = await chain.local("eth_getLogs", [{ address, topics, fromBlock: hex(from), toBlock: hex(to) }], signal); }
+      try { logs = await chain.local("eth_getLogs", [{ address, topics, fromBlock: toHex(from), toBlock: toHex(to) }], signal); }
       catch (error) {
         if (signal?.aborted) throw error;
         // Pruned a little earlier than expected, or too many logs for one answer: read a shorter range.
@@ -113,7 +110,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     }
     const page = rows.slice(0, PAGE), more = rows.length > PAGE, last = page.at(-1);
     const [people, oldest] = await Promise.all([entities(page.flatMap(row => [row.from, row.to]), signal),
-      chain.local("eth_getBlockByNumber", [hex(Math.min(floor, head)), false], signal).catch(() => null)]);
+      chain.local("eth_getBlockByNumber", [toHex(Math.min(floor, head)), false], signal).catch(() => null)]);
     const owner = indexed(token), started = Number(oldest?.timestamp);
     return { more,
       items: page.map(row => ({ block_hash: row.blockHash ?? null, block_number: row.block, log_index: row.index, transaction_hash: row.transaction,
@@ -133,7 +130,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     if (token.type === "ERC-721") {
       try { owner = addressAt(await chain.local("eth_call", [{ to: token.address_hash, data: `0x6352211e${word(id)}` }, "latest"], signal)); }
       catch (error) { if (reverted(error)) throw notFound(); throw error; }
-      if (!owner || owner === ZERO) throw notFound();
+      if (!owner || owner === ZERO_ADDRESS) throw notFound();
     }
     // The metadata is on a host the collection chose. It may be slow or gone: the owner is shown anyway.
     let timer;
@@ -151,7 +148,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
   async function enumerates(token, signal) {
     const to = token.address_hash;
     if (token.type !== "ERC-721") return false;
-    if (!enumerable.has(to)) remember(enumerable, to, integer(await chain.local("eth_call", [{ to, data: `0x01ffc9a7${"780e9d63".padEnd(64, "0")}` }, "latest"], signal).catch(error => { if (reverted(error)) return null; throw error; })) === 1n);
+    if (!enumerable.has(to)) remember(enumerable, to, wordValue(await chain.local("eth_call", [{ to, data: `0x01ffc9a7${"780e9d63".padEnd(64, "0")}` }, "latest"], signal).catch(error => { if (reverted(error)) return null; throw error; })) === 1n);
     return enumerable.get(to) && /^\d{1,15}$/.test(token.total_supply ?? "");
   }
   /** One page of such a collection, newest first. */
@@ -162,7 +159,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     if (start === null) throw new UpstreamHttpError(422);
     const end = Math.min(start, total), first = Math.max(0, end - PAGE);
     const places = Array.from({ length: end - first }, (_, offset) => end - 1 - offset);
-    const ids = (await chain.batch(places.map(place => ["eth_call", [{ to, data: `0x4f6ccce7${word(place)}` }, "latest"]]), signal)).map(integer);
+    const ids = (await chain.batch(places.map(place => ["eth_call", [{ to, data: `0x4f6ccce7${word(place)}` }, "latest"]]), signal)).map(wordValue);
     // A contract that claims to enumerate and does not gives no page rather than a partial one.
     if (ids.some(id => id === null)) return undefined;
     const unique = [...new Set(ids.map(String))];
@@ -174,12 +171,12 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
 
   async function profile(token, signal) {
     let burned = [null, null];
-    if (token.type === "ERC-20") burned = (await chain.batch([ZERO, DEAD].map(holder => ["eth_call", [{ to: token.address_hash, data: `0x70a08231${word(holder)}` }, "latest"]]), signal).catch(() => [])).map(integer);
+    if (token.type === "ERC-20") burned = (await chain.batch([ZERO_ADDRESS, DEAD].map(holder => ["eth_call", [{ to: token.address_hash, data: `0x70a08231${word(holder)}` }, "latest"]]), signal).catch(() => [])).map(wordValue);
     const known = burned.length === 2 && burned.every(value => value !== null), sum = known ? burned[0] + burned[1] : null, supply = token.total_supply === null ? null : BigInt(token.total_supply);
     // Tells the page whether the list of items needs the index. null: the contract did not answer.
     const listed = token.type === "ERC-20" ? {} : { _ink_enumerable: await enumerates(token, signal).catch(() => null) };
     return { ...indexed(token), ...listed, _ink_floor: tokens.floor, burned_supply: known ? String(sum) : null,
-      burn_address_balances: known ? [{ address_hash: ZERO, value: String(burned[0]) }, { address_hash: getAddress(DEAD), value: String(burned[1]) }] : null,
+      burn_address_balances: known ? [{ address_hash: ZERO_ADDRESS, value: String(burned[0]) }, { address_hash: getAddress(DEAD), value: String(burned[1]) }] : null,
       calculated_circulating_supply: known && supply !== null && supply >= sum ? String(supply - sum) : null };
   }
 
@@ -205,7 +202,7 @@ export function createTokensFamily({ chain, tokens, cached, readNftMetadata, ind
     if (!address) {
       const { sort, items, next_page_params } = selectTokens(await tokens.list(), params), wanted = params.get("q")?.trim() ?? "";
       // An address names one token exactly, listed or not.
-      if (!items.length && /^0x[\da-f]{40}$/i.test(wanted)) { const token = await tokens.get(wanted); if (token) items.push(...selectTokens([token], params).items); }
+      if (!items.length && isAddress(wanted)) { const token = await tokens.get(wanted); if (token) items.push(...selectTokens([token], params).items); }
       return { items: items.map(indexed), next_page_params, _ink_source: "node", _ink_sort: sort, _ink_floor: tokens.floor,
         _ink_sorts: [...Object.keys(SORTS), ...(open ? ["holders_count"] : [])] };
     }

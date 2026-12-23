@@ -1,6 +1,7 @@
 // What our node states about a contract now, and where a proxy keeps the code it runs. Read for several
 // contracts in one request, by the pages of addresses and those of verified contracts.
 import { getAddress } from "ethers";
+import { isData, isHash, paddedQuantity } from "../chain-values.mjs";
 
 // The slots that name a proxy's target, in the order they are believed: EIP-1967, its beacon, and the
 // slot OpenZeppelin used before it (among others for USDC).
@@ -9,8 +10,7 @@ const ADMIN_SLOT = "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b
 const BEACON_SLOT = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50";
 const OPENZEPPELIN_SLOT = "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3";
 const IMPLEMENTATION_CALL = "0x5c60da1b";
-const WORD = /^0x[\da-f]{64}$/i;
-const word = value => typeof value === "string" && /^0x0{24}[\da-f]{40}$/i.test(value) && !/^0x0+$/.test(value) ? getAddress(`0x${value.slice(26).toLowerCase()}`) : null;
+const addressIn = value => typeof value === "string" && /^0x0{24}[\da-f]{40}$/i.test(value) && !/^0x0+$/.test(value) ? getAddress(`0x${value.slice(26).toLowerCase()}`) : null;
 
 /** The target written in the code itself: a minimal proxy (EIP-1167) or a delegated account (EIP-7702). */
 export function codeTarget(code) {
@@ -30,21 +30,21 @@ export async function readContracts(chain, addresses, { at = "latest", signal } 
   const answers = await chain.batch(addresses.flatMap(reads), signal);
   const facts = addresses.map((_, index) => {
     const [code, balance, implementation, admin, beacon, older] = answers.slice(index * 6, index * 6 + 6);
-    const fact = { code: typeof code === "string" && /^0x(?:[\da-f]{2})*$/i.test(code) ? code : undefined,
-      balance: typeof balance === "string" && /^0x[\da-f]{1,64}$/i.test(balance) ? String(BigInt(balance)) : undefined, admin: word(admin), proxyType: null, implementation: null, unread: false };
+    const fact = { code: isData(code) ? code : undefined,
+      balance: paddedQuantity(balance)?.toString(), admin: addressIn(admin), proxyType: null, implementation: null, unread: false };
     const fixed = codeTarget(fact.code);
     if (fixed) return Object.assign(fact, { proxyType: fixed.type, implementation: fixed.address });
-    fact.unread = ![implementation, beacon, older].every(value => typeof value === "string" && WORD.test(value));
-    if (word(implementation)) Object.assign(fact, { proxyType: "eip1967", implementation: word(implementation) });
-    else if (word(beacon)) Object.assign(fact, { proxyType: "eip1967_beacon", beacon: word(beacon) });
-    else if (word(older)) Object.assign(fact, { proxyType: "eip1967_oz", implementation: word(older) });
+    fact.unread = ![implementation, beacon, older].every(isHash);
+    if (addressIn(implementation)) Object.assign(fact, { proxyType: "eip1967", implementation: addressIn(implementation) });
+    else if (addressIn(beacon)) Object.assign(fact, { proxyType: "eip1967_beacon", beacon: addressIn(beacon) });
+    else if (addressIn(older)) Object.assign(fact, { proxyType: "eip1967_oz", implementation: addressIn(older) });
     return fact;
   });
   const beacons = facts.filter(fact => fact.beacon);
   if (beacons.length) {
     // Each call has its own gas, so that a hostile beacon only fails itself.
     const targets = await chain.batch(beacons.map(fact => ["eth_call", [{ to: fact.beacon, data: IMPLEMENTATION_CALL, gas: "0x7a120" }, at]]), signal).catch(() => null);
-    beacons.forEach((fact, index) => { if (targets) fact.implementation = word(targets[index]); else fact.unread = true; });
+    beacons.forEach((fact, index) => { if (targets) fact.implementation = addressIn(targets[index]); else fact.unread = true; });
   }
   return facts;
 }

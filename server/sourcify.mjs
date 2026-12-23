@@ -7,10 +7,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isAddress, isData } from "./chain-values.mjs";
 import { USER_AGENT } from "./index-source.mjs";
 
 const API = "https://sourcify.dev/server/v2";
-const ADDRESS = /^0x[\da-f]{40}$/i;
 const MATCH_ID = /^\d{1,20}$/;
 const JOB_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const MATCHES = new Set(["match", "exact_match"]);
@@ -35,7 +35,7 @@ export const forgetUnknown = (chainId, address) => { unknown.delete(unknownKey(c
 
 const object = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const text = (value, max) => typeof value === "string" && value.length > 0 && value.length <= max ? value : null;
-const hex = value => typeof value === "string" && /^0x(?:[\da-f]{2})*$/i.test(value) ? value : null;
+const hex = value => isData(value) ? value : null;
 const remember = (map, key, value, limit) => { map.delete(key); map.set(key, value); if (map.size > limit) map.delete(map.keys().next().value); };
 
 async function boundedJson(response, limit) {
@@ -115,7 +115,7 @@ export function createSourcify({ chainId, directory, fetcher = (...args) => fetc
     return { ...identity(body), ...build(body), qualifiedName: text(body.compilation?.fullyQualifiedName, 1000), sources,
       abi: Array.isArray(body.abi) && body.abi.every(object) ? body.abi : null,
       constructorArguments: constructorArguments(body), creationBytecode: hex(body.creationBytecode?.onchainBytecode),
-      libraries: object(libraries) ? Object.entries(libraries).filter(([, address]) => ADDRESS.test(address)).map(([name, address]) => ({ name, address })) : [] };
+      libraries: object(libraries) ? Object.entries(libraries).filter(([, address]) => isAddress(address)).map(([name, address]) => ({ name, address })) : [] };
   }
 
   const file = address => path.join(directory, `${chainId}-${address.toLowerCase()}.json`);
@@ -166,7 +166,7 @@ export function createSourcify({ chainId, directory, fetcher = (...args) => fetc
     const { status, body } = await request(`/contracts/${chainId}?limit=${limit}${after ? `&afterMatchId=${after}` : ""}`, { signal, limit: 1024 * 1024 });
     if (status !== 200 || !Array.isArray(body?.results)) throw new SourcifyUnavailableError(new Error(`Unexpected Sourcify list (${status})`));
     return body.results.map(item => {
-      if (!ADDRESS.test(item?.address) || String(item.chainId) !== String(chainId) || !MATCHES.has(item.match) || !MATCH_ID.test(item.matchId)) throw new SourcifyUnavailableError(new Error("Malformed Sourcify list"));
+      if (!isAddress(item?.address) || String(item.chainId) !== String(chainId) || !MATCHES.has(item.match) || !MATCH_ID.test(item.matchId)) throw new SourcifyUnavailableError(new Error("Malformed Sourcify list"));
       return { address: item.address, ...identity(item) };
     });
   }

@@ -11,6 +11,7 @@
 // `gas_prices` are plain numbers in gwei, not rounded, as existing clients expect; `gas_oracle=updated` asks
 // for the detailed objects with the exact wei.
 import { Interface } from "ethers";
+import { paddedQuantity, toHex, WETH } from "../chain-values.mjs";
 
 const PRICE_FEED = "0xcc2cBeC935a472B01c9d791c22056C2D6E7E86ef";
 // The feed wrote a new round at least every 27 minutes over the 150 rounds read on 2026-12-23. An hour of
@@ -20,7 +21,6 @@ const feed = new Interface(["function latestRoundData() view returns (uint80,int
 
 const SPEEDS = ["slow", "average", "fast"];
 const GAS_WINDOW = 100, PERCENTILES = [35, 60, 90];
-const quantity = value => typeof value === "string" && /^0x[\da-f]{1,64}$/i.test(value) ? BigInt(value) : null;
 const gwei = wei => Number(wei) / 1e9;
 const count = value => (typeof value === "string" || typeof value === "number") && /^\d{1,18}$/.test(String(value)) ? String(value) : null;
 
@@ -45,13 +45,12 @@ export const createEtherPrice = ({ testnet, chain, cached, now = Date.now }) => 
     return chain.batch(calls, signal).then(answers => feedPrice(answers, now()), () => null);
   });
 
-export const WRAPPED_ETHER = "0x4200000000000000000000000000000000000006";
 /** The index has its own price for ETH: its answers take the one the rest of the site shows. Changes `value`. */
 export function applyEtherPrice(value, price) {
   let seen = 0;
   const visit = (item, depth) => {
     if (!item || typeof item !== "object" || depth > 8 || seen++ > 20000) return;
-    const priced = !Array.isArray(item) && "exchange_rate" in item && ("coin_balance" in item || String(item.address_hash).toLowerCase() === WRAPPED_ETHER);
+    const priced = !Array.isArray(item) && "exchange_rate" in item && ("coin_balance" in item || String(item.address_hash).toLowerCase() === WETH);
     if (priced) item.exchange_rate = price;
     for (const entry of Array.isArray(item) ? item : Object.values(item)) if (entry && typeof entry === "object") visit(entry, depth + 1);
   };
@@ -64,11 +63,11 @@ export function applyEtherPrice(value, price) {
  * blocks where somebody paid one, of the 35th, 60th and 90th percentile of the tips in the block.
  */
 export function gasPrices(history, suggestedTip) {
-  const base = quantity(history?.baseFeePerGas?.at?.(-1));
+  const base = paddedQuantity(history?.baseFeePerGas?.at?.(-1));
   if (base === null || !Array.isArray(history.reward)) return null;
-  const tips = history.reward.map(row => Array.isArray(row) && row.length === SPEEDS.length ? row.map(quantity) : null)
+  const tips = history.reward.map(row => Array.isArray(row) && row.length === SPEEDS.length ? row.map(paddedQuantity) : null)
     .filter(row => row && row.every(value => value !== null) && row.some(value => value > 0n));
-  const suggested = quantity(suggestedTip);
+  const suggested = paddedQuantity(suggestedTip);
   if (!tips.length && suggested === null) return null;
   return Object.fromEntries(SPEEDS.map((speed, index) => {
     const sorted = tips.map(row => row[index]).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
@@ -90,7 +89,7 @@ export function createStatsFamily({ testnet, chain, live, cached, fetchJson, sta
   const part = (key, ttl, loader) => cached(`node-stats:${key}`, ttl, () => loader().catch(() => null));
 
   const gas = signal => part("gas", 5000, async () => {
-    const [history, tip] = await chain.batch([["eth_feeHistory", [`0x${GAS_WINDOW.toString(16)}`, "latest", PERCENTILES]], ["eth_maxPriorityFeePerGas"]], signal);
+    const [history, tip] = await chain.batch([["eth_feeHistory", [toHex(GAS_WINDOW), "latest", PERCENTILES]], ["eth_maxPriorityFeePerGas"]], signal);
     const prices = gasPrices(history, tip);
     return prices && { prices, at: new Date(now()).toISOString() };
   });

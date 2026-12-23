@@ -1,15 +1,7 @@
 import {getAddress} from 'ethers';
-import {isoTime} from './chain-values.mjs';
+import {integer,isAddress as address,isHash as hash,isoTime,quantity,same} from './chain-values.mjs';
 import {nodeReadiness} from './node-readiness.mjs';
 
-export const hash = value => typeof value === 'string' && /^0x[\da-f]{64}$/i.test(value);
-export const address = value => typeof value === 'string' && /^0x[\da-f]{40}$/i.test(value);
-export const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
-export const quantity = value => {
-  if (typeof value !== 'string' || !/^0x(?:0|[1-9a-f][\da-f]*)$/i.test(value) || value.length > 66) return null;
-  return BigInt(value);
-};
-export const integer = value => { const n=quantity(value); return n!==null && n<=BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : null; };
 export const blockIdentity = block => {
   const number=integer(block?.number),timestamp=integer(block?.timestamp);
   return hash(block?.hash) && number!==null && timestamp!==null ? {number,timestamp,hash:block.hash.toLowerCase()} : null;

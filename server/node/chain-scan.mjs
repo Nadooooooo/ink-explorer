@@ -2,10 +2,10 @@
 // The node has every body at any height, so a page can be as deep as the chain. Results (status,
 // fee, events) come from receipts: ours for recent blocks, a history provider's for older ones, and
 // only for the blocks that hold a row of the page, unless the search is about the result itself.
-import { quantity, integer, blockIdentity, hash, same } from "../transaction-core.mjs";
+import { blockIdentity } from "../transaction-core.mjs";
 import { nodeReadiness } from "../node-readiness.mjs";
+import { integer, isHash, quantity, same, toHex } from "../chain-values.mjs";
 
-const hex = value => `0x${value.toString(16)}`;
 /** Above every position in a block: "start with the whole block". */
 export const BLOCK_TOP = 999999;
 
@@ -23,7 +23,7 @@ export async function currentHead({ chain, chainId, now = Date.now }, signal) {
 }
 
 const wholeBlock = (block, height) => blockIdentity(block)?.number === height && Array.isArray(block.transactions) &&
-  block.transactions.every((tx, position) => tx && typeof tx === "object" && hash(tx.hash) && same(tx.blockHash, block.hash) && integer(tx.transactionIndex) === position);
+  block.transactions.every((tx, position) => tx && typeof tx === "object" && isHash(tx.hash) && same(tx.blockHash, block.hash) && integer(tx.transactionIndex) === position);
 
 export function createChainScan({ chain, chainId, now = Date.now, keptReceipts = 4000, historyBlocks = 50, historyAtOnce = 6 }) {
   // The receipts of a block never change: those a provider gave for a page are kept, by block hash.
@@ -47,7 +47,7 @@ export function createChainScan({ chain, chainId, now = Date.now, keptReceipts =
 
   async function bodies(from, count, signal) {
     const heights = Array.from({ length: Math.min(count, from + 1) }, (_, index) => from - index);
-    const blocks = await chain.batch(heights.map(height => ["eth_getBlockByNumber", [hex(height), true]]), signal);
+    const blocks = await chain.batch(heights.map(height => ["eth_getBlockByNumber", [toHex(height), true]]), signal);
     if (blocks.some((block, index) => !wholeBlock(block, heights[index]) || index > 0 && !same(blocks[index - 1].parentHash, block.hash))) return null;
     return blocks;
   }
@@ -104,7 +104,7 @@ export function createChainScan({ chain, chainId, now = Date.now, keptReceipts =
       if (topics) {
         if (!stretch || height < stretch.from) {
           const from = Math.max(last, height - 499);
-          const logs = await chain.local("eth_getLogs", [{ fromBlock: hex(from), toBlock: hex(height), topics: [topics] }], signal).catch(error => { if (signal?.aborted) throw error; return null; });
+          const logs = await chain.local("eth_getLogs", [{ fromBlock: toHex(from), toBlock: toHex(height), topics: [topics] }], signal).catch(error => { if (signal?.aborted) throw error; return null; });
           stretch = Array.isArray(logs) ? { from, heights: new Set(logs.map(log => integer(log?.blockNumber))) } : null;
           // Beyond what the node keeps, every block is read, as without this help.
           if (!stretch) topics = null;

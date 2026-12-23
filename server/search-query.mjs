@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getAddress } from "ethers";
-import { isoTime } from "./chain-values.mjs";
+import { isAddress, isHash, isoTime, toHex } from "./chain-values.mjs";
 
 const flatKeys = new Set([
   "q", "next_page_params_type", "address_hash", "block_hash", "holders_count",
@@ -29,8 +29,6 @@ export function searchQuery(searchParams) {
   return result;
 }
 
-const ADDRESS = /^0x[\da-f]{40}$/i;
-const HASH = /^0x[\da-f]{64}$/i;
 const HEIGHT = /^\d{1,15}$/;
 const DOMAIN = /^(?=.{3,250}$)[^\s.:/\\?#%]+(?:\.[^\s.:/\\?#%]+)+$/u;
 const NAMES = "https://bens.services.blockscout.com/api/v1/domains:lookup";
@@ -56,7 +54,7 @@ const plain = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").r
 function rankTokens(tokens, query) {
   const wanted = plain(query), ranks = [[], [], []];
   for (const token of tokens) {
-    if (!ADDRESS.test(token?.address_hash)) continue;
+    if (!isAddress(token?.address_hash)) continue;
     const words = [token.symbol, token.name].filter(value => typeof value === "string").map(plain);
     const rank = words.includes(wanted) ? 0 : words.some(value => value.startsWith(wanted)) ? 1 : words.some(value => value.includes(wanted)) ? 2 : -1;
     if (rank >= 0) ranks[rank].push(token);
@@ -76,7 +74,7 @@ export function createSearch({ chain, chainId, cached, fetchJson, indexSource, e
     let approved;
     try { approved = JSON.parse(await readText(path.join(dataDir, "community-tags", String(chainId), "approved.json"))); }
     catch (error) { if (error.code === "ENOENT") return []; throw error; }
-    return Object.entries(approved).flatMap(([address, tags]) => ADDRESS.test(address) && Array.isArray(tags) ? tags.filter(tag => typeof tag?.name === "string").map(tag => ({ address, tag })) : []);
+    return Object.entries(approved).flatMap(([address, tags]) => isAddress(address) && Array.isArray(tags) ? tags.filter(tag => typeof tag?.name === "string").map(tag => ({ address, tag })) : []);
   });
 
   async function byAddress(address, signal) {
@@ -108,8 +106,8 @@ export function createSearch({ chain, chainId, cached, fetchJson, indexSource, e
   }
 
   async function byHeight(value, signal) {
-    const block = await chain.local("eth_getBlockByNumber", [`0x${BigInt(value).toString(16)}`, false], signal);
-    return HASH.test(block?.hash) ? [blockItem(block)] : [];
+    const block = await chain.local("eth_getBlockByNumber", [toHex(BigInt(value)), false], signal);
+    return isHash(block?.hash) ? [blockItem(block)] : [];
   }
 
   const byLabel = async query => (await labels()).filter(({ tag }) => plain(tag.name).includes(plain(query)))
@@ -120,7 +118,7 @@ export function createSearch({ chain, chainId, cached, fetchJson, indexSource, e
     const found = await cached(`search-domain:${name.toLowerCase()}`, 60000, () => fetchJson(`${NAMES}?${new URLSearchParams({ name, only_active: "true", protocols: "ens" })}`));
     if (!Array.isArray(found?.items)) throw new Error("Data source unavailable");
     return found.items.filter(item => typeof item?.name === "string" && item.name).slice(0, 10).map(item => {
-      const address = ADDRESS.test(item.resolved_address?.hash) ? getAddress(item.resolved_address.hash.toLowerCase()) : null;
+      const address = isAddress(item.resolved_address?.hash) ? getAddress(item.resolved_address.hash.toLowerCase()) : null;
       return { type: "ens_domain", address_hash: address, name: null, ens_info: { address_hash: address, name: item.name, expiry_date: item.expiry_date ?? null, names_count: null, protocol: item.protocol ? { id: item.protocol.id, short_name: item.protocol.short_name } : null },
         is_smart_contract_address: null, is_smart_contract_verified: null, certified: null, reputation: null, priority: 0, url: address ? `/address/${address}` : null };
     });
@@ -134,14 +132,14 @@ export function createSearch({ chain, chainId, cached, fetchJson, indexSource, e
     // The next page of an answer of the index is the index's own.
     if (!offset && [...query.keys()].some(key => key !== "q")) return fetchJson(url);
 
-    if (HASH.test(value)) {
+    if (isHash(value)) {
       const items = await byHash(value, signal).catch(error => error);
       // Only the index knows user operations. Anything our node found is complete.
       if (Array.isArray(items) && items.length || !indexSource.usable(url)) { if (items instanceof Error) throw items; return { items, next_page_params: null }; }
       return fetchJson(url).catch(error => { if (Array.isArray(items)) return { items, next_page_params: null }; throw error; });
     }
 
-    const address = ADDRESS.test(value);
+    const address = isAddress(value);
     const found = await Promise.allSettled(address ? [byAddress(value, signal)] : [
       ...HEIGHT.test(value) ? [byHeight(value, signal)] : [],
       ...DOMAIN.test(value) ? [byDomain(value)] : [],

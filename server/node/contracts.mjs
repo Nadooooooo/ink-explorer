@@ -14,6 +14,7 @@
 import path from "node:path";
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
+import { isAddress } from "../chain-values.mjs";
 import { createSearch } from "../search-query.mjs";
 import { verificationDestination } from "../source-verification.mjs";
 import { createSourcify } from "../sourcify.mjs";
@@ -113,7 +114,7 @@ export function createContractsFamily(dependencies) {
     const after = params.get("after_match_id") || "", query = (params.get("q") || "").trim();
     if (query) {
       // An address is the one search Sourcify answers exactly.
-      if (after || !/^0x[\da-f]{40}$/i.test(query)) return undefined;
+      if (after || !isAddress(query)) return undefined;
       const summary = await sourcify.summary(query, signal);
       if (!summary) return undefined;
       const [fact] = await readContracts(chain, [query], { signal }).catch(() => []);

@@ -1,6 +1,7 @@
 // Events every reader may decode without an ABI: the token standards, and Wrapped Ether at its fixed
 // OP-stack address. Anything else, or anything malformed, stays undecoded: a name is never guessed.
 import { Interface } from "ethers";
+import { isAddress, isData, isHash, WETH, ZERO_ADDRESS } from "../chain-values.mjs";
 
 /**
  * How far back a recent list goes. The node keeps about 10,000 blocks of logs: staying just inside keeps
@@ -8,8 +9,6 @@ import { Interface } from "ethers";
  */
 export const LOG_WINDOW = 9900;
 
-export const ZERO = `0x${"0".repeat(40)}`;
-export const WETH = "0x4200000000000000000000000000000000000006";
 const standards = new Interface([
   "event Transfer(address indexed from, address indexed to, uint256 value)",
   "event Approval(address indexed owner, address indexed spender, uint256 value)",
@@ -29,8 +28,8 @@ const topicOf = (contract, name) => contract.getEvent(name).topicHash;
 export const TRANSFER = topicOf(standards, "Transfer"), TRANSFER_SINGLE = topicOf(standards, "TransferSingle"), TRANSFER_BATCH = topicOf(standards, "TransferBatch");
 export const WETH_DEPOSIT = topicOf(weth, "Deposit"), WETH_WITHDRAWAL = topicOf(weth, "Withdrawal");
 
-const isLog = log => log && typeof log === "object" && /^0x[\da-f]{40}$/i.test(log.address || "") && Array.isArray(log.topics) && log.topics.length <= 4 &&
-  log.topics.every(topic => /^0x[\da-f]{64}$/i.test(topic || "")) && typeof log.data === "string" && /^0x(?:[\da-f]{2})*$/i.test(log.data);
+const isLog = log => log && typeof log === "object" && isAddress(log.address) && Array.isArray(log.topics) && log.topics.length <= 4 &&
+  log.topics.every(isHash) && isData(log.data);
 
 function parse(log) {
   if (!isLog(log) || !log.topics.length) return null;
@@ -89,8 +88,8 @@ export function logTransfers(log) {
   const [first, ...topics] = log.topics.map(topic => topic.toLowerCase()), word = index => String(BigInt(`0x${log.data.slice(2 + 64 * index, 66 + 64 * index)}`));
   const move = (from, to, value, tokenId = null, batchIndex = null) => from && to ? [{ standard, from, to, value, tokenId, batchIndex }] : [];
   if (first === TRANSFER) return standard === "ERC-721" ? move(party(topics[0]), party(topics[1]), null, String(BigInt(topics[2]))) : move(party(topics[0]), party(topics[1]), word(0));
-  if (first === WETH_DEPOSIT) return move(ZERO, party(topics[0]), word(0));
-  if (first === WETH_WITHDRAWAL) return move(party(topics[0]), ZERO, word(0));
+  if (first === WETH_DEPOSIT) return move(ZERO_ADDRESS, party(topics[0]), word(0));
+  if (first === WETH_WITHDRAWAL) return move(party(topics[0]), ZERO_ADDRESS, word(0));
   if (first === TRANSFER_SINGLE) return move(party(topics[1]), party(topics[2]), word(1), word(0));
   const found = parse(log);
   if (!found || found.values[3].length !== found.values[4].length) return [];
@@ -98,7 +97,7 @@ export function logTransfers(log) {
 }
 
 /** What the index calls each movement. */
-export const transferKind = ({ from, to }) => from === ZERO ? to === ZERO ? "token_spawning" : "token_minting" : to === ZERO ? "token_burning" : "token_transfer";
+export const transferKind = ({ from, to }) => from === ZERO_ADDRESS ? to === ZERO_ADDRESS ? "token_spawning" : "token_minting" : to === ZERO_ADDRESS ? "token_burning" : "token_transfer";
 
 // ERC-4337: one event for each user operation, trusted only from the published EntryPoint contracts.
 const entryPoint = new Interface(["event UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)"]);

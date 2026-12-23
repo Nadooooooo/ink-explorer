@@ -7,14 +7,11 @@
 import { getAddress, id, zeroPadValue } from "ethers";
 import { nodeReadiness } from "../node-readiness.mjs";
 import { verifyAddressBalance } from "../address-balance.mjs";
-import { isoTime } from "../chain-values.mjs";
-import { decodeEvent, LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind, WETH } from "./event-logs.mjs";
+import { isAddress, isData, isHash, isoTime, paddedQuantity, toHex, WETH } from "../chain-values.mjs";
+import { decodeEvent, LOG_WINDOW, logTransfers, TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE, transferKind } from "./event-logs.mjs";
 import { readContracts } from "./proxies.mjs";
 
-const ADDRESS = /^0x[\da-f]{40}$/i, HASH = /^0x[\da-f]{64}$/i, WORD = HASH, DATA = /^0x(?:[\da-f]{2})*$/i;
-const QUANTITY = /^0x[\da-f]{1,64}$/i;
 const PAGE = 50;
-const hex = number => `0x${number.toString(16)}`;
 const unavailable = () => new Error("Data source unavailable");
 const BALANCE_OF = "0x70a08231";
 const FIRST_RANGE = 500, MAX_READS = 12;
@@ -33,7 +30,7 @@ export async function readRecentLogs(chain, { head, filters, keep = () => true, 
       break;
     }
     const from = Math.max(floor, to - size + 1);
-    const answers = await chain.batch(filters.map(filter => ["eth_getLogs", [{ ...filter, fromBlock: hex(from), toBlock: hex(to) }]]), signal);
+    const answers = await chain.batch(filters.map(filter => ["eth_getLogs", [{ ...filter, fromBlock: toHex(from), toBlock: toHex(to) }]]), signal);
     const failed = answers.find(answer => answer instanceof Error);
     if (failed) {
       if (chain.pruned(failed)) { floor = from + Math.ceil((to - from + 1) / 2); continue; }
@@ -58,9 +55,9 @@ export async function readRecentLogs(chain, { head, filters, keep = () => true, 
 
 function readLog(log) {
   const topics = log?.topics;
-  if (!log || log.removed === true || !ADDRESS.test(log.address) || !Array.isArray(topics) || topics.length > 4 || topics.some(topic => !WORD.test(topic)) ||
-      !DATA.test(log.data) || !HASH.test(log.blockHash) || !HASH.test(log.transactionHash) || !QUANTITY.test(log.blockNumber) || !QUANTITY.test(log.logIndex)) throw unavailable();
-  const time = QUANTITY.test(log.blockTimestamp) ? Number(log.blockTimestamp) : null;
+  if (!log || log.removed === true || !isAddress(log.address) || !Array.isArray(topics) || topics.length > 4 || topics.some(topic => !isHash(topic)) ||
+      !isData(log.data) || !isHash(log.blockHash) || !isHash(log.transactionHash) || paddedQuantity(log.blockNumber) === null || paddedQuantity(log.logIndex) === null) throw unavailable();
+  const time = paddedQuantity(log.blockTimestamp) !== null ? Number(log.blockTimestamp) : null;
   return { address: getAddress(log.address), topics, data: log.data, block: Number(log.blockNumber), index: Number(log.logIndex), blockHash: log.blockHash, hash: log.transactionHash,
     timestamp: time === null ? null : isoTime(time) };
 }
@@ -95,7 +92,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
   async function readHead() {
     const observedAt = now();
     const [chainName, sync, block] = await chain.batch([["eth_chainId"], ["eth_syncing"], ["eth_getBlockByNumber", ["latest", false]]]);
-    if ([chainName, sync, block].some(value => value instanceof Error) || !HASH.test(block?.hash) || !nodeReadiness({ chain: chainName, expectedChainId: chainId, sync, block, now: observedAt }).synced) throw unavailable();
+    if ([chainName, sync, block].some(value => value instanceof Error) || !isHash(block?.hash) || !nodeReadiness({ chain: chainName, expectedChainId: chainId, sync, block, now: observedAt }).synced) throw unavailable();
     return { number: Number(block.number), hash: block.hash.toLowerCase(), timestamp: Number(block.timestamp), observedAt: new Date(observedAt).toISOString() };
   }
   // Every value of one answer is read at the same block.
@@ -104,7 +101,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
   const facts = address => shared(`${address}:facts`, 5000, async () => {
     const head = await readHead(), where = at(head);
     const [[fact], [nonce]] = await Promise.all([readContracts(chain, [address], { at: where }), chain.batch([["eth_getTransactionCount", [address, where]]])]);
-    if (fact.balance === undefined || !QUANTITY.test(nonce) || fact.code === undefined) throw unavailable();
+    if (fact.balance === undefined || paddedQuantity(nonce) === null || fact.code === undefined) throw unavailable();
     const result = { head, balance: fact.balance, nonce: BigInt(nonce).toString(), size: fact.code.length / 2 - 1, proxy: null };
     // An unread slot is not "no proxy".
     if (result.size && fact.unread) throw unavailable();
@@ -155,14 +152,14 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
       const part = unknown.slice(start, start + BALANCE_BATCH);
       const answers = await chain.batch(part.map(item => ["eth_call", [{ to: item.token.address_hash, data: NOBODY, gas: "0x7a120" }, at(head)]]));
       if (genuine.size > 5000) genuine.clear();
-      part.forEach((item, index) => { if (WORD.test(answers[index])) genuine.set(key(item), { value: BigInt(answers[index]) === 0n, until: now() + 3600000 }); });
+      part.forEach((item, index) => { if (isHash(answers[index])) genuine.set(key(item), { value: BigInt(answers[index]) === 0n, until: now() + 3600000 }); });
     }
     return items.filter(item => genuine.get(key(item))?.value !== false);
   }
   /** Balances of the known tokens. Each call has its own gas, so that a hostile token only fails itself. */
   const holdings = address => shared(`${address}:holdings`, 10000, async () => {
     // An ERC-1155 contract only answers for one token number at a time.
-    const all = (await known()).filter(token => ADDRESS.test(token?.address_hash) && token.type !== "ERC-1155");
+    const all = (await known()).filter(token => isAddress(token?.address_hash) && token.type !== "ERC-1155");
     const list = all.slice(0, KNOWN_TOKENS);
     if (!list.length) return null;
     const head = await readHead(), data = BALANCE_OF + zeroPadValue(address, 32).slice(2), items = [];
@@ -173,7 +170,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
       const group = parts.slice(start, start + BATCHES_AT_ONCE), answers = (await Promise.all(group.map(read))).flat();
       group.flat().forEach((token, index) => {
         const answer = answers[index];
-        if (typeof answer !== "string" || !WORD.test(answer)) { unread++; return; }
+        if (!isHash(answer)) { unread++; return; }
         const value = BigInt(answer);
         if (value) items.push({ token, token_id: null, token_instance: null, value: value.toString(), _ink_source: "node" });
       });
@@ -205,7 +202,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     const unknown = [...new Set(addresses.map(address => address.toLowerCase()))].filter(address => !(codes.get(address)?.until > now()));
     if (codes.size > 5000) codes.clear();
     const answers = unknown.length ? await chain.batch(unknown.map(address => ["eth_getCode", [address, "latest"]])).catch(() => []) : [];
-    unknown.forEach((address, index) => { if (DATA.test(answers[index])) codes.set(address, { value: answers[index].length > 2, until: now() + 600000 }); });
+    unknown.forEach((address, index) => { if (isData(answers[index])) codes.set(address, { value: answers[index].length > 2, until: now() + 600000 }); });
     return address => codes.get(address.toLowerCase())?.value ?? null;
   }
   const party = (address, contract, name = null) => ({ hash: getAddress(address), is_contract: contract, name, ens_domain_name: null, implementations: [], is_scam: null, is_verified: null,
@@ -218,8 +215,8 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
     const head = await readHead(), found = await readRecentLogs(chain, { head: head.number, filters, keep, before });
     // A cursor older than the window was given by the index: only the index can continue from it.
     if (!found || before && before.block < found.from) return undefined;
-    const [first] = await chain.batch([["eth_getBlockByNumber", [hex(found.from), false]]]);
-    const since = QUANTITY.test(first?.timestamp) ? isoTime(Number(first.timestamp)) : null;
+    const [first] = await chain.batch([["eth_getBlockByNumber", [toHex(found.from), false]]]);
+    const since = paddedQuantity(first?.timestamp) !== null ? isoTime(Number(first.timestamp)) : null;
     return { items: await render(found.logs), next_page_params: found.next, _ink_source: "node",
       _ink_window: { from_block: found.from, to_block: found.to, blocks: found.to - found.from + 1, from_timestamp: since, to_timestamp: isoTime(head.timestamp) } };
   }
@@ -237,7 +234,7 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
 
   async function transfers(address, params) {
     const direction = params.get("filter"), types = params.get("type")?.split(","), token = params.get("token");
-    if (!onlyKnown(params, ["block_number", "index", "filter", "type", "token", "items_count"]) || direction !== null && !["from", "to"].includes(direction) || token !== null && !ADDRESS.test(token)) return undefined;
+    if (!onlyKnown(params, ["block_number", "index", "filter", "type", "token", "items_count"]) || direction !== null && !["from", "to"].includes(direction) || token !== null && !isAddress(token)) return undefined;
     const me = zeroPadValue(address, 32), scope = token ? { address: token } : {};
     // The second topic is the sender of a Transfer and the operator of an ERC-1155 event, whose parties come one place later.
     const filters = [{ ...scope, topics: [TRANSFER, me] }, { ...scope, topics: [[TRANSFER, TRANSFER_SINGLE, TRANSFER_BATCH], null, me] }, { ...scope, topics: [[TRANSFER_SINGLE, TRANSFER_BATCH], null, null, me] }];
@@ -280,6 +277,6 @@ export function createAddressesFamily({ chainId, chain, tokens, communityTags, c
       return shared(`${address}:${section}?${params}`, 5000, () => read(address, params));
     },
     /** The known fungible tokens, for modules outside the families (approvals). */
-    knownTokens: async () => (await known()).filter(token => token.type === "ERC-20" && ADDRESS.test(token.address_hash)),
+    knownTokens: async () => (await known()).filter(token => token.type === "ERC-20" && isAddress(token.address_hash)),
   };
 }
