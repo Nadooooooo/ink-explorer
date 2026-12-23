@@ -2783,12 +2783,14 @@ function GenericActivity({ item, type, tokenContext, ownTransaction = false }: {
       {item.token ? <TokenMark token={item.token}/> : <img className="activity-native-icon" src="/brand/eth.svg" alt=""/>}
       <span className="activity-identity">
         {item.token && ADDRESS.test(item.token.address_hash || "") ? <ExplorerLink className="activity-asset text-link" to={`/token/${item.token.address_hash}`} title={tokenName}>{tokenName}</ExplorerLink> : <span className="activity-asset">{item.token ? tokenName : type.startsWith("internal") ? t("Internal call") : activityLabel(type)}</span>}
-        <span className="activity-meta">{(item.token?.type || item.type) && <span>{item.token?.type || item.type}</span>}{item.method && item.method !== item.type && <MethodLabel value={item.method} locale={activeLocale}/>}{failed && <span className="failure-label"><CircleX size={15} aria-hidden="true"/>{t("failed")}</span>}</span>
+        <span className="activity-meta">{(item.token?.type || item.type) && <span>{item.token?.type || item.type}</span>}{item.method && item.method !== item.type && !ownTransaction && <MethodLabel value={item.method} locale={activeLocale}/>}{failed && <span className="failure-label"><CircleX size={15} aria-hidden="true"/>{t("failed")}</span>}</span>
       </span>
     </span>
     <div className="activity-reference">
-      {hash ? <Copyable value={hash} link={`/tx/${hash}`}/> : <span className="mono">#{item.index ?? "—"}</span>}
-      <small><LiveAge timestamp={item.timestamp}/></small>
+      {/* On a transaction's own page, its hash, time and method are the page's: a row states its place instead. */}
+      {ownTransaction ? <span className="mono">{item.log_index != null ? `${t("Log")} #${item.log_index}` : `#${item.index ?? "—"}`}</span>
+        : hash ? <Copyable value={hash} link={`/tx/${hash}`}/> : <span className="mono">#{item.index ?? "—"}</span>}
+      {!ownTransaction && <small><LiveAge timestamp={item.timestamp}/></small>}
       {knownToken && item.method && <MethodLabel value={item.method} locale={activeLocale}/>}
     </div>
     <div className="generic-address">{party(item.from, from, t("from"))}{party(destination, to, t("to"))}</div>
