@@ -131,12 +131,12 @@ function List({
   };
   const pager = <LedgerPager t={props.t} pending={pending} newest={!pending && position > 0} previous={!pending && position > 0} older={!pending && !listError && more}
     onNewest={() => setPosition(0)} onPrevious={() => setPosition((v) => v - 1)} onOlder={older}/>;
-  return (
+  return (<>
     <section
       className={`table-shell explorer-list explorer-list-${props.page}`}
       aria-busy={state.data === undefined && !state.error}
     >
-      {!closed && <div className="table-toolbar">
+      {!closed && <div className="table-toolbar explorer-list-toolbar">
         <span>{state.data === undefined && !listError ? props.t("loadingRecords") : formatMessage(props.locale, "shown", { count: integer(visibleItems.length) })}</span>
         <button aria-label={props.t("exportPage")} title={props.t("exportPage")}
           className="text-link"
@@ -185,9 +185,9 @@ function List({
         <span>{formatMessage(props.locale, "Page {page}", { page: integer(position + 1) })}</span>
         {cloneElement(pager, { bottom: true })}
       </div>}
-      {directory && closed && <NodeLists locale={props.locale}/>}
     </section>
-  );
+    {directory && closed && <NodeLists locale={props.locale}/>}
+  </>);
 }
 
 function Accounts(props: ExplorerPageProps) {

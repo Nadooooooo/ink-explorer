@@ -47,3 +47,11 @@
 /* A value nobody states is quieter than a figure. */
 .value-missing { color:var(--muted); font-weight:400; }
 .directory-page .advanced-list .directory-identity .entity-mark { width:20px; height:20px; }
+/* Count at the start, export and pages together at the end. */
+.explorer-list-toolbar { height:auto; min-height:56px; padding-block:6px; gap:8px; }
+.explorer-list-toolbar > span:first-child { margin-inline-end:auto; }
+/* The count may take two lines; the pages stay beside it. */
+.token-directory .token-list-controls { flex-wrap:nowrap; }
+.token-directory .token-list-controls > span:first-child { flex:1 1 0; min-width:0; }
+/* Two addresses side by side on a phone: the room goes to the digits. */
+@media (max-width:480px) { .directory-page .advanced-list:not(.user-operation-ledger) .directory-identity > .entity-mark { display:none; } }
