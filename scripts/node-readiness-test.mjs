@@ -86,3 +86,11 @@ test("Contract HTTP reads reject stale local data and label the public fallback"
     }
   } finally { await close(local); await close(remote); }
 });
+test("Contract HTTP reads that no node answers give a fixed text, never the internal cause", async () => {
+  const server = http.createServer(createContractRpc({ localUrl: "http://127.0.0.1:1", publicUrl: "http://127.0.0.1:1", chainId: 763373 }));
+  const url = await listen(server);
+  try {
+    const response = await fetch(url, { method: "POST", body: JSON.stringify({ method: "eth_blockNumber", params: [] }) });
+    assert.deepEqual([response.status, await response.json()], [502, { error: "Contract query failed" }]);
+  } finally { await close(server); }
+});

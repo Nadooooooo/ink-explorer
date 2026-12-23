@@ -132,8 +132,10 @@ export function createContractRpc({ localUrl, publicUrl, chainId, browserOrigin 
         source: localReady ? "local" : "public",
         chainId,
       });
-    } catch (error) {
-      send(502, { error: error.message || "Contract RPC unavailable" });
+    } catch {
+      // Neither our node nor the public one answered. This is a message key of the site; the cause is not
+      // the visitor's business.
+      send(502, { error: "Contract query failed" });
     }
   };
 }

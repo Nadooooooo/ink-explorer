@@ -321,7 +321,9 @@ export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filters
       if (error instanceof HistoryBusyError) return send(res, 503, { error: error.message, retryAfter: error.retryAfter }, { "cache-control": "no-store", "retry-after": String(error.retryAfter) });
       // `indexUnavailable` is a message key, as everywhere else in the API.
       if (error instanceof IndexUnavailableError) return send(res, 503, { error: error.message, reason: error.reason }, { "cache-control": "no-store" });
-      return send(res, /^Invalid/.test(error.message) ? 400 : 502, { error: error.message }, { "cache-control": "no-store" });
+      if (/^Invalid approval/i.test(error.message)) return send(res, 400, { error: error.message }, { "cache-control": "no-store" });
+      // The words of a node or a provider are not for a visitor: only our own message keys leave.
+      return send(res, 502, { error: error.message === "invalidApiResponse" ? error.message : "Data source unavailable" }, { "cache-control": "no-store" });
     }
   };
   return { events, state, handler };

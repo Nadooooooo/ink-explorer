@@ -569,17 +569,15 @@ export function createSourceVerification({
       // The index closed between the form and this request: the form must be read again.
       if (error instanceof IndexUnavailableError)
         return send(res, 409, { error: "verificationDestinationChanged" });
-      return send(
-        res,
-        error instanceof SyntaxError
-          ? 400
-          : /input|source|compiler|contract|constructor|license|publication/i.test(
-                error.message,
-              )
-            ? 400
-            : 502,
-        { error: error.message },
-      );
+      // Refusals say what to correct in the form. Any other message is about our own connections.
+      if (
+        error instanceof SyntaxError ||
+        /input|source|compiler|contract|constructor|license|publication/i.test(
+          error.message,
+        )
+      )
+        return send(res, 400, { error: error.message });
+      return send(res, 502, { error: "verificationServiceUnavailable" });
     }
   };
 }
