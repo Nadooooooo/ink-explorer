@@ -6,6 +6,7 @@
  * never render an empty label. Numbers and dates are formatted by Intl in the
  * selected locale in App.tsx.
  */
+import { frenchSpacing } from "./french-spacing.ts";
 import { developerCopy } from "./developer-copy";
 import { homeGuideCopy } from "./home-guide-copy";
 import { walletCopy } from "./wallet-copy";
@@ -1979,7 +1980,13 @@ export function isLocale(value: string | null | undefined): value is Locale {
   return Boolean(value && (locales as readonly string[]).includes(value));
 }
 
+// The browser files (scripts/generate-locales.mjs), the server and the edge all read their texts here.
 export function message(locale: Locale, key: string): string {
+  const text = resolveMessage(locale, key);
+  return locale === "fr" ? frenchSpacing(text) : text;
+}
+
+function resolveMessage(locale: Locale, key: string): string {
   if (key in sourceCopy[locale]) return sourceCopy[locale][key];
   if (key in sourceCopy.en) return sourceCopy.en[key];
   if (key in developerCopy[locale]) return developerCopy[locale][key];
@@ -1988,7 +1995,7 @@ export function message(locale: Locale, key: string): string {
   if (key in redesignExtraCopy[locale]) return redesignExtraCopy[locale][key];
   if (key in redesignCopy[locale]) return redesignCopy[locale][key];
   if (key in statisticsCopy[locale]) return statisticsCopy[locale][key];
-  if (key in statisticsAliases) return message(locale,statisticsAliases[key]);
+  if (key in statisticsAliases) return resolveMessage(locale,statisticsAliases[key]);
   if (key in blockIndexingCopy[locale]) return blockIndexingCopy[locale][key];
   if (key in restoredPageCopy[locale]) return restoredPageCopy[locale][key];
   if (key in poolRefreshCopy[locale]) return poolRefreshCopy[locale][key];
@@ -2003,7 +2010,7 @@ export function message(locale: Locale, key: string): string {
   if (key in activityCopy[locale]) return activityCopy[locale][key];
   if (key in mobileCopy[locale]) return mobileCopy[locale][key];
   if (key in chartCopy[locale]) return chartCopy[locale][key];
-  if (key in pageAliases) return message(locale, pageAliases[key]);
+  if (key in pageAliases) return resolveMessage(locale, pageAliases[key]);
   if (key in chromeCopy[locale]) return chromeCopy[locale][key];
   if (key in homeCopy[locale]) return homeCopy[locale][key];
   if (key in listCopy[locale]) return listCopy[locale][key];

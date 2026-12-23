@@ -9,6 +9,9 @@ registerHooks({ resolve(specifier, context, next) { try { return next(specifier,
 const root = new URL('../', import.meta.url);
 const { locales, message, catalogueKeys, catalogueTables } = await import('../src/i18n.ts');
 const { homeGuideCopy, homeDataCopy, homePageTitles } = await import('../src/home-guide-copy.ts');
+const { frenchSpacing } = await import('../src/french-spacing.ts');
+const { seoDescriptions } = await import('../src/seo-descriptions.ts');
+const { explorerCopy } = await import('../src/explorer-copy.ts');
 const { notFoundPageCopy } = await import('../src/page-metadata.ts');
 const translated = locales.filter(locale => locale !== 'en');
 const pages = {};
@@ -42,7 +45,7 @@ const keepsEnglish = (locale, key) => sameAsEnglish['*'].includes(key) || Boolea
 
 test('every file of src/source-messages is joined into the interface', async () => {
   for (const [file, table] of Object.entries(pages)) for (const locale of locales) for (const key of Object.keys(table[locale] || {})) {
-    assert.equal(message(locale, key), table[locale][key], `${file} · ${locale} · ${key}: another text is shown`);
+    assert.equal(message(locale, key), locale === 'fr' ? frenchSpacing(table.fr[key]) : table[locale][key], `${file} · ${locale} · ${key}: another text is shown`);
   }
 });
 
@@ -79,6 +82,25 @@ test('a key has one text', () => {
       if (second !== undefined && second !== text) problems.push(`${locale} · ${key}: "${text}" in ${name}, "${second}" in ${other}`);
     }
   }
+  report(problems);
+});
+
+test('a French line never starts with a punctuation mark', async () => {
+  const ordinary = / [:;?!%»]|« |\d \d{3}(?!\d)/;
+  assert.equal(frenchSpacing('Durée : 10 000 blocs ; « Ink » ? 95 % !'), 'Durée\u00a0: 10\u00a0000 blocs\u00a0; «\u00a0Ink\u00a0»\u00a0? 95\u00a0%\u00a0!');
+  for (const code of ['https://inkexplorer.xyz/api?x=1', 'src/Token.sol:Token', '{"error":"indexUnavailable"}', 'le 12 mai 2026 à 10:30', '3 blocs']) assert.equal(frenchSpacing(code), code);
+  const problems = [];
+  // What scripts/generate-locales.mjs writes for the browser is message() for each of these keys.
+  const generator = await readFile(new URL('scripts/generate-locales.mjs', root), 'utf8');
+  assert.match(generator, /keys\.map\(key=>\[key,message\(locale,key\)\]\)/);
+  for (const key of catalogueKeys()) {
+    const text = message('fr', key);
+    if (ordinary.test(text)) problems.push(`${key}: ${text}`);
+  }
+  // Texts read without message(): write the no-break space in them if one ever needs it.
+  const summaries = JSON.parse(await readFile(new URL('src/ecosystem-summaries/fr.json', root), 'utf8'));
+  for (const text of [...homeGuideCopy.fr, ...homeDataCopy.fr, homePageTitles.fr, ...notFoundPageCopy('fr'), ...Object.values(summaries),
+    ...Object.values(seoDescriptions).map(key => explorerCopy.fr[key] || '')]) if (ordinary.test(text)) problems.push(text);
   report(problems);
 });
 
