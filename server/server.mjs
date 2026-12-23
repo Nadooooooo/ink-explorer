@@ -41,7 +41,7 @@ import {createStateBalances} from './state-balances.mjs';
 import { createIndexSource, IndexUnavailableError, USER_AGENT } from "./index-source.mjs";
 import { createChainReader } from "./chain-reader.mjs";
 import { createFamilies } from "./node/families.mjs";
-import { fromOwnNode, NODE_RETRY_SECONDS, publicFailure } from "./public-failure.mjs";
+import { fromOwnNode, NODE_RETRY_SECONDS, NodeUnavailableError, publicFailure } from "./public-failure.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -1054,6 +1054,8 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         }
         // The index failed or is closed: the node's answer, when it has one, is better than an error.
         if (!(error instanceof UpstreamHttpError && (error.status === 404 || error.status === 422)) && await fromNode(error).catch(() => undefined)) return;
+        // Here the index only stood in for our node: the reader waits for the node, not for the index.
+        if (family?.policy === "node-first" && error instanceof IndexUnavailableError && !(liveState.network?.online && liveState.network.synced)) throw new NodeUnavailableError(error);
         throw error;
       }
       const instance=suffix.match(/^tokens\/(0x[\da-f]{40})\/instances\/(\d+)$/i);

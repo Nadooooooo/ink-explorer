@@ -1338,7 +1338,8 @@ function HomeData({ data, live, overview, counters }: {
 
 function HomeFeedState({ resource }: { resource: ReturnType<typeof useHomeResource> }) {
   return <div className="home-feed-state">
-    {resource.error ? <ErrorState error={resource.error} onRetry={resource.retry}/> : resource.pending ? <Loading/> : <Empty/>}
+    {/* A chain is never without blocks: an answer that has none means our node was silent. */}
+    {resource.pending && !resource.error ? <Loading/> : <ErrorState error={resource.error || "nodeUnavailable"} onRetry={resource.retry}/>}
   </div>;
 }
 
