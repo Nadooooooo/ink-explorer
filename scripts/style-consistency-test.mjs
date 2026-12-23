@@ -123,10 +123,10 @@ async function chooseSection(page, label) {
   await page.waitForSelector('.section-picker select');
   const pickerVisible = await page.$eval('.section-picker select', el => el.getClientRects().length > 0);
   if (pickerVisible) {
-    const key = await page.$$eval('.section-picker option', (options, label) => options.find(option => option.textContent.trim().toLowerCase() === label.toLowerCase())?.value, label);
+    const key = await page.$$eval('.section-picker option', (options, label) => options.find(option => { const text = option.textContent.trim().toLowerCase(), wanted = label.toLowerCase(); return text === wanted || text.startsWith(wanted + ' · '); })?.value, label);
     assert.ok(key, `Missing section ${label}`); await page.select('.section-picker select', key);
   } else {
-    const handle = await page.evaluateHandle(label => [...document.querySelectorAll('.tabs button')].find(button => button.textContent.trim().toLowerCase() === label.toLowerCase()), label);
+    const handle = await page.evaluateHandle(label => [...document.querySelectorAll('.tabs button')].find(button => (button.firstChild?.textContent ?? button.textContent).trim().toLowerCase() === label.toLowerCase()), label);
     const button = handle.asElement(); assert.ok(button, `Missing section ${label}`); await button.click(); await handle.dispose();
   }
 }

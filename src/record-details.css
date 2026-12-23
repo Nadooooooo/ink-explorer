@@ -114,6 +114,8 @@ html .search-results > :is(button, a) strong > .search-symbol { display:inline; 
 .approval-card-heading small { color:var(--muted); font-size:12px; font-weight:500; }
 .approval-partial { color:var(--muted); font-size:14px; }
 html .copyable > .named-value { font-family:var(--font-ui); letter-spacing:0; }
+/* A three-letter name is still a target a finger can hit. */
+html .copyable > a.text-link.named-value { min-width:24px; }
 /* Record pages start at the same height as the main lists. */
 .explorer-page .page-intro { padding-top:0; }
 .approvals-embedded { margin-top:10px; padding-block:24px; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--surface-panel); }

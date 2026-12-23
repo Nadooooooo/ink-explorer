@@ -2168,6 +2168,14 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
   const [pool, setPool] = useState<any>();
   const [tab, setTab] = useState(() => addressSection());
   const fromNode = indexedAddress?._ink_source === "node";
+  // Without the index, the overview shows what our node knows of this address: its latest token transfers.
+  const recentReader = useMemo(() => async (signal: AbortSignal) => {
+    const snapshot = await readCurrentJson<AnyRow>(`/explorer/addresses/${id}/token-transfers`, signal);
+    if (!Array.isArray(snapshot.data?.items)) throw new Error("invalidApiResponse");
+    return snapshot;
+  }, [id]);
+  const recent = useCurrentSnapshot(fromNode && tab === "overview" ? recentReader : undefined, 60000);
+  const recentWindow = readBlockWindow(recent.data?._ink_window);
   const currentBalance=useAddressBalance(id,network.chainId,API,live,indexedAddress,!["contract","read","write"].includes(tab));
   const address=indexedAddress || (currentBalance.data ? {hash:id} : undefined);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -2362,7 +2370,13 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
             {!address?.is_verified && !(fromNode && address?.is_verified == null) && <Definition label={t("contractSource")}><ExplorerLink className="text-link" to={`/contract-verification?address=${id}`}>{t("Verify contract")}</ExplorerLink></Definition>}
             {pool && <Definition label={t("pool")}><ExplorerLink className="text-link" to={`/pools/${id}`}><Droplets size={16} /> {pool.base_token_symbol} / {pool.quote_token_symbol}</ExplorerLink></Definition>}
           </>}
-        </dl>{fromNode && <IndexGapNote contract={!!address?.is_contract && address.proxy_type !== "eip7702"} locale={activeLocale}/>}</>
+        </dl>{fromNode && <IndexGapNote contract={!!address?.is_contract && address.proxy_type !== "eip7702"} locale={activeLocale}/>}
+        {fromNode && <section className="token-overview-activity address-overview-activity" aria-label={t("Token transfers")}>
+          <div className="token-overview-head"><h2>{t("Token transfers")}</h2><button type="button" aria-label={`${t("All")} · ${t("Token transfers")}`} title={`${t("All")} · ${t("Token transfers")}`} onClick={() => {const url=new URL(location.href);url.searchParams.set("tab","token-transfers");history.replaceState({},"",url.pathname+url.search+url.hash);selectTab("token-transfers");}}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></button></div>
+          <div className="table-shell address-activity token-preview-list" aria-busy={recent.pending}>
+            {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>{t("unavailable")}</Empty> : !recent.data?.items.length ? <Empty>{recentWindow ? tf("tokenWindowEmpty", { count: num(recentWindow.blocks) }) : t("noRecords")}</Empty> : recent.data.items.slice(0,5).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${item.log_index ?? index}`} item={item} type="token-transfers"/>)}
+          </div>
+        </section>}</>
       ) : tab === "history" ? (
         <Suspense fallback={<Loading />}><AddressHistory {...explorerProps("history", id)} /></Suspense>
       ) : tab === "userops" ? (

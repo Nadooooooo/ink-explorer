@@ -588,6 +588,8 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
 .token-contract-id .copyable > .mono { white-space:normal; overflow:visible; overflow-wrap:anywhere; direction:ltr; unicode-bidi:isolate; font-size:12px; }
 .token-summary { margin-bottom:18px; }
 .token-overview-activity { margin-bottom:28px; }
+/* The same preview under an address's facts, with air above its heading. */
+.address-overview-activity { margin-top:24px; }
 .token-overview-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
 .token-overview-head h2 { margin:0; font-size:19px; line-height:1.3; letter-spacing:-.3px; }
 .token-overview-head button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:8px 12px; border:1px solid var(--accent-border); border-radius:12px; background:var(--accent-wash); color:var(--purple-deep); font:600 13px var(--font-ui); cursor:pointer; }
