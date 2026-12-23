@@ -18,9 +18,12 @@ import { createAddressesFamily } from "./addresses.mjs";
 import { createTokensFamily } from "./tokens.mjs";
 import { createContractsFamily } from "./contracts.mjs";
 import { createStatsFamily } from "./stats.mjs";
+import { createTokenUniverse } from "./token-universe.mjs";
 
 export function createFamilies(dependencies) {
+  // `tokens` is the token universe (token-universe.mjs), shared by every family.
+  const shared = { ...dependencies, tokens: createTokenUniverse(dependencies) };
   const families = [createStatsFamily, createBlocksFamily, createTransactionsFamily, createAddressesFamily, createTokensFamily, createContractsFamily]
-    .map(create => create(dependencies));
+    .map(create => create(shared));
   return { find: suffix => families.find(family => family.match(suffix)) || null, families };
 }
