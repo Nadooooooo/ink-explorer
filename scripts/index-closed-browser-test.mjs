@@ -58,11 +58,13 @@ try{
    state='closed';reason='challenge';await page.addScriptTag({url:'/index-closed-harness.js'});
    const forms=()=>page.evaluate(()=>[...document.querySelectorAll('[data-section]')].map(section=>section.dataset.section+(section.querySelector('.compact')?' line':' block')));
    await page.locator('[data-section="1"]').waitFor();assert.deepEqual(await forms(),['1 block','2 line','asked line']);
+   assert.equal(await page.locator('[data-section] button').count(),1,'one button looks at the index for every section');assert.equal(await page.locator('[data-section="1"] button').count(),1);
    assert(!/indexUnavailable/.test(await page.locator('main').innerText()),'no message key on screen');
    await page.screenshot({path:`${out}/${id}-compact.png`});
    await page.evaluate(()=>window.show([true,true,true]));await page.locator('[data-section="0"]').waitFor();assert.deepEqual(await forms(),['0 block','1 line','2 line','asked line']);
    await page.evaluate(()=>window.show([false,false,true]));await page.locator('[data-section="0"]').waitFor({state:'detached'});assert.deepEqual(await forms(),['2 block','asked line']);
    await page.locator('[data-section="2"] button').click();assert.equal(await page.evaluate(()=>window.retried),2);
+   await page.evaluate(()=>window.show([false,true,false]));await page.locator('[data-section="1"] small').waitFor();assert(/\d/.test(await page.locator('[data-section="1"] small').innerText()),'the time of the last look is told');
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);console.log('PASS',id);
   }catch(error){failures.push(id);console.log('FAIL',id,error.message);await page.screenshot({path:`${out}/${id}-failure.png`}).catch(()=>{});}

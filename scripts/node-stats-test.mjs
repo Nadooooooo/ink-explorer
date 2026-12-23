@@ -26,11 +26,11 @@ test("every source answers: the fields the pages read are there", async () => {
   assert.equal(family.policy, "node-first"); assert.ok(family.match("stats")); assert.ok(!family.match("stats/charts/transactions"));
   assert.equal(value.coin_price, "1520.20"); assert.equal(value.total_addresses, "14594228"); assert.equal(value.total_transactions, "425915996"); assert.equal(value.transactions_today, "3169647");
   assert.equal(value.total_blocks, "101"); assert.equal(value.average_block_time, 1000); assert.equal(value.network_utilization_percentage, 12.5); assert.equal(value._ink_source, "node");
-  // The gas tracker reads the answer through this function: exact prices, and no invented waiting time.
+  // The gas tracker reads the answer through this function: exact prices and tips; the short form has no tip.
   const detailed = await answer("gas_oracle=updated");
   assert.equal(value.gas_prices.average, 204 / 1e9); assert.equal(detailed.gas_prices.average.wei, "204"); assert.equal(detailed.gas_prices.average.priority_fee_wei, "4");
-  for (const oracle of [normalizeGasOracle(value), normalizeGasOracle(detailed)]) {
-    assert.deepEqual(oracle.estimates.average, { gwei: 204 / 1e9, seconds: null }); assert.equal(oracle.updatedAt, new Date(NOW).toISOString());
+  for (const [oracle, tip] of [[normalizeGasOracle(value), null], [normalizeGasOracle(detailed), 4 / 1e9]]) {
+    assert.deepEqual(oracle.estimates.average, { gwei: 204 / 1e9, tip }); assert.equal(oracle.updatedAt, new Date(NOW).toISOString());
   }
 });
 

@@ -837,11 +837,6 @@ function Names(props: ExplorerPageProps) {
   );
   return (
     <Page title="Name services" props={props}>
-      <p>
-        {props.t(
-          "Names may be registered on another chain. Address links show the selected Ink network.",
-        )}
-      </p>
       <form
         className="explorer-search"
         onSubmit={(event) => {
@@ -867,7 +862,7 @@ function Names(props: ExplorerPageProps) {
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="search"
-            placeholder="name.eth / 0x…"
+            placeholder={"name.eth / 0x…\u200e"}
             maxLength={250}
           />
         </label>
@@ -887,6 +882,11 @@ function Names(props: ExplorerPageProps) {
         </label>
         <button type="submit" disabled={!name.trim()}>{props.t("search")}</button>
       </form>
+      <p>
+        {props.t(
+          "Names may be registered on another chain. Address links show the selected Ink network.",
+        )}
+      </p>
       {protocols.error && (
         <div role="alert">
           {protocols.error}{" "}
@@ -1223,11 +1223,6 @@ function Verification(props: ExplorerPageProps) {
   };
   return (
     <Page title="Verify contract" props={props}>
-      <p>
-        {props.t(
-          "Verify deployed bytecode against its original compiler input. Successful verification publishes the source code.",
-        )}
-      </p>
       <State {...config} t={props.t}>
         <form className="explorer-form" onSubmit={submit}>
           <p className="verification-destination">

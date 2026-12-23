@@ -555,7 +555,7 @@ main {
 }
 .chart-head > div:first-child strong {
   font-size: 42px;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.02em;
 }
 .chart-head > div:first-child span {
   display: block;
@@ -680,12 +680,14 @@ input::placeholder {
 }
 .health-banner .status.ok {
   color: #68d6ae;
+  border-color: currentColor;
 }
 .status.bad {
   color: var(--red);
 }
 .health-banner .status.bad {
   color: #ffc0d6;
+  border-color: currentColor;
 }
 .live-section {
   padding: 58px 0 70px;
@@ -989,11 +991,13 @@ main > .empty {
   background: var(--surface-error);
   display: flex;
   align-items: center;
+  align-content: center;
   justify-content: center;
   gap: 14px;
   color: var(--red);
 }
 .error-state strong {
+  display: block;
   font-size: 14px;
 }
 .error-state p {
@@ -3819,7 +3823,7 @@ main > .empty {
   padding: 13px 20px;
   cursor: pointer;
 }
-.search-results {
+.search-results:has(> :is(.loading, .empty, .error-state)) {
   min-height: clamp(280px, calc(60vh - 132px), 520px);
 }
 .search-results > :is(button, a:where(.explorer-link)):hover {

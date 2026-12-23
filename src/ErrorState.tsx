@@ -1,9 +1,9 @@
 // The error block shared by every page section: a missing record is told apart from an outage,
 // and both from a section whose only source, the index, is closed to this explorer.
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CircleDot, RefreshCw, SearchX, Unplug } from "lucide-react";
 import { getIndexRefusal, subscribeIndexRefusal } from "./api-request";
-import { useDataSources } from "./data-sources";
+import { indexClosed, readSources, useDataSources } from "./data-sources";
 import { API, network } from "./network";
 
 type Translate = (key: string) => string;
@@ -38,34 +38,59 @@ export default function ErrorState({ t, error, onRetry, compact }: Props) {
   );
 }
 
-// The sections of the page that wait for the index, in the order of the document.
-const waiting = new Map<HTMLElement, (first: boolean) => void>();
+// The sections of the page that wait for the index. In the order of the document, the first one that
+// is not a single line explains the closure, and it carries the only button: one look answers for all.
+type Section = { compact: boolean; retry?: () => void; tell: (place: Place) => void };
+type Place = { explains: boolean; leads: boolean };
+const waiting = new Map<HTMLElement, Section>();
 function arrange() {
-  const [first] = [...waiting.keys()].sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
-  waiting.forEach((tell, element) => tell(element === first));
+  const order = [...waiting].sort(([a], [b]) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+  const first = order.find(([, section]) => !section.compact), leader = first ?? order[0];
+  order.forEach(entry => entry[1].tell({ explains: entry === first, leads: entry === leader }));
+}
+
+// The section is drawn again after each look, so the time of the look is kept outside of it.
+let lookedAt = 0;
+const LOOK_SHOWN = 60_000;
+const sourcesUrl = `${API}/sources`;
+/** Every waiting section asks again. The status is read too: it makes the server look at the index itself. */
+function lookAgain() {
+  lookedAt = Date.now();
+  waiting.forEach(section => section.retry?.());
+  void readSources(sourcesUrl, 0).then(() => setTimeout(() => void readSources(sourcesUrl, 0), 3_000));
 }
 
 /**
  * The first section of a page that needs the closed index explains it; the next ones say it in one
  * line. The same fact is told once, whatever the page and the order in which its sections answer.
  */
-function IndexClosed({ t, onRetry, compact }: { t: Translate; onRetry?: () => void; compact?: boolean }) {
-  const element = useRef<HTMLDivElement>(null), [first, setFirst] = useState(true);
+function IndexClosed({ t, onRetry, compact = false }: { t: Translate; onRetry?: () => void; compact?: boolean }) {
+  const element = useRef<HTMLDivElement>(null), retry = useRef(onRetry);
+  const [{ explains, leads }, setPlace] = useState<Place>({ explains: !compact, leads: true });
   const reason = useSyncExternalStore(subscribeIndexRefusal, getIndexRefusal)?.reason;
-  const sources = useDataSources(`${API}/sources`);
+  const sources = useDataSources(sourcesUrl), open = sources?.index.state === "open", closed = indexClosed(sources), wasClosed = useRef(closed);
+  useLayoutEffect(() => { retry.current = onRetry; });
   useLayoutEffect(() => {
     const own = element.current;
-    if (compact || !own) return;
-    waiting.set(own, setFirst); arrange();
+    if (!own) return;
+    waiting.set(own, { compact, retry: () => retry.current?.(), tell: setPlace }); arrange();
     return () => { waiting.delete(own); arrange(); };
   }, [compact]);
+  // The index opened while the section waited: it reads its list without being asked.
+  useEffect(() => {
+    if (open && wasClosed.current) retry.current?.();
+    if (open || closed) wasClosed.current = closed;
+  }, [open, closed]);
   const cause = t(reason === "credits" ? "indexUnavailableCredits" : reason === "busy" ? "indexUnavailableBusy" : "indexUnavailable");
-  const retry = onRetry && <button type="button" onClick={onRetry}><RefreshCw aria-hidden="true" /> {t("retry")}</button>;
-  if (compact || !first) return (
+  // Nothing a reader does opens the index: the button looks at it again, and says when it did.
+  const looked = Date.now() - lookedAt < LOOK_SHOWN && reason !== "busy" ? new Date(lookedAt).toLocaleTimeString(document.documentElement.lang, { timeStyle: "short" }) : "";
+  const button = onRetry && leads && <button type="button" onClick={lookAgain}><RefreshCw aria-hidden="true" /> {t(reason === "busy" ? "retry" : "indexCheckAgain")}</button>;
+  const note = looked && leads && <small>{t("indexChecked").replace("{time}", looked)}</small>;
+  if (!explains) return (
     <div ref={element} className="error-state index-closed compact" role="status">
       <Unplug aria-hidden="true" />
-      <p>{reason === "credits" || reason === "busy" ? cause : t("indexUnavailableShort")}</p>
-      {retry}
+      <p>{reason === "credits" || reason === "busy" ? cause : t("indexUnavailableShort")}{note}</p>
+      {button}
     </div>
   );
   // Our own node is praised only while it follows the chain.
@@ -76,7 +101,7 @@ function IndexClosed({ t, onRetry, compact }: { t: Translate; onRetry?: () => vo
       <div>
         <strong>{t("indexUnavailableTitle")}</strong>
         <p>{cause}{nodeCurrent && <> {t("indexUnavailableNode")}</>}</p>
-        {retry}
+        {(button || note) && <div className="index-look">{button}{note}</div>}
       </div>
     </div>
   );

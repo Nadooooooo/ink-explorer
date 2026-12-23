@@ -10,10 +10,10 @@ This is the interface used by Ink Explorer. It is not a general replacement for 
 | --- | --- |
 | `GET /api/health` | Process uptime, live stream clients, sequence and sample time. `ok: true` means the HTTP process is answering; check `/api/network` for node health. |
 | `GET /api/live/status` | Current stream state, head, client count and sample time. |
-| `GET /api/overview` | Indexed stats, eight recent blocks, ten transactions, transaction chart, local network snapshot and source labels. |
+| `GET /api/overview` | Chain stats, eight recent blocks, ten transactions, transaction chart, local network snapshot and source labels. |
 | `GET /api/network` | Execution and rollup sync, heads, peers, gas, L1 relay and available disk measurements. |
 | `GET /api/sources` | Whether each source answers: `index` (`mode`, `state`, `reason`, `since`, `credits`) and `node` (`online`, `synced`, `head`). |
-| `GET /api/search?q=...` | Search matches from the indexed explorer; an empty query returns `items: []`. |
+| `GET /api/search?q=...` | Matches for a hash, an address, a block number or a name. The local node and the names known to this explorer answer while the index is closed; the answer then carries `_ink_scope: "known"`. An empty query returns `items: []`. |
 
 For example:
 
@@ -22,7 +22,7 @@ curl http://127.0.0.1:4188/api/overview
 curl http://127.0.0.1:4188/testnet/api/network
 ```
 
-The local node being unavailable does not make historical Blockscout pages unavailable. Network fields can be null or mark themselves unavailable. Do not infer node health from `GET /api/health` alone.
+While the local node is unavailable, routes read from it answer [`nodeUnavailable`](#when-our-node-does-not-answer), and routes read from the index are not affected. Network fields can be null or mark themselves unavailable. Do not infer node health from `GET /api/health` alone.
 
 ## Sources and a closed index
 
@@ -55,6 +55,23 @@ When the index cannot be asked and only it knows the answer, a route returns HTT
 | `off` | The operator disabled the index | Not until it is enabled |
 
 Objects read from the local node carry `_ink_source: "node"`. They keep the JSON shape of the index, with `null` for what the node cannot know. Read `null` as unknown, never as zero. These answers are sent with `X-Ink-Data-Status: fresh`.
+
+## When our node does not answer
+
+A route that reads the local node answers HTTP 503 with `Retry-After` when the node refuses the connection, takes too long, is not synced or sends an incomplete answer:
+
+```json
+{ "error": "nodeUnavailable" }
+```
+
+Ask again after the number of seconds in `Retry-After`. A restarting node is usually back within a minute. This is not the closed index: only the node decides when these routes answer again.
+
+| Answer | Source that failed | `Retry-After` |
+| --- | --- | --- |
+| `503 nodeUnavailable` | The local node | Yes |
+| `503 indexUnavailable`, with `reason` | The index, closed to this explorer | No, see the table above |
+| `503 oldResultsUnavailable` | The history providers, asked for receipts that the local node no longer holds | No |
+| `502 Data source unavailable` | Any other service, or an unexpected error; the cause stays in the server log | No |
 
 ## Data freshness and fee semantics
 
@@ -96,7 +113,7 @@ produce fabricated fiat balances.
 - a token by address, plus transfers, holders and NFT instances or an instance’s transfers and separate total transfer count;
 - Optimism deposits, withdrawals, batches, games and their counts; blocks and transactions by batch; ERC-4337 operation lists and individual details.
 
-`GET /api/stats/*` forwards read-only Stats Service paths using a restricted path character set. `GET /api/contract-info/pools` and `/api/contract-info/pools/:address[/check]` supply pool metadata. All upstream query strings are limited to 4096 characters. Invalid explorer or pool paths return HTTP 400. A record that the index does not hold returns HTTP 404 with `{"error":"Not found"}`. A request that the index refuses, such as an unknown parameter, returns HTTP 400 with `{"error":"Invalid parameters or cursor."}`. A failed upstream request normally returns HTTP 502, and a closed index [HTTP 503](#sources-and-a-closed-index); a verified disk snapshot may be served instead for up to 24 hours (seven days while the index is closed) during connection failures, rate limits or upstream server errors. Serving a fallback preserves its original fetch time; repeated outages cannot extend that lifetime. Permanent 4xx responses fail instead of resurrecting cached records.
+`GET /api/stats/*` forwards read-only Stats Service paths using a restricted path character set. `GET /api/contract-info/pools` and `/api/contract-info/pools/:address[/check]` supply pool metadata. All upstream query strings are limited to 4096 characters. Invalid explorer or pool paths return HTTP 400. A record that the index does not hold returns HTTP 404 with `{"error":"Not found"}`. A request that the index refuses, such as an unknown parameter, returns HTTP 400 with `{"error":"Invalid parameters or cursor."}`. A failed upstream request normally returns HTTP 502, a closed index [HTTP 503](#sources-and-a-closed-index), and a node that does not answer [HTTP 503 with `Retry-After`](#when-our-node-does-not-answer); a verified disk snapshot may be served instead for up to 24 hours (seven days while the index is closed) during connection failures, rate limits or upstream server errors. Serving a fallback preserves its original fetch time; repeated outages cannot extend that lifetime. Permanent 4xx responses fail instead of resurrecting cached records.
 
 Indexed responses keep the upstream JSON shape. Check the upstream API documentation before depending on a field, and handle missing fields: indexing can lag the current block.
 
@@ -169,21 +186,48 @@ separators and traversal names are rejected.
 application websites must be HTTPS; official explorer destinations are filtered
 from visitor-facing actions.
 
-`POST /api/verification/submit` requires JSON, an address and `consent: true`.
-The bounded request accepts a supported method (`standard-input`,
-`vyper-standard-input`, `flattened-code`, `vyper-code`, `multi-part`,
-`vyper-multi-part`, `sourcify`), compiler version, license and original sources.
-Compiler input is capped at 2 MiB. Multipart uploads use an inline `sources`
-object; single-file inputs are source text. Standard JSON keeps all compilation
-settings. Sourcify requires the address and consent without source upload.
+### Contract verification
 
-The server sends only the method’s compiler payload to the fixed verification
-service. It returns HTTP 202 with a random ticket. `GET
-/api/verification/status/:ticket` reports `pending`, `verified` or `failed`.
-Phoenix verification events supply completion. Jobs expire after 15 minutes;
-live subscriptions last at most two minutes. The browser stops automatic polling
-after one minute and offers a further check or the local source page. A queued
-request is never reported as verified. These routes do not sign or broadcast.
+A verification goes to one of two public services:
+
+- **Blockscout**, the public instance, while the index is open and no API key is installed;
+- **Sourcify** (sourcify.dev), a public repository that this explorer reads, when the index is closed or read with a key.
+
+`GET /api/explorer/smart-contracts/verification/config` says which one applies now: `_ink_destination` is `"sourcify"` in the second case, and absent in the first.
+
+`POST /api/verification/submit` takes JSON (3 MiB at most) and sends the sources to that service, which publishes them. It does not sign or broadcast anything.
+
+| Field | Meaning |
+| --- | --- |
+| `address`, `consent: true` | Required. The consent covers the named destination only. |
+| `destination` | `"sourcify"` sends to Sourcify, whatever the state of the index. Left out, the request is for Blockscout. |
+| `method` | For Sourcify: `standard-input` (default), `vyper-standard-input`, `solidity-metadata`. For Blockscout: `standard-input` (default), `vyper-standard-input`, `flattened-code`, `vyper-code`, `multi-part`, `vyper-multi-part`, `sourcify`. |
+| `source` | A string of 2 MiB at most: the standard JSON input with the content of every source, or the source text for the two single-file methods. For `solidity-metadata`, a JSON object `{"metadata": …, "files": {"name": "content"}}`. Not needed for the Blockscout method `sourcify`. |
+| `compiler_version` | Such as `v0.8.24+commit.e11b9ed9`. Not used by `solidity-metadata`, which names its compiler, nor by `sourcify`. |
+| `contract_name` | Required by Sourcify for standard input: `path/File.sol:Name`, or `Name` when a single file declares it. |
+| `creation_transaction` | Sourcify only, optional: the hash of the creation transaction. It lets Sourcify check the creation code too. |
+| `license_type` | Required by Blockscout, except with `sourcify`. Not sent to Sourcify. |
+
+With `solidity-metadata`, files are matched to the metadata by their content (keccak-256), so their names do not matter. A source already written in the metadata need not be sent.
+
+The answer is a ticket:
+
+```json
+{ "ticket": "…", "address": "0x…", "status": "pending", "message": "", "destination": "sourcify" }
+```
+
+| HTTP status | Meaning |
+| --- | --- |
+| `202` | Accepted. `status` is `pending`; or already `verified` with `message: "verificationAlready"` when Sourcify holds this contract, or `failed` with the reason in `detail` when it refuses the input. |
+| `200` | `status: "failed"`, `ticket: null`, `message: "verificationSourcesMissing"`: `detail` lists the files that the metadata names and the request lacks. Nothing was sent. |
+| `400` | The request is not valid. `error` says why. |
+| `409` | `verificationDestinationChanged`: the request was for Blockscout, which cannot take it now. Nothing was redirected: read the configuration again and ask for a new consent. |
+| `429` | More than five requests in a minute from one visitor, or too many running verifications. |
+| `503` | `verificationServiceUnavailable`: Sourcify did not answer. |
+
+`GET /api/verification/status/:ticket` returns the same object, with `status` `pending`, `verified` or `failed`. A ticket expires after 15 minutes, then answers 404. Sourcify is asked when this route is read, at most every two seconds; Blockscout announces its result on a live subscription kept for two minutes. The browser stops asking after one minute and offers a further check. A pending request is never reported as verified.
+
+### Public tags
 
 `GET /api/public-tags/types` lists supported types. `POST
 /api/public-tags/submit` accepts the company/contact fields, address, label,
@@ -210,7 +254,7 @@ loopback peer. An IPv6 visitor counts by its /64. Addresses stay in the memory o
 the limit counters and are never written.
 
 The native `/api/explorer/stats?gas_oracle=updated` response requests the updated gas oracle and
-contains per-priority wei, inclusion time and priority-fee data. Its cache is
+contains, for each priority, the price in wei and the priority fee. `time` is `null`: the node cannot state how long an inclusion takes. Its cache is
 isolated from the legacy numeric gas estimates used in `/api/overview`.
 
 Without `gas_oracle=updated`, the stats endpoint preserves the legacy numeric

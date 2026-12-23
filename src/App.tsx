@@ -122,7 +122,8 @@ import {NftMedia} from "./NftMedia";
 import { CopyableValue } from "./CopyableValue";
 import { canonicalDocumentOrigin, parseExplorerPath, updatePageMetadata, usesExplorerTools } from "./page-seo";
 import { explorerPageMetadata } from "./page-metadata";
-import { setPageTitle, tokenTitle, useDocumentName } from "./document-name";
+import { addressTitle, setPageTitle, tokenTitle, useDocumentName } from "./document-name";
+import { shorten } from "./record-title";
 import { ExplorerDirectory } from "./ExplorerDirectory";
 import Apps from "./Apps";
 import Statistics from "./Statistics";
@@ -160,6 +161,8 @@ import type { ExplorerPageProps } from "./ExplorerPageShell";
 
 const canonicalOrigin = canonicalDocumentOrigin(document, location.href);
 const forceNoindex = document.documentElement.dataset.robotsPolicy === "noindex";
+// The server said that the record of this address does not exist: this page alone stays out of search engines.
+const missingRecordPath = document.documentElement.dataset.robotsPolicy === "missing-record" ? location.pathname : undefined;
 
 type AnyRow = Record<string, any>;
 type View = { name: string; id?: string; tokenId?: string; query?: string };
@@ -1336,7 +1339,8 @@ function HomeData({ data, live, overview, counters }: {
 
 function HomeFeedState({ resource }: { resource: ReturnType<typeof useHomeResource> }) {
   return <div className="home-feed-state">
-    {resource.error ? <ErrorState error={resource.error} onRetry={resource.retry}/> : resource.pending ? <Loading/> : <Empty/>}
+    {/* A chain is never without blocks: an answer that has none means our node was silent. */}
+    {resource.pending && !resource.error ? <Loading/> : <ErrorState error={resource.error || "nodeUnavailable"} onRetry={resource.retry}/>}
   </div>;
 }
 
@@ -1453,7 +1457,7 @@ function SearchResults({ query }: { query: string }) {
     <>
       <PageIntro
         eyebrow={t("search").toUpperCase()}
-        title={query ? tf("resultsFor", { query }) : t("search")}
+        title={query ? tf("resultsFor", { query: shorten(query, 80) }) : t("search")}
         text={t("searchDescription")}
       >
 
@@ -1491,7 +1495,7 @@ function SearchResults({ query }: { query: string }) {
             );
           })
         ) : (
-          <Empty>{t(data._ink_scope === "known" ? "noKnownSearchResults" : "noSearchResults")}</Empty>
+          <Empty>{t(!query ? "searchPrompt" : data._ink_scope === "known" ? "noKnownSearchResults" : "noSearchResults")}</Empty>
         )}
       </div>
       {data?._ink_scope === "known" && <p className="page-summary search-scope" role="note">{t("searchKnownNames")}</p>}
@@ -2238,7 +2242,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
       if (request === dataRequest.current) setLoadingMore(false);
     }
   };
-  const name = labelOf(address) || address?.token?.name;
+  const name = addressTitle(address);
   useDocumentName(name);
   if (!address) {
     const heading = recordOverview({schema:1,kind:'address',id,chainId:network.chainId,issuedAt:Date.now(),phase:'unavailable'},activeLocale,t,basePath);
@@ -4146,7 +4150,7 @@ function NetworkPage({ live }: { live: LiveData }) {
         <Metric
           label={t("Finalized")}
           value={shownMetric(data.finalizedBlock)}
-          note={metricNote("{count} block lag", "count", finalityLag)}
+          note={metricNote("{count} blocks behind", "count", finalityLag)}
           icon={<ShieldCheck />}
         />
         <Metric
@@ -4360,9 +4364,9 @@ export default function App() {
     updatePageMetadata({
       doc: document, url: new URL(location.href), origin: canonicalOrigin, basePath,
       locale, title, description,
-      routeName: view.name, forceNoindex,
+      routeName: view.name, forceNoindex: forceNoindex || location.pathname === missingRecordPath,
     });
-    setPageTitle(title);
+    setPageTitle(title, description);
   }, [locale, view]);
   // Fetched once the page is idle: the directory then opens without a loading state.
   useEffect(() => {

@@ -68,7 +68,6 @@ const rows:readonly CopyRow[]=[
 ['Gas tracker','Suivi du gas','Monitor de gas','Monitor de gás','Gas 追踪','ガストラッカー','Монитор газа','متتبع الغاز','गैस ट्रैकर','গ্যাস ট্র্যাকার'],
 ['Gas price history','Historique du prix du gas','Historial del precio del gas','Histórico do preço do gás','Gas 价格历史','ガス価格の推移','История цены газа','سجل سعر الغاز','गैस मूल्य का इतिहास','গ্যাসের দামের ইতিহাস'],
 ['How gas fees work','Comprendre les frais de gas','Cómo funcionan las comisiones de gas','Como funcionam as taxas de gás','Gas 费用说明','ガス手数料の仕組み','Как устроена комиссия за газ','كيف تعمل رسوم الغاز','गैस शुल्क कैसे काम करता है','গ্যাস ফি যেভাবে কাজ করে'],
-['Estimated inclusion','Inclusion estimée','Inclusión estimada','Inclusão estimada','预计打包时间','取り込みまでの推定時間','Ожидаемое включение','وقت الإدراج المتوقع','शामिल होने का अनुमानित समय','অন্তর্ভুক্তির আনুমানিক সময়'],
 ['Bytes','octets','bytes','bytes','字节','バイト','байт','بايت','बाइट','বাইট'],
 ['Number of accounts','Nombre de comptes','Número de cuentas','Número de contas','账户数量','アカウント数','Число аккаунтов','عدد الحسابات','खातों की संख्या','অ্যাকাউন্টের সংখ্যা'],
 ['New transactions','Nouvelles transactions','Transacciones nuevas','Novas transações','新增交易','新規取引','Новые транзакции','المعاملات الجديدة','नए लेनदेन','নতুন লেনদেন'],

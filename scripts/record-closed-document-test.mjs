@@ -24,11 +24,31 @@ test('a lasting closure is a complete page that says so, in every language',asyn
   }
 });
 test('a short refusal asks the crawler back; a missing record is a 404',async()=>{
-  for(const answer of [closed('busy'),()=>Response.json({error:'fetch failed'},{status:502}),()=>{throw new Error('down');}]){
+  for(const answer of [closed('busy'),()=>Response.json({error:'nodeUnavailable'},{status:503,headers:{'retry-after':'3'}}),()=>{throw new Error('down');}]){
     const page=await document('/address/'+address,answer);assert.equal(page.status,503);assert.equal(page.headers.get('retry-after'),'3');assert.equal(page.headers.get('cache-control'),'no-store');
   }
   const page=await document('/token/'+address,()=>Response.json({error:'Not found'},{status:404}));
   assert.equal(page.status,404);assert.match(page.headers.get('x-robots-tag'),/noindex/);assert(!page.html.includes('ink-initial-record'));assert(page.html.includes('Ink Mainnet'));
+  // The page says what the header says, and tells the browser that only this address is concerned.
+  assert.match(page.html,/<meta name="robots" content="noindex,follow"/);assert(page.html.includes('data-robots-policy="missing-record"'));
+});
+const fresh=value=>()=>Response.json(value,{headers:{'x-ink-data-status':'fresh','x-ink-data-fetched-at':new Date().toISOString()}});
+const titleOf=html=>html.match(/<title>([^<]*)</)[1],descriptionOf=html=>html.match(/<meta name="description" content="([^"]*)"/)[1];
+test('every document that must not be indexed says so in its header and in its text',async()=>{
+  for(const [path,indexed] of [['/this-page-does-not-exist',false],['/search?q=usdt',false],['/blocks',true]]){
+    const page=await document(path,()=>Response.json({}));
+    const meta=page.html.match(/<meta name="robots" content="([^"]*)"/)[1];assert.equal(meta,page.headers.get('x-robots-tag'),path);assert.equal(/noindex/.test(meta),!indexed,path);
+  }
+});
+test('a record whose name is already known has it in its title and description, in every language',async()=>{
+  const token={address_hash:address,name:'Wrapped <Ether>',symbol:'WETH',decimals:'18',type:'ERC-20',total_supply:'1',holders_count:null};
+  for(const lang of locales){
+    const plain=await document(`/token/${address}?lang=${lang}`,fresh({...token,name:null,symbol:null})),named=await document(`/token/${address}?lang=${lang}`,fresh(token));
+    assert(titleOf(named.html).startsWith('Wrapped &lt;Ether&gt; (WETH) · '),titleOf(named.html));
+    assert(titleOf(named.html).endsWith(titleOf(plain.html)));assert.equal(descriptionOf(named.html),'Wrapped &lt;Ether&gt; (WETH) · '+descriptionOf(plain.html));
+  }
+  const nameless=await document('/address/'+address,fresh({hash:address,coin_balance:null,is_contract:false,_ink_source:'node'}));
+  assert(!titleOf(nameless.html).includes(' · '+titleOf(nameless.html)));assert(!/undefined|null/.test(titleOf(nameless.html)));
 });
 test('a profile read from our node is an ordinary page',async()=>{
   const value={hash:address,coin_balance:null,is_contract:false,_ink_source:'node'};

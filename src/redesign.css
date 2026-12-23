@@ -160,7 +160,7 @@ header.app-header { height:80px; padding:0 max(20px,calc((100vw - var(--content)
 .page-intro { min-height:0; padding:0; margin:4px 0 24px; background:transparent; box-shadow:none; border:0; border-radius:0; }
 .page-intro::after,.home-title::after { display:none; }
 .page-intro > div > span { display:none; }
-.page-intro h1 { font-size:28px; color:var(--ink); letter-spacing:-.8px; }
+.page-intro h1 { min-width:0; font-size:28px; color:var(--ink); letter-spacing:-.8px; overflow-wrap:anywhere; }
 .page-intro p { color:var(--muted); }
 .page-summary { margin:8px 0 18px; max-width:80ch; color:var(--muted); font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
 .page-intro .page-summary { margin:8px 0 0; max-width:80ch; }
@@ -170,6 +170,8 @@ header.app-header { height:80px; padding:0 max(20px,calc((100vw - var(--content)
 .metric-top svg { filter:none; }
 .positive { color:var(--green); }.negative { color:var(--red); }
 :root[data-theme="dark"] .brand img { filter:brightness(0) invert(1); }
+/* The drawing keeps 16 more pixels free after the name than before the symbol. */
+html[dir="rtl"] .brand img { transform:translateX(16px); }
 :root[data-theme="dark"] :is(.token-name,.detail-card,.explorer-record,.chart-head,.method,.token-table-head,.pool-table-head,.section-title,.table-toolbar,.address-header,.contract-card,.counter-library,.chart-summary) { color:var(--ink); }
 :root[data-theme="dark"] :is(input,select,textarea) { color:var(--ink); background-color:var(--surface-field); }
 :root[data-theme="dark"] .section-picker select { background-color:var(--surface-muted); }
