@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {mkdir,writeFile} from 'node:fs/promises';
+import {cutRequest} from './fixture-live.mjs';
 const base=process.env.BASE_URL||'http://127.0.0.1:4298', output=process.env.POOL_REVIEW_DIR||'reports/pool-detail';
 await mkdir(output,{recursive:true});
 const id='0x'+'a'.repeat(64),address='0x'+'1'.repeat(40),token='0x'+'2'.repeat(40),quote='0x'+'3'.repeat(40),results=[];
@@ -10,7 +11,8 @@ for(const [engine,type]of [['chromium',chromium],['firefox',firefox],['webkit',w
   const chainId=prefix?763373:57073;
   const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[],addressRequests=[];
   let mismatch=false,fromNode=false;
-  page.on('pageerror',error=>errors.push(error.message));
+  // WebKit reports a request that a reload cut as an access control error.
+  page.on('pageerror',error=>{if(!cutRequest(error.message))errors.push(error.message);});
   await context.routeWebSocket(/\/api\/live$/,socket=>socket.close());
   const market=(key)=>({pool_id:key,contract_address:key,chain_id:String(mismatch?1:chainId),is_contract:key===address,base_token_address:token,base_token_symbol:'AAA',quote_token_address:quote,quote_token_symbol:'BBB',liquidity:'123456',volume_usd_24h:'5000',fee:key===id?null:'0.05',dex:{name:key===id?'Singleton DEX':'Contract DEX'},coin_gecko_terminal_url:'https://www.geckoterminal.com/ink/pools/'+key});
   await context.route(/\/api\/contract-info\/pools(?:\/[^?]+)?(?:\?|$)/,route=>{

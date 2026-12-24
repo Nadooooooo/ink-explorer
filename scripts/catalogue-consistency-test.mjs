@@ -31,11 +31,11 @@ const sameAsEnglish = {
   // File formats, product names and a technical term every language keeps.
   '*': ['solidity-metadata', 'solidity-hardhat', 'solidity-foundry', 'dex', 'nonce'],
   // The French word has the same spelling, or is the loanword French uses.
-  fr: ['transactions', 'Transactions', 'Transaction', 'usageTransaction', 'description', 'Page {page}', 'usagePages', 'Pagination', 'Type', 'Date', 'Collection',
+  fr: ['transactions', 'Transactions', 'Transaction', 'usageTransaction', 'description', 'Page {page}', 'usagePages', 'usageRobots', 'Pagination', 'Type', 'Date', 'Collection',
     'Observation', 'confirmations', 'argumentNumber', 'Source {number}', 'pageSection', 'tag:information', 'tag:note', 'Social', 'Points',
     'average', 'walletConnectQr', 'pools', 's', 'Blockchain', 'Hash', 'Gas'],
   // Spanish and Portuguese keep the crypto loanwords; "s" is the unit symbol of the second.
-  es: ['tokens', 'Tokens', 'Token', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'Gas', 'No'],
+  es: ['usageRobots', 'tokens', 'Tokens', 'Token', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'Gas', 'No'],
   pt: ['tokens', 'Tokens', 'Token', 'Endpoints', 'Bundler', 'Paymaster', 'pools', 's', 'Blockchain', 'Hash', 'logs', 'Log', 'nfts', 'DEX POOLS', 'Status', 'STATUS'],
   // "Gas" is the usual term in Chinese interfaces.
   zh: ['Gas'],

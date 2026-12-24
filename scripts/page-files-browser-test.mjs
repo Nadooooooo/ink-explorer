@@ -65,8 +65,8 @@ for(const [engine,launcher] of Object.entries({chromium,firefox,webkit})){
       const first=page.locator('.stats-counters article strong').first();
       await page.waitForFunction(()=>document.querySelector('.stats-counters article strong')?.textContent?.includes('1,000'));
       await page.locator('.usage-toolbar select').selectOption('7d');
-      await page.locator('.counter-source-state').waitFor();
-      assert.equal((await first.innerText()).trim(),'—','The failed range shows no figure');
+      await page.locator('.error-state').waitFor();
+      assert.equal(await first.count(),0,'The failed range shows no figure');
       assert.equal(await page.locator('.usage-tops').count(),0,'Nor the lists of the previous range');
       await context.close();
       console.log(JSON.stringify({engine,check:'failed usage range',passed:true}));

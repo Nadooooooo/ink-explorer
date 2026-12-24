@@ -142,7 +142,7 @@ Advanced filters preserve the Blockscout query and cursor parameters. Amount bou
 
 ## Usage totals
 
-`GET /api/usage?range=24h` (or `7d`, `30d`, `90d`) returns the requests counted by the Node site server: totals by kind, hourly or daily points, the most used RPC methods, API endpoints and pages, and the response times as upper bounds. Both networks share one counter. Only requests arriving through the proxy are counted; health checks and calls to this endpoint are not. `server/usage-stats.mjs` keeps totals only: never an address, a wallet or a URL. Other hosting modes do not serve this route, and the page then shows its source as unavailable.
+`GET /api/usage?range=24h` (or `7d`, `30d`, `90d`) returns the requests counted by the Node site server: totals by kind, hourly or daily points, the most used RPC methods, API endpoints and pages, and the response times as upper bounds. Both networks share one counter. Only requests arriving through the proxy are counted; health checks and calls to this endpoint are not. `requests` is everything; `pages` are the pages browsers open, `robots` the pages read by programs (named in `top.robots`), and `mixed` the pages counted before `robotsSince`, when the two were not told apart. `server/usage-stats.mjs` keeps totals only: never an address, a wallet or a URL. Other hosting modes do not serve this route, and the page then shows its source as unavailable.
 
 ## Wallet-safe contract RPC
 

@@ -8,9 +8,10 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 registerHooks({resolve(specifier,context,next){try{return next(specifier,context);}catch(error){if(specifier.startsWith('.')&&!/\.[a-z]+$/.test(specifier))return next(specifier+'.ts',context);throw error;}}});
 const {createUsageStats,classifyUsage,responseTime}=await import('../server/usage-stats.mjs');
+const {robotName,robotNames}=await import('../server/robots.mjs');
 const {createPublicRpc,readServices}=await import('../server/public-rpc.mjs');
 const {usageCopy}=await import('../src/usage-copy.ts');
-const {usageScale,usageShare}=await import('../src/usage-data.ts');
+const {readUsageReport,usageReaders,usageScale,usageShare}=await import('../src/usage-data.ts');
 const folder=()=>mkdtemp(join(tmpdir(),'ink-usage-'));
 const start=Date.parse('2026-12-11T10:20:00Z'),address='0x'+'ab'.repeat(20);
 
@@ -55,6 +56,57 @@ test('old hours leave, days stay, and the last minute forgets',async()=>{
  const saved=JSON.parse(await readFile(file,'utf8'));assert.equal(Object.keys(saved.hours).length,1);assert.equal(Object.keys(saved.days).length,2);
  assert.equal(usage.report('24h').points.length,24);assert.equal(usage.report('30d').period.requests,1);assert.equal(usage.report('90d').period.requests,2);assert.equal(usage.report('90d').points.length,41);
  usage.stop();
+});
+
+test('a page asked by a program is told from one a browser opens',()=>{
+ const chrome='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',browser={'sec-fetch-mode':'navigate'};
+ const people=[chrome,'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0','Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+  // Browsers and phones whose name looks like the one of a robot.
+  'Mozilla/5.0 (Linux; Android 13; CUBOT NOTE 50) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36','Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 DuckDuckGo/7 Safari/605.1.15',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 YaBrowser/25.10.0 Safari/537.36','Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 YandexSearch/25.1 Mobile Safari/537.36'];
+ for(const agent of people) assert.equal(robotName({'user-agent':agent,...browser}),'',agent);
+ assert.equal(robotName({'user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Safari/605.1.15'}),'','Safari 15 never sent the Sec-Fetch headers');
+ const programs={'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.3; +https://openai.com/gptbot)':'OpenAI','Mozilla/5.0 (Linux; Android 6.0.1) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)':'Google',
+  'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)':'Microsoft Bing','meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)':'Meta','Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)':'Yandex','DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)':'DuckDuckGo',
+  'Mozilla/5.0 (compatible; SomeNewCrawler/1.0)':'named','python-requests/2.32':'named','curl/8.9.1':'named','secret-program':'unnamed','':'unnamed',[chrome]:'unnamed'};
+ for(const [agent,name] of Object.entries(programs)) {assert.equal(robotName({'user-agent':agent}),name,agent);assert.ok(robotNames.includes(name));}
+ assert.equal(robotName(),'unnamed');assert.equal(robotName({'user-agent':'Mozilla/5.0 (compatible; Googlebot/2.1)',...browser}),'Google','A robot that runs a browser is still a robot');
+});
+
+test('robots are counted apart from readers, by name',async()=>{
+ const file=join(await folder(),'usage.json'),time=start,usage=createUsageStats({file,now:()=>time});
+ usage.request({kind:'pages',route:'home',status:200,ms:3});
+ for(let index=0;index<9;index++) usage.request({kind:'pages',route:'block',status:200,ms:3,robot:'OpenAI'});
+ usage.request({kind:'pages',route:'block',status:200,ms:3,robot:'unnamed'});
+ usage.request({kind:'api',endpoint:'/network',status:200,ms:3,robot:''});
+ const report=usage.report('24h');
+ assert.deepEqual([report.period.requests,report.period.pages,report.period.robots,report.period.mixed,report.period.api],[12,1,10,0,1]);
+ assert.deepEqual(report.top.robots,[{name:'OpenAI',requests:9},{name:'unnamed',requests:1}]);assert.deepEqual(report.top.routes,[{name:'home',requests:1}],'The pages people open');
+ assert.deepEqual(report.live,{requestsLastMinute:12,robotsLastMinute:10,connections:0});assert.equal(report.robotsSince,new Date(start).toISOString());
+ assert.equal(usageReaders(report.period),2);usage.stop();
+ assert.equal((await readdir(join(file,'..'))).length,1,'A new file has nothing to set aside');
+});
+
+test('pages counted before robots were told apart are set aside, once, and the earlier file is kept',async()=>{
+ const directory=await folder(),file=join(directory,'usage.json'),hour=Math.floor(start/3600000)*3600000,day=Math.floor(start/86400000)*86400000;
+ const old={requests:50,pages:40,api:6,rpc:4,routes:{block:39,home:1},endpoints:{'/network':6}};
+ const before=JSON.stringify({version:1,since:'2026-12-01T00:00:00.000Z',total:old,hours:{[hour]:old},days:{[day]:old}});await writeFile(file,before);
+ for(let run=0;run<2;run++) {
+  const usage=createUsageStats({file,now:()=>start+run*1000});if(!run)usage.request({kind:'pages',route:'home',status:200,ms:3});
+  const {period,allTime,top,robotsSince,since}=usage.report('24h');
+  for(const counts of [period,allTime]) assert.deepEqual([counts.requests,counts.pages,counts.robots,counts.mixed,counts.api,counts.rpc],[51,1,0,40,6,4]);
+  assert.equal(usageReaders(period),11);assert.deepEqual(top.routes,[{name:'home',requests:1}]);assert.equal(robotsSince,new Date(start).toISOString());assert.equal(since,'2026-12-01T00:00:00.000Z');usage.stop();
+ }
+ assert.equal(await readFile(file+'.before-robots','utf8'),before);
+});
+
+test('what has no name closes a list, and a report without robots still reads',()=>{
+ const usage=createUsageStats({now:()=>start,warn(){}});
+ for(let index=0;index<5;index++) usage.request({kind:'api',endpoint:'other',status:404,ms:1});usage.request({kind:'api',endpoint:'/network',status:200,ms:1});
+ const report=usage.report('24h');usage.stop();assert.deepEqual(report.top.endpoints,[{name:'/network',requests:1},{name:'other',requests:5}]);
+ const strip=({robots,mixed,...counts})=>counts,{robotsSince,...older}=report,{robots,...top}=report.top;
+ const read=readUsageReport({...older,top,allTime:strip(report.allTime),period:strip(report.period),points:report.points.map(strip)},'24h');
+ assert.deepEqual([read.period.robots,read.period.mixed,read.allTime.robots,read.points[0].mixed],[0,0,0,0]);assert.equal(usageReaders(read.period),6);
 });
 
 test('a damaged file is set aside and an earlier total is kept',async()=>{

@@ -7,6 +7,7 @@ import {isIP} from 'node:net';
 import {publicApiPath, allowedPublicMethod, CLIENT_ADDRESS_HEADER} from './public-proxy.mjs';
 import {matchesIfNoneMatch} from './conditional-request.mjs';
 import {chosenLanguage,knownLanguage,visitorLanguage} from './visitor-language.mjs';
+import {robotName} from './robots.mjs';
 import {acceptsBrotli,assetCacheName,createCompressor,isCompressible} from './compression.mjs';
 import {createPublicRpc,apiDiscovery,readServices} from './public-rpc.mjs';
 import {guardUpgradeSocket} from './upgrade-socket.mjs';
@@ -94,8 +95,8 @@ async function respond(req,res) {
   // Local checks and this page's own refreshes are not visits.
   const address=visitor(req),usagePath=/^\/(?:testnet\/)?api\/usage\/?$/.test(url.pathname);
   if(address&&!usagePath&&url.pathname!=='/__site/health') {
-    const asked=classifyUsage(url.pathname,files),start=performance.now();
-    res.once('close',()=>usage.request({...asked,status:res.writableFinished?res.statusCode:0,ms:performance.now()-start,service:services.has(address)}));
+    const asked=classifyUsage(url.pathname,files),robot=asked.kind==='pages'?robotName(req.headers):'',start=performance.now();
+    res.once('close',()=>usage.request({...asked,robot,status:res.writableFinished?res.statusCode:0,ms:performance.now()-start,service:services.has(address)}));
   }
   const isPreview=host!==new URL(origin).host && host!=='www.inkexplorer.xyz';
   if(url.pathname==='/__site/health') {res.writeHead(200,{'content-type':'application/json','cache-control':'no-store','x-robots-tag':'noindex','x-ink-hosting':'server'});return res.end(JSON.stringify({ok:true,version,uptime:Math.floor((Date.now()-started)/1000),requests,failures,cachedPages:pages.size}));}

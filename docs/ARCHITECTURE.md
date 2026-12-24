@@ -19,7 +19,7 @@ Ink Explorer serves a React interface with a Node HTTP and WebSocket API. The sa
 | Recovery after a refused or slow read | [recovery.ts](../src/recovery.ts), [index-progress.ts](../src/index-progress.ts), [ErrorState.tsx](../src/ErrorState.tsx) |
 | Exact facts from our node that complete the index | [chain-facts.mjs](../server/chain-facts.mjs), [state-balances.mjs](../server/state-balances.mjs), [transaction-walk.mjs](../server/transaction-walk.mjs) |
 | Token approvals history | [Approvals.tsx](../src/Approvals.tsx), [approvals.mjs](../server/approvals.mjs) |
-| Public usage counter | [Usage.tsx](../src/Usage.tsx), [usage-data.ts](../src/usage-data.ts), [usage-stats.mjs](../server/usage-stats.mjs) |
+| Public usage counter | [Usage.tsx](../src/Usage.tsx), [usage-data.ts](../src/usage-data.ts), [usage-stats.mjs](../server/usage-stats.mjs), [robots.mjs](../server/robots.mjs) |
 
 Start a small change in the module that owns the behavior. Put a substantial new page family in a focused module and wire it into route dispatch. For tests, find the nearest suite by its command in [package.json](../package.json).
 
@@ -120,7 +120,9 @@ The index is the source of history, but a few of its answers are late or rounded
 
 ## Usage counter
 
-`/usage` publishes how much the explorer, its data API and its public RPC are used. The site server classifies each request into a catalogue entry (a route name, an API endpoint, an RPC method) or "other" before counting it, so no address, wallet, user agent or full URL is kept, in memory or on disk. Totals are written atomically to one file. [Counter](../server/usage-stats.mjs) · [Page](../src/Usage.tsx)
+`/usage` publishes how much the explorer, its data API and its public RPC are used. The site server classifies each request into a catalogue entry (a route name, an API endpoint, an RPC method) or "other" before counting it, so no address, wallet, user agent or full URL is kept, in memory or on disk. Totals are written atomically to one file.
+
+A crawler can read more pages in an hour than all readers in a month, so pages read by programs are a kind of their own and stay out of the headline, the chart and the list of pages. A program is known by what it says it is, or by not asking for a page the way browsers do (`Sec-Fetch-Mode`). Only a name from the list in `server/robots.mjs` is kept. Pages counted before that distinction are shown apart as `mixed`, and the file they came from is kept as `usage.json.before-robots`. [Counter](../server/usage-stats.mjs) · [Robots](../server/robots.mjs) · [Page](../src/Usage.tsx)
 
 ## Translations and styles
 

@@ -52,7 +52,7 @@
 .usage-table :is(th:first-child) { text-align:start; }
 .usage-table thead th { position:sticky; top:0; background:var(--surface-header); color:var(--muted); font-size:12px; }
 .usage-table tbody tr:last-child > * { border-bottom:0; }
-.usage-tops { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:16px; }
+.usage-tops { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-bottom:16px; }
 .usage-tops .usage-panel { margin:0; }
 .usage-top ol { display:grid; gap:12px; margin:16px 0 0; padding:0; list-style:none; }
 .usage-top li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:baseline; color:var(--ink); font-size:13px; line-height:1.5; }
@@ -61,6 +61,8 @@
 .usage-top code { display:block; }
 .usage-top li > span { overflow-wrap:anywhere; }
 .usage-top code { font:400 12px/1.5 var(--font-mono); }
+/* A path reads left to right, and still starts where the other labels do. */
+[dir="rtl"] .usage-top code { text-align:right; }
 .usage-top li strong { font-weight:600; font-variant-numeric:tabular-nums; }
 .usage-top li > i { grid-column:1/-1; height:6px; border-radius:3px; background:var(--surface-muted); }
 .usage-top li > i b { display:block; height:100%; min-width:2px; border-radius:3px; background:var(--purple); }
@@ -70,6 +72,7 @@
 @media (max-width:760px) {
   .usage-panel { padding:16px; }
   .usage-plot { height:180px; }
+  .usage-times span:last-child { transform:translateX(min(-50%,calc(-100% + 8px))); }
   .usage-tooltip[data-side="end"] { left:auto; right:0; }
   .usage-tooltip[data-side="start"] { right:auto; left:0; }
   .usage-table summary { min-height:44px; }

@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { message, formatMessage, type Locale } from "./i18n";
 import { API, network } from "./network";
 import { requestJson } from "./api-request";
-import { type Provider, type useWallet } from "./wallet";
+import { walletErrorKey, type Provider, type useWallet } from "./wallet";
 import { expireWalletPairing, pairingTopic } from "./wallet-pairing";
 import { discoverInjectedWallets, injectedWalletName, subscribeInjectedWallets, type InjectedWallet } from "./wallet-discovery";
 
@@ -95,9 +95,10 @@ export default function WalletConnection({ connection, locale }: { connection: C
       }
       if (request === attempt.current) await connection.connect(provider!, kind, () => request === attempt.current);
       if (request === attempt.current) remember();
-    } catch (error: any) {
+    } catch (error) {
       if (kind === "walletconnect") abandon();
-      if (request === attempt.current) connection.setError(error.code === 4001 || error.code === "ACTION_REJECTED" ? "walletRejected" : error.message || "requestFailed");
+      const key = walletErrorKey(error);
+      if (request === attempt.current) connection.setError(key === "walletFailed" && kind === "walletconnect" ? "walletConnectUnavailable" : key);
     } finally {
       cleanup(); if (timeout) clearTimeout(timeout);
       if (request === attempt.current) { cancelPairing.current = () => {}; setUri(""); setBusy(false); }

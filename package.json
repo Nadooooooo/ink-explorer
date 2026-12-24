@@ -68,6 +68,7 @@
     "test:public-proxy": "node --experimental-strip-types --test scripts/public-proxy-test.mjs scripts/public-page-test.mjs scripts/wallet-relay-test.mjs scripts/review-http-proxy-test.mjs scripts/public-rpc-test.mjs scripts/public-service-startup-test.mjs scripts/upgrade-socket-test.mjs scripts/client-address-test.mjs",
     "test:wallet-discovery": "node --experimental-strip-types --test scripts/wallet-discovery-test.mjs",
     "test:wallet-discovery-browser": "node scripts/wallet-discovery-browser-test.mjs",
+    "test:wallet-connection": "node --experimental-strip-types scripts/wallet-connection-browser-test.mjs",
     "test:platform": "node scripts/platform-resilience-test.mjs && node scripts/profile-copy-focus-test.mjs",
     "test:page-files": "node scripts/page-files-browser-test.mjs",
     "test:source-recovery": "node scripts/source-recovery-browser-test.mjs",
