@@ -38,6 +38,7 @@ import "./initial-page.css";
 import "./usage.css";
 import "./record-details.css";
 import "./states.css";
+import "./disclosures.css";
 import "./touch-comfort.css";
 
 const saved=savedLanguage();

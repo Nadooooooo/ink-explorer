@@ -76,10 +76,14 @@ function IndexClosed({ t, onRetry, compact = false }: { t: Translate; onRetry?: 
     waiting.set(own, { compact, retry: () => retry.current?.(), tell: setPlace }); arrange();
     return () => { waiting.delete(own); arrange(); };
   }, [compact]);
-  // The index opened while the section waited: it reads its list without being asked.
+  // The index opened while the section waited: it reads its list without being asked. Most readers wait
+  // for the index themselves (recovery.ts): only a section still here after a moment asks.
   useEffect(() => {
-    if (open && wasClosed.current) retry.current?.();
+    const opened = open && wasClosed.current;
     if (open || closed) wasClosed.current = closed;
+    if (!opened) return;
+    const timer = setTimeout(() => retry.current?.(), 2_500);
+    return () => clearTimeout(timer);
   }, [open, closed]);
   const cause = t(reason === "credits" ? "indexUnavailableCredits" : reason === "busy" ? "indexUnavailableBusy" : "indexUnavailable");
   // Nothing a reader does opens the index: the button looks at it again, and says when it did.

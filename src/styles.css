@@ -3539,9 +3539,6 @@ main > .empty {
 .pool-activity {
   padding-top: 20px;
 }
-.pool-activity .panel {
-  border: 1px solid var(--line);
-}
 
 [dir="rtl"] .mono,
 [dir="rtl"] code,
@@ -4371,8 +4368,7 @@ main > .error-state,
 .detail-feed,
 .analytics-data,
 .code-panel,
-.raw-metadata,
-.pool-activity .panel {
+.raw-metadata {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);

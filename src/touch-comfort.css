@@ -1,6 +1,6 @@
 /* Finger-sized targets. Loaded last, so a page style cannot shrink them again. */
 
-/* Disclosure titles keep their native marker and centre their text in 44px. */
+/* Disclosure titles are 44px tall with their text in the middle. */
 .explorer-tools > summary,
 .api-rpc-methods > summary,
 #live > details > summary {

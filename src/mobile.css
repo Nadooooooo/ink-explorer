@@ -45,7 +45,6 @@ html { scroll-padding-block-start: 88px; }
      viewport. Explicit chart/table scrolling can still request animation. */
   html { scroll-behavior: auto; }
   .network-ribbon { font-size: 12px; }
-  .section-navigation { margin: 20px 0; }
   .section-navigation .tabs { display: none; }
   .section-picker {
     display: grid;
@@ -199,7 +198,7 @@ html { scroll-padding-block-start: 88px; }
   [dir="rtl"] .generic-row .generic-address > svg { transform: rotate(180deg); }
   .generic-row .activity-reference { grid-area: reference; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
   .generic-row .activity-reference > small { margin: 0; max-width: 50%; text-align: end; overflow-wrap: anywhere; }
-  .generic-row .activity-reference .text-link { font-size: 12px; color: var(--muted); }
+  .generic-row .activity-reference .text-link { font-size: 12px; }
 
   /* Pool pairs get their own row; monetary columns keep meaningful labels. */
   .pool-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 18px; gap: 12px; padding: 16px; }

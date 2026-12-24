@@ -137,7 +137,7 @@ function List({
       aria-busy={state.data === undefined && !state.error}
     >
       {!closed && <div className="table-toolbar explorer-list-toolbar">
-        <span>{state.data === undefined && !listError ? props.t("loadingRecords") : formatMessage(props.locale, "shown", { count: integer(visibleItems.length) })}</span>
+        <span>{pending ? props.t("loadingRecords") : listError && !visibleItems.length ? props.t("unavailable") : formatMessage(props.locale, "shown", { count: integer(visibleItems.length) })}</span>
         <button aria-label={props.t("exportPage")} title={props.t("exportPage")}
           className="text-link"
           disabled={!visibleItems.length}

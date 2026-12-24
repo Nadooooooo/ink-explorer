@@ -131,6 +131,10 @@ The shared tokens originate in `src/styles.css`; `redesign.css` and the visual-d
 - Panels: 20 px radius on desktop, 18 px in compact layouts.
 - Cards: 18 px radius on desktop, 16 px in compact layouts.
 - Controls: 10 px radius; shared minimum height of 36 px, then 44 px up to 760 px viewport width. Inline data links use at least 32 px height on phones; copy controls use 36 × 36 px. These comfort targets are distinct from the WCAG 2.2 AA 24 px minimum and its exceptions.
+- Folded blocks (`src/disclosures.css`) share one look: title in the link colour at 13 px, chevron at the end of the line, turned while open. The native triangle is never shown. A new `<details>` takes one of the classes listed there.
+- Sections of a record page: tabs from 1180 px, one native picker below. 14 px of air above and under them, whatever the section holds (`src/details.css`). A block page keeps its two short tabs at every width.
+- A closed source and a record that does not exist use the same message block: mark beside the title, message in the middle of its panel, neutral button.
+- Without the index, a page drops the rows and cards nobody can fill instead of showing "N/A" in them, and shows what our node knows in their place.
 - `src/touch-comfort.css` loads last: disclosure titles and table-toolbar actions are 44 px tall, transaction block links 32 px on phones, and data links 24 px on tablets. It pads links instead of changing their `display`, so truncation and wrapping survive.
 - No text is smaller than 12 px, at any width.
 - Cards of one row share the same padding. First or last cards must not keep a special one.

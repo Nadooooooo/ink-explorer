@@ -763,6 +763,20 @@ function SectionTabs({ value, items, indexOnly = [], onChange, inline = false }:
   </div>;
 }
 
+/** Title of a short preview on an overview, with the way to the full list in its own section. */
+function PreviewHead({ title, section, onOpen }: { title: string; section: string; onOpen: (section: string) => void }) {
+  const name = `${t("All")} · ${title}`;
+  return <div className="token-overview-head"><h2>{title}</h2><button type="button" aria-label={name} title={name} onClick={event => {
+    const url = new URL(location.href); url.searchParams.set("tab", section);
+    history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`); onOpen(section);
+    // This button leaves with the overview: from the keyboard, the focus goes on at the section that opened.
+    if (event.detail === 0) requestAnimationFrame(() => {
+      const tab = [...document.querySelectorAll<HTMLElement>(".section-navigation .tabs button.active,.section-picker select")].find(control => control.getClientRects().length);
+      tab?.focus();
+    });
+  }}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></button></div>;
+}
+
 function Metric({
   label,
   value,
@@ -1850,7 +1864,7 @@ function BlockDetail({ id, live }: { id: string; live: LiveData }) {
           </Definition>
           <Definition label={t("gasLimit")}>{num(block.gas_limit)}</Definition>
           <Definition label={t("baseFee")} wide>
-            {unit(block.base_fee_per_gas, " wei")}
+            {gasPrice({ wei: block.base_fee_per_gas })}
           </Definition>
           <Definition label={<span className="definition-label-with-info">{t("l2Fees")}{block.transaction_fees != null && <Info label={t("l2Fees")}>{t("blockFeesNote")}</Info>}</span>} wide>
             {block.transaction_fees != null ? exactEth(block.transaction_fees) : <span className="unread-value"><MissingValue locale={activeLocale}/><small>{t("blockFeesUnread")}</small></span>}
@@ -2372,9 +2386,9 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
           </>}
         </dl>{fromNode && <IndexGapNote contract={!!address?.is_contract && address.proxy_type !== "eip7702"} locale={activeLocale}/>}
         {fromNode && <section className="token-overview-activity address-overview-activity" aria-label={t("Token transfers")}>
-          <div className="token-overview-head"><h2>{t("Token transfers")}</h2><button type="button" aria-label={`${t("All")} · ${t("Token transfers")}`} title={`${t("All")} · ${t("Token transfers")}`} onClick={() => {const url=new URL(location.href);url.searchParams.set("tab","token-transfers");history.replaceState({},"",url.pathname+url.search+url.hash);selectTab("token-transfers");}}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></button></div>
+          <PreviewHead title={t("Token transfers")} section="token-transfers" onOpen={selectTab}/>
           <div className="table-shell address-activity token-preview-list" aria-busy={recent.pending}>
-            {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>{t("unavailable")}</Empty> : !recent.data?.items.length ? <Empty>{recentWindow ? tf("tokenWindowEmpty", { count: num(recentWindow.blocks) }) : t("noRecords")}</Empty> : recent.data.items.slice(0,5).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${item.log_index ?? index}`} item={item} type="token-transfers"/>)}
+            {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>{t("unavailable")}</Empty> : !recent.data?.items.length ? <Empty>{recentWindow ? tf("tokenWindowEmpty", { count: num(recentWindow.blocks) }) : t("noRecords")}</Empty> : recent.data.items.slice(0,5).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${index}`} item={item} type="token-transfers"/>)}
           </div>
         </section>}</>
       ) : tab === "history" ? (
@@ -2905,7 +2919,6 @@ function Tokens() {
     return {...snapshot,data:normalizeTokenDirectory(snapshot.data,network.chainId)};
   },[query]);
   const resource=useRankedSnapshot(reader),data=resource.data,error=resource.error?t(resource.error):"";
-  const marketValue=(value:unknown)=>resource.current?value:undefined;
   const apply = (next: TokenFilters) => { setFilters(next); pages.reset(); };
   // The order shown is the one the answer really has.
   const source = data?.source, sorts = source?.sorts ?? INDEX_TOKEN_SORTS, applied = source?.sort;
@@ -3013,7 +3026,8 @@ function TokenDetail({ id }: { id: string }) {
   const supply = amount(token.total_supply,token.decimals ?? 0);
   const scaledSupply=token.decimals==null ? undefined : scaled(token.total_supply,token.decimals);
   const shortSupply=profile.current && scaledSupply!=null && scaledSupply>=1000 && Number.isFinite(scaledSupply)
-    ? compact(scaledSupply) : amount(token.total_supply,token.decimals ?? 0,6);
+    // Past the last short name (T), "10,000,000,000,000,000T" helps nobody: 1E22 does, with the exact figure beside it.
+    ? scaledSupply>=1e15 ? localizedNumber(scaledSupply,{notation:"scientific",maximumFractionDigits:2}) : compact(scaledSupply) : amount(token.total_supply,token.decimals ?? 0,6);
   const marketValue=(value:unknown)=>profile.current?value:undefined;
   const collection=/^ERC-(721|1155|404)/.test(token.type||"");
   const fromNode=token._ink_source==="node",recentWindow=readBlockWindow((recent.data as AnyRow|undefined)?._ink_window);
@@ -3042,7 +3056,7 @@ function TokenDetail({ id }: { id: string }) {
         {(!isTestnet || token.exchange_rate != null) && <><Metric label={t("On-chain market cap")} value={<span title={tokenUsd(marketValue(tokenOnchainCap(token)), activeLocale)}><UsdValue value={marketValue(tokenOnchainCap(token))} locale={activeLocale} mode="cap"/></span>} help={<>{t(fromNode ? "tokenNodeSupply" : "Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}<br/><br/>{t("Circulating market cap reported by the token price source.")}<br/><UsdValue value={marketValue(token.circulating_market_cap)} locale={activeLocale}/><br/>{t("This market cap may include other networks.")}</>}/>
         <Metric label={t("Market volume · 24h")} value={<span title={tokenUsd(marketValue(token.volume_24h), activeLocale)}><UsdValue value={marketValue(token.volume_24h)} locale={activeLocale} mode="cap"/></span>} help={t(fromNode ? "tokenNodeVolume" : "Trading volume reported by the token price source across its tracked markets. This is not the value transferred on Ink.")}/></>}</>}
       </section>}{(!holdersKnown || !transfersKnown) && <p className="node-scope token-index-gap" role="note"><span>{t("tokenTotalsGap")}</span></p>}<section className="token-overview-activity" aria-label={t("Token transfers")}>
-        <div className="token-overview-head"><h2>{t("Token transfers")}</h2><button type="button" aria-label={`${t("All")} · ${t("Token transfers")}`} title={`${t("All")} · ${t("Token transfers")}`} onClick={() => {const url=new URL(location.href);url.searchParams.set("tab","transfers");history.replaceState({},"",url.pathname+url.search+url.hash);setTab("transfers");}}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></button></div>
+        <PreviewHead title={t("Token transfers")} section="transfers" onOpen={setTab}/>
         <div className="table-shell address-activity token-activity token-preview-list" aria-busy={recent.pending}>
           {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>{t("unavailable")}</Empty> : !recent.data?.items.length ? <Empty>{recentWindow ? tf("tokenWindowEmpty", { count: num(recentWindow.blocks) }) : t("noRecords")}</Empty> : recent.data.items.slice(0,3).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${index}`} item={item} type="token transfer" tokenContext={id}/>)}
         </div>
@@ -3419,7 +3433,7 @@ function Pools() {
             <SlidersHorizontal />
             <span>
               {activeFilters
-                ? `${activeFilters} ${t("filtersActive")}`
+                ? tf("filtersActive", { count: num(activeFilters) })
                 : t("allMarkets")}
             </span>
             <button disabled={!activeFilters && sortBy === "volume" && order === "desc"} onClick={resetFilters}>
@@ -3641,7 +3655,9 @@ function PoolDetail({ id }: { id: string }) {
   const contractReader=useMemo(()=>contractAddress
     ? (signal:AbortSignal)=>readPoolContract(contractAddress,signal) : undefined,[contractAddress]);
   const contract=useCurrentSnapshot(contractReader);
-  const address=contract.data?.address,counters=contract.data?.counters,transactions=contract.data?.transactions;
+  const address=contract.data?.address,counters=contract.data?.counters,activity=contract.data?.activity;
+  // Totals, verification and reputation are recorded by the index alone: without it, they take no place on the page.
+  const fromNode=!!contract.data?.fromNode,activityWindow=readBlockWindow(activity?._ink_window);
   const marketMoney=(value:unknown)=>market.current && value!=null ? money(value) : isReading(market) ? <PendingValue/> : "N/A";
   const contractGap=(small=false)=>isReading(contract) ? <PendingValue small={small}/> : "N/A";
   useDocumentName(pool?.base_token_symbol && pool.quote_token_symbol && `${pool.base_token_symbol} / ${pool.quote_token_symbol}`);
@@ -3686,7 +3702,7 @@ function PoolDetail({ id }: { id: string }) {
           value={market.current ? <bdi dir="ltr">{poolFee(pool)}</bdi> : isReading(market) ? <PendingValue/> : "N/A"}
           note={[pool.fee_dynamic && Number(pool.fee) > 0 && t("Dynamic fee, last value"), pool.dex?.name].filter(Boolean).join(" · ")}
         />
-        {contractAddress && <Metric
+        {contractAddress && !(fromNode && counters?.transactions_count==null) && <Metric
           label={t("transactions")}
           value={contract.current && counters?.transactions_count!=null ? compact(counters.transactions_count) : contractGap()}
           note={isReading(contract) ? <PendingValue small/> : tf("{count} token transfers", { count: contract.current && counters?.token_transfers_count!=null ? compact(counters.token_transfers_count) : "N/A" })}
@@ -3739,18 +3755,22 @@ function PoolDetail({ id }: { id: string }) {
               address?.name || t("Automated market maker")}
           </h2>
           <dl>
-            <div>
+            {!(fromNode && address?.is_verified==null) && <div>
               <dt>{t("verified")}</dt>
               <dd>{!contract.current ? contractGap(true) : typeof address?.is_verified!=="boolean" ? "N/A" : address.is_verified ? t("Yes") : t("No")}</dd>
-            </div>
-            <div>
+            </div>}
+            {!(fromNode && !address?.proxy_type) && <div>
               <dt>{t("proxyType")}</dt>
               <dd>{contract.current ? proxyLabel(address?.proxy_type) : contractGap(true)}</dd>
-            </div>
-            <div>
+            </div>}
+            {fromNode && !!address?.code_size && <div>
+              <dt>{t("addressCodeSize")}</dt>
+              <dd>{contract.current ? bytes(address.code_size) : contractGap(true)}</dd>
+            </div>}
+            {!(fromNode && address?.reputation==null) && <div>
               <dt>{t("reputation")}</dt>
               <dd>{contract.current ? address?.reputation === "ok" ? t("No warning") : address?.reputation || "N/A" : contractGap(true)}</dd>
-            </div>
+            </div>}
             <div>
               <dt>{t("dex")}</dt>
               <dd>{pool.dex?.name || "—"}</dd>
@@ -3759,15 +3779,14 @@ function PoolDetail({ id }: { id: string }) {
         </article>}
       </section>
       {contractAddress && <section className="live-section pool-activity">
-        <SectionTitle eyebrow={t("POOL TRANSACTIONS")} title={t("latestActivity")} />
-        <div className="panel">
-          {!contract.current ? <div className="empty-state" role="status">{isReading(contract) ? t("loadingRecords") : t("unavailable")}</div> : transactions?.items?.length ? (
-            transactions.items
-              .slice(0, 10)
-              .map((tx: any) => <TxRow locale={activeLocale} key={tx.hash} tx={tx} />)
-          ) : (
-            <Empty />
-          )}
+        <div className="token-overview-head"><h2>{t(fromNode ? "Token transfers" : "latestActivity")}</h2>
+          <ExplorerLink to={`/address/${contractAddress}?tab=${fromNode ? "token-transfers" : "transactions"}`} aria-label={`${t("All")} · ${t(fromNode ? "Token transfers" : "latestActivity")}`}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></ExplorerLink></div>
+        <div className="table-shell address-activity" aria-busy={contract.pending}>
+          {!contract.current ? isReading(contract) ? <Loading/> : <Empty>{t("unavailable")}</Empty>
+            : !activity?.items.length ? <Empty>{activityWindow ? tf("tokenWindowEmpty", { count: num(activityWindow.blocks) }) : t("noRecords")}</Empty>
+            : activity.items.slice(0, 10).map((item: AnyRow, index: number) => fromNode
+              ? <GenericActivity key={`${item.transaction_hash}:${item.log_index}:${index}`} item={item} type="token transfer"/>
+              : <TxRow locale={activeLocale} key={item.hash} tx={item}/>)}
         </div>
       </section>}
       {!contractAddress && <section className="methodology pool-identifier-note"><span>{t("poolIdentifier")}</span><p>{t("poolContractUnavailable")}</p></section>}

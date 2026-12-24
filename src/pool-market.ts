@@ -44,19 +44,22 @@ export async function readPoolMarket(id:string,signal:AbortSignal) {
 }
 
 export async function readPoolContract(address:string,signal:AbortSignal) {
-  const [account,counters,transactions]=await Promise.all([
+  const [account,counters]=await Promise.all([
     readCurrentJson(`/explorer/addresses/${address}`,signal),
     readCurrentJson(`/explorer/addresses/${address}/counters`,signal),
-    readCurrentJson(`/explorer/addresses/${address}/transactions`,signal),
   ]);
   if(!object(account.data)||typeof account.data.hash!=='string'||account.data.hash.toLowerCase()!==address.toLowerCase()
-    ||!object(counters.data)||!object(transactions.data)||!Array.isArray(transactions.data.items))
+    ||!object(counters.data))
     throw new Error('invalidApiResponse');
+  // While the index is closed our node answers: it knows the pool's latest token transfers, not its transactions.
+  const fromNode=account.data._ink_source==='node';
+  const activity=await readCurrentJson(`/explorer/addresses/${address}/${fromNode?'token-transfers':'transactions'}`,signal);
+  if(!object(activity.data)||!Array.isArray(activity.data.items))throw new Error('invalidApiResponse');
   const counts={...counters.data};
   for(const field of ['transactions_count','token_transfers_count']){
     const number=statisticNumber(counts[field]);
     if(number===null||!Number.isInteger(number))counts[field]=null;
   }
-  return{data:{address:account.data,counters:counts,transactions:transactions.data},
-    expiresAt:Math.min(account.expiresAt,counters.expiresAt,transactions.expiresAt)};
+  return{data:{address:account.data,counters:counts,activity:activity.data,fromNode},
+    expiresAt:Math.min(account.expiresAt,counters.expiresAt,activity.expiresAt)};
 }

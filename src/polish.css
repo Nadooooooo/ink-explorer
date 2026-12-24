@@ -164,9 +164,10 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
 .stats-counters article > strong > span { white-space:nowrap; }
 .stats-counters article > strong > small { font-size:12px; font-weight:400; color:var(--muted); letter-spacing:0; }
 .stats-counters .featured-counter { background:var(--surface-panel); border-color:var(--accent-border); }
-.stats-counters .featured-counter > strong { color:var(--purple-deep); }
+.stats-counters .info-symbol { color:var(--purple); }
 .stats-filter-bar { padding:16px; border:1px solid var(--line); border-radius:18px; background:var(--surface-panel); }
 .stats-filter-bar input,.stats-filter-bar select { background:var(--surface-field); border-color:transparent; }
+.stats-filter-bar select { border:1px solid var(--field-border); }
 .stats-categories { padding:8px; background:var(--surface-panel); border:1px solid var(--line); border-radius:18px; }
 .stats-categories button { font-size:13px; }
 .stats-categories button.active { font-weight:650; }
@@ -286,7 +287,7 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
 .mobile-drawer { background:var(--paper); border-inline-end:1px solid var(--accent-border); }
 .drawer-heading { padding:8px 8px 20px; border-bottom:1px solid var(--line); margin-bottom:18px; }
 .drawer-links :is(button,a.explorer-link) { min-height:56px; font-size:15px; gap:14px; }
-.drawer-category > svg:first-child { width:26px; height:26px; }
+.drawer-links :is(button,a.explorer-link) > svg:first-child { width:24px; height:24px; flex:none; }
 .drawer-links .active svg { color:var(--purple-deep); }
 .drawer-back { background:var(--accent-wash); font-weight:600; }
 .drawer-preferences { border-top:1px solid var(--line); margin-top:24px; padding:18px 8px 0; align-items:center; }
@@ -495,7 +496,6 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
 /* Detail pages give each transaction the width of the ledger, and keep the
    two block destinations visible without a second mobile menu. */
 .block-detail-layout { grid-template-columns:minmax(0,1fr); padding-top:0; align-items:start; }
-.inline-section-navigation { margin:14px 0; }
 .inline-section-navigation .section-picker { display:none; }
 .inline-section-navigation .tabs { display:flex; flex-wrap:wrap; margin:0; gap:4px; border:0; }
 .inline-section-navigation .tabs button { flex:0 1 auto; min-height:44px; padding:10px 16px; border-radius:12px; font-size:13px; }
@@ -581,6 +581,9 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
 .token-subtitle { display:flex; gap:8px; flex-wrap:wrap; color:var(--muted); font-size:12px; }
 .token-subtitle > span:last-child { color:var(--ink); padding:2px 6px; border-radius:5px; background:var(--surface-selected); }
 .token-detail-header .token-price { text-align:end; }
+/* The mark, not its touch area, ends on the edge of the price under it. */
+.token-detail-header .token-price .info-disclosure { margin-block:-14px; margin-inline-end:-7px; }
+@media (max-width:760px), (pointer:coarse) { .token-detail-header .token-price .info-disclosure { margin-inline-end:-13px; } }
 .token-detail-header .token-price > span { font-family:inherit; letter-spacing:0; text-transform:none; font-size:12px; }
 .token-detail-header .token-price strong { font-size:25px; margin-top:4px; }
 .token-contract-id { grid-column:1 / -1; min-width:0; }
@@ -592,9 +595,9 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
 .address-overview-activity { margin-top:24px; }
 .token-overview-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
 .token-overview-head h2 { margin:0; font-size:19px; line-height:1.3; letter-spacing:-.3px; }
-.token-overview-head button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:8px 12px; border:1px solid var(--accent-border); border-radius:12px; background:var(--accent-wash); color:var(--purple-deep); font:600 13px var(--font-ui); cursor:pointer; }
-.token-overview-head button:hover { background:var(--surface-selected); }
-.token-overview-head button:focus-visible { outline:2px solid var(--focus-color); outline-offset:2px; }
+.token-overview-head :is(button, a.explorer-link) { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:8px 12px; border:1px solid var(--accent-border); border-radius:12px; background:var(--accent-wash); color:var(--purple-deep); font:600 13px var(--font-ui); cursor:pointer; }
+.token-overview-head :is(button, a.explorer-link):hover { background:var(--surface-selected); }
+.token-overview-head :is(button, a.explorer-link):focus-visible { outline:2px solid var(--focus-color); outline-offset:2px; }
 .token-preview-list.token-activity { margin-top:0; }
 .token-summary.address-summary .metric { padding:16px; }
 .token-summary .metric > strong { font-size:24px; white-space:normal; overflow:visible; text-overflow:clip; line-height:1.35; }
@@ -660,6 +663,7 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
 .generic-row .activity-amount > span { display:block; font-size:12px; color:var(--muted); font-weight:400; }
 .transfer-nfts { display:grid; gap:6px; text-align:start; }
 .transfer-nft { display:flex; align-items:center; gap:8px; min-width:0; }
+@media (min-width:761px) { .generic-row .activity-amount .transfer-nft { justify-content:flex-end; } }
 .transfer-nft .nft-thumbnail { width:32px; height:32px; flex:0 0 32px; }
 .transfer-nft .nft-transfer-id { min-width:0; font-size:13px; overflow-wrap:anywhere; }
 .transfer-nft-quantity { margin-inline-start:auto; font-size:12px; font-weight:500; max-width:50%; overflow-wrap:anywhere; }
