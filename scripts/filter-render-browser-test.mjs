@@ -2,6 +2,7 @@
 // in one record must never replace the page with an error.
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
+import {indexClosed} from './index-closed.mjs';
 
 const base=process.env.BASE_URL||'http://127.0.0.1:4297';
 const activity=['','COIN_TRANSFER','CONTRACT_INTERACTION','CONTRACT_CREATION','ERC-20','ERC-721','ERC-1155'];
@@ -11,6 +12,9 @@ const paths=['','/testnet'].flatMap(prefix=>[
   ...['','ERC-20','ERC-721','ERC-1155'].map(type=>`${prefix}/tokens${type&&`?type=${type}`}`),
   `${prefix}/blocks`,`${prefix}/blocks?type=reorg`,`${prefix}/contracts`,
 ]);
+// A list that is the index's says so while the index is closed. That is a stated condition, counted apart;
+// said while the index answers, it is a failure.
+const closed={'':await indexClosed(base),'/testnet':await indexClosed(base+'/testnet')};
 let failed=0;
 for(const [engine,launcher] of Object.entries({chromium,firefox,webkit})){
   if(process.env.ENGINE&&process.env.ENGINE!==engine)continue;
@@ -23,10 +27,11 @@ for(const [engine,launcher] of Object.entries({chromium,firefox,webkit})){
       // The answer is known once a row, an empty list, a note or a refusal is drawn.
       const state=await page.waitForFunction(()=>{
         const main=document.querySelector('main'),rows=[...main.querySelectorAll('.tx-row,.block-row,.generic-row,.token-row,.contract-card,tbody tr')].filter(row=>!row.closest('[aria-hidden="true"]')&&!/placeholder|skeleton/.test(row.className));
-        return rows.length?`rows ${rows.length}`:main.querySelector('.error-state,.resource-error')?'refused':main.querySelector('.empty,.filtered-semantic-note')?'empty':null;
+        return rows.length?`rows ${rows.length}`:main.querySelector('.error-state.index-closed')?'closed':main.querySelector('.error-state,.resource-error')?'refused':main.querySelector('.empty,.filtered-semantic-note')?'empty':null;
       },null,{timeout:45000}).then(handle=>handle.jsonValue());
       assert.deepEqual(crashes,[]);
       assert.notEqual(state,'refused','the page shows a refusal');
+      assert.ok(state!=='closed'||closed[path.startsWith('/testnet')?'/testnet':''],'the page says the index is closed while it answers');
       counts[state.split(' ')[0]]=(counts[state.split(' ')[0]]||0)+1;
       if(process.env.VERBOSE)console.log(engine,path,state);
     }catch(error){failed++;console.log(JSON.stringify({engine,path,passed:false,crashes,error:error.message.split('\n')[0]}));}
