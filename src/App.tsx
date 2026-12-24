@@ -47,7 +47,6 @@ import {
   TriangleAlert,
   ArrowUp,
   ArrowUpRight,
-  BarChart3,
   Blocks,
   Box,
   Check,
@@ -73,7 +72,7 @@ import {
   X,
   Zap,
   Layers3,
-  TerminalSquare,
+  Unplug,
   Download,
   RefreshCw,
   Droplets,
@@ -113,16 +112,20 @@ import { TokenMark } from "./TokenMark";
 import { CursorPagination, useCursorPages } from "./CursorPagination";
 import { TransferNfts } from "./TransferNfts";
 import { transferNfts } from "./transfer-data";
-import { TOKEN_STANDARDS, INDEX_TOKEN_SORTS, readBlockWindow as readTokenWindow, readTokenFilters, tokenCursorQuery, tokenListQuery, tokenOnchainCap, tokenFiatValue, tokenUsd, normalizeTokenProfile, normalizeTokenDirectory, normalizeTokenHolders, type TokenFilters, type BlockWindow } from "./token-data";
+import { TOKEN_STANDARDS, INDEX_TOKEN_SORTS, readTokenFilters, tokenColumns, tokenSupply, tokenHasNoMarket, tokensArePriced, tokenCursorQuery, tokenListQuery, tokenOnchainCap, tokenFiatValue, tokenUsd, normalizeTokenProfile, normalizeTokenDirectory, normalizeTokenHolders, type TokenFilters } from "./token-data";
 import {UsdValue} from "./UsdValue";
 import {isReading,MissingValue,PendingValue as PendingMark,ReadingContext} from "./Reading";
 import { logoUrl, thumbnailUrl } from "./media";
 import {useNftArtwork,nftArtwork} from "./useNftArtwork";
 import {NftMedia} from "./NftMedia";
 import { CopyableValue } from "./CopyableValue";
+import { MethodLabel } from "./MethodLabel";
+import { isSelector, methodSignature } from "./method-names";
+import { indexClosed, useDataSources } from "./data-sources";
 import { canonicalDocumentOrigin, parseExplorerPath, updatePageMetadata, usesExplorerTools } from "./page-seo";
 import { explorerPageMetadata } from "./page-metadata";
-import { setPageTitle, tokenTitle, useDocumentName } from "./document-name";
+import { addressTitle, setPageTitle, tokenTitle, useDocumentName } from "./document-name";
+import { shorten } from "./record-title";
 import { ExplorerDirectory } from "./ExplorerDirectory";
 import Apps from "./Apps";
 import Statistics from "./Statistics";
@@ -135,7 +138,7 @@ import { isEcosystemAppId } from "./ink-ecosystem-route";
 import { isEcosystemPath, loadEcosystem } from "./ecosystem-catalogue";
 import { resolveSearchDestination, searchResultDestination, searchResultTitle, searchCursorQuery } from "./search";
 import { followIndex, stillIndexing } from "./index-progress";
-import { BlockWindowNote, HoldingScopeNote, IndexGapNote, readBlockWindow, readHoldingScope } from "./NodeScope";
+import { BlockWindowNote, HoldingScopeNote, IndexGapNote, ListScopeNote, NodeLists, readBlockWindow, readHoldingScope } from "./NodeScope";
 import { poolContractAddress } from "./pool-identity";
 import { PageBoundary } from "./PageBoundary";
 import { pageFrom, prepareOnIntent, preparePage, prepareTabs } from "./page-files";
@@ -160,7 +163,10 @@ import type { ExplorerPageProps } from "./ExplorerPageShell";
 
 const canonicalOrigin = canonicalDocumentOrigin(document, location.href);
 const forceNoindex = document.documentElement.dataset.robotsPolicy === "noindex";
+// The server said that the record of this address does not exist: this page alone stays out of search engines.
+const missingRecordPath = document.documentElement.dataset.robotsPolicy === "missing-record" ? location.pathname : undefined;
 
+const WRAPPED_ETHER = "0x4200000000000000000000000000000000000006";
 type AnyRow = Record<string, any>;
 type View = { name: string; id?: string; tokenId?: string; query?: string };
 type LiveData = {
@@ -317,7 +323,7 @@ function short(value?: string, left = 7, right = 5) {
     ? value
     : `${value.slice(0, left)}…${value.slice(-right)}`;
 }
-const proxyNames: Record<string, string> = { eip1967: "EIP-1967", eip1822: "EIP-1822", eip1967_beacon: "EIP-1967 beacon", eip1167: "EIP-1167", eip930: "EIP-930", eip7702: "EIP-7702", eip2535: "EIP-2535", clone_with_immutable_arguments: "Clone with immutable arguments", master_copy: "Safe proxy", basic_implementation: "Implementation getter", basic_get_implementation: "Implementation getter", comptroller: "Comptroller", resolved_delegate_proxy: "Resolved delegate proxy", unknown: "" };
+const proxyNames: Record<string, string> = { eip1967: "EIP-1967", eip1822: "EIP-1822", eip1967_beacon: "EIP-1967 beacon", eip1967_oz: "OpenZeppelin", eip1167: "EIP-1167", eip930: "EIP-930", eip7702: "EIP-7702", eip2535: "EIP-2535", clone_with_immutable_arguments: "Clone with immutable arguments", master_copy: "Safe proxy", basic_implementation: "Implementation getter", basic_get_implementation: "Implementation getter", comptroller: "Comptroller", resolved_delegate_proxy: "Resolved delegate proxy", unknown: "" };
 const proxyLabel = (type?: string | null) => type ? proxyNames[type] || (type === "unknown" ? t("Unknown") : type.replaceAll("_", " ")) : t("None");
 const tokenSymbol = (token: AnyRow) => token.symbol || token.name || (token.address_hash ? short(token.address_hash) : "");
 function poolFee(pool: AnyRow) {
@@ -728,12 +734,16 @@ function Empty({ children }: { children?: ReactNode }) {
 
 // A native section picker exposes every destination on narrow screens, without
 // requiring users to discover a horizontally scrolled row of hidden tabs.
-function SectionTabs({ value, items, onChange, inline = false }: {
+function SectionTabs({ value, items, indexOnly = [], onChange, inline = false }: {
   value: string;
   items: [string, string][];
+  /** Sections only the index can fill: marked while it is closed, so that nobody opens one to learn it. */
+  indexOnly?: string[];
   onChange: (value: string) => void;
   inline?: boolean;
 }) {
+  const closed = indexClosed(useDataSources(`${API}/sources`));
+  const waits = (key: string) => closed && indexOnly.includes(key);
   const choose = (next: string) => {
     const url = new URL(location.href); url.searchParams.set("tab", next);
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`); onChange(next);
@@ -742,14 +752,29 @@ function SectionTabs({ value, items, onChange, inline = false }: {
     <label className="section-picker">
       <span>{t("pageSection")}</span>
       <select value={value} onChange={event => choose(event.target.value)}>
-        {items.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        {items.map(([key, label]) => <option key={key} value={key}>{waits(key) ? `${label} · ${t("tabUnavailable")}` : label}</option>)}
       </select>
     </label>
     <div className="tabs" role="group" aria-label={t("pageSection")}>
-      {items.map(([key, label]) => <button key={key} className={value === key ? "active" : ""}
-        aria-pressed={value === key} onClick={() => choose(key)}>{label}</button>)}
+      {items.map(([key, label]) => <button key={key} className={cx(value === key && "active", waits(key) && "tab-unavailable")}
+        title={waits(key) ? t("tabUnavailableHint") : undefined}
+        aria-pressed={value === key} onClick={() => choose(key)}>{label}{waits(key) && <><Unplug size={14} aria-hidden="true"/><span className="sr-only"> · {t("tabUnavailable")}</span></>}</button>)}
     </div>
   </div>;
+}
+
+/** Title of a short preview on an overview, with the way to the full list in its own section. */
+function PreviewHead({ title, section, onOpen }: { title: string; section: string; onOpen: (section: string) => void }) {
+  const name = `${t("All")} · ${title}`;
+  return <div className="token-overview-head"><h2>{title}</h2><button type="button" aria-label={name} title={name} onClick={event => {
+    const url = new URL(location.href); url.searchParams.set("tab", section);
+    history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`); onOpen(section);
+    // This button leaves with the overview: from the keyboard, the focus goes on at the section that opened.
+    if (event.detail === 0) requestAnimationFrame(() => {
+      const tab = [...document.querySelectorAll<HTMLElement>(".section-navigation .tabs button.active,.section-picker select")].find(control => control.getClientRects().length);
+      tab?.focus();
+    });
+  }}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></button></div>;
 }
 
 function Metric({
@@ -1049,9 +1074,10 @@ function Sparkline({
   </div>;
 }
 
-function StatusPill({ ok, children }: { ok: boolean; children: ReactNode }) {
+/** `null`: neither a success nor a failure is known. */
+function StatusPill({ ok, children }: { ok: boolean | null; children: ReactNode }) {
   return (
-    <span className={cx("status", ok ? "ok" : "bad")}>
+    <span className={cx("status", ok === null ? "idle" : ok ? "ok" : "bad")}>
       <i />
       {children}
     </span>
@@ -1059,10 +1085,7 @@ function StatusPill({ ok, children }: { ok: boolean; children: ReactNode }) {
 }
 
 function Method({ tx }: { tx: AnyRow }) {
-  const type = tx.method || tx.transaction_types?.[0] || "transfer";
-  // Four raw bytes are not a name: they look different, and the hint says what they are.
-  if (/^0x[\da-f]{8}$/i.test(type)) return <span className="method method-selector" title={tf("methodSelector", { selector: type })}>{type}</span>;
-  return <span className="method" title={String(type).replaceAll("_", " ")}>{String(type).replaceAll("_", " ")}</span>;
+  return <MethodLabel value={String(tx.method || tx.transaction_types?.[0] || "transfer")} locale={activeLocale}/>;
 }
 
 function UtilizationGauge({ value }: { value?: number | null }) {
@@ -1336,7 +1359,8 @@ function HomeData({ data, live, overview, counters }: {
 
 function HomeFeedState({ resource }: { resource: ReturnType<typeof useHomeResource> }) {
   return <div className="home-feed-state">
-    {resource.error ? <ErrorState error={resource.error} onRetry={resource.retry}/> : resource.pending ? <Loading/> : <Empty/>}
+    {/* A chain is never without blocks: an answer that has none means our node was silent. */}
+    {resource.pending && !resource.error ? <Loading/> : <ErrorState error={resource.error || "nodeUnavailable"} onRetry={resource.retry}/>}
   </div>;
 }
 
@@ -1453,7 +1477,7 @@ function SearchResults({ query }: { query: string }) {
     <>
       <PageIntro
         eyebrow={t("search").toUpperCase()}
-        title={query ? tf("resultsFor", { query }) : t("search")}
+        title={query ? tf("resultsFor", { query: shorten(query, 80) }) : t("search")}
         text={t("searchDescription")}
       >
 
@@ -1491,7 +1515,7 @@ function SearchResults({ query }: { query: string }) {
             );
           })
         ) : (
-          <Empty>{t(data._ink_scope === "known" ? "noKnownSearchResults" : "noSearchResults")}</Empty>
+          <Empty>{t(!query ? "searchPrompt" : data._ink_scope === "known" ? "noKnownSearchResults" : "noSearchResults")}</Empty>
         )}
       </div>
       {data?._ink_scope === "known" && <p className="page-summary search-scope" role="note">{t("searchKnownNames")}</p>}
@@ -1594,14 +1618,14 @@ function LedgerList({
       {type === "blocks" && <div className="ledger-filters"><label><span className="block-type-label">{t("Block type")}</span><select aria-label={t("Block type")} value={blockKind} onChange={e => {setBlockKind(e.target.value);setParams("");setHistory([]);setReading(false);setAnchor(undefined);const u=new URL(location.href);if(e.target.value === "block")u.searchParams.delete("type");else u.searchParams.set("type",e.target.value);window.history.replaceState({},"",u.pathname+u.search);}}><option value="block">{t("Canonical blocks")}</option><option value="reorg">{t("Forked blocks")}</option></select></label>{blockKind === "reorg" && <span className="block-kind-help"><TriangleAlert size={18} className="reorg-icon" aria-hidden="true"/><Info label={t("Forked blocks")}>{t("Blocks replaced by another canonical branch. Their transactions may be included again in a different block.")}</Info></span>}</div>}
       {type === "transactions" && mode === "filtered" ? <Suspense fallback={<Loading />}><FilteredActivity key={filterRevision} filters={filters.filters} status={filters.status} locale={activeLocale} columns={<LedgerColumns expanded/>} renderRow={item => <TxRow locale={activeLocale} tx={item} columnsView/>}/></Suspense> : <>
       <div className="table-shell" onPointerDownCapture={e=>{if(e.pointerType==="touch"||e.pointerType==="pen"){setReading(true);if(!params && !reading)setAnchor(Number(live?.block?.height));}}} onPointerEnter={e=>{if(e.pointerType!=="touch"){setReading(true);if(!params && !reading)setAnchor(Number(live?.block?.height));}}} onPointerLeave={e=>{if(e.pointerType==="mouse"&&!e.currentTarget.contains(document.activeElement))setReading(false);}} onFocusCapture={e=>{if((e.target as HTMLElement).closest(".new-rows-button"))return;setReading(true);if(!params && !reading)setAnchor(Number(live?.block?.height));}} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setReading(false);}}>
-        <div className={`table-toolbar ledger-main-toolbar${indexedUpdate?' has-update':''}${liveUnavailable?' has-unavailable':''}`}>
+        {!isIndexUnavailable(error,t) && <div className={`table-toolbar ledger-main-toolbar${indexedUpdate?' has-update':''}${liveUnavailable?' has-unavailable':''}`}>
           <span className="ledger-toolbar-count"><span className="ledger-toolbar-count-full">{rowCountLabel}</span><span className="ledger-toolbar-count-compact" aria-hidden="true">{error?'—':data?rowCount:'…'}</span></span>
           <span className="indexed-update-slot">{indexedUpdate && <button className="new-rows-button indexed-update-button" title={t("Show updates")} onClick={()=>{feed.accept();setHistory([]);setParams("");setAnchor(undefined);setReading(false);}}><ArrowUp size={18} aria-hidden="true"/><span className="sr-only">{t("Show updates")}</span></button>}</span>
           <button className="text-link ledger-toolbar-export" aria-label={t("exportPage")} title={t("exportPage")} disabled={!data?.items?.length} onClick={() => downloadCsv(`ink-${network.chainId}-${endpoint}.csv`, type === "blocks" ? ["height","hash","timestamp","transactions","gas_used","gas_limit","fees_wei"] : ["transaction_hash","timestamp","block","from","to","value_base_units","asset","token_contract","fee_wei"], (data?.items || []).map((item: AnyRow) => type === "blocks" ? [item.height,item.hash,item.timestamp,item.transactions_count,item.gas_used,item.gas_limit,item.transaction_fees] : [item.hash || item.transaction_hash,item.timestamp,item.block_number,addressOf(item.from),addressOf(item.to || item.created_contract),item.total?.value ?? item.value,item.token?.symbol || "ETH",item.token?.address_hash,item.fee?.value]))}><Download size={16} aria-hidden="true" /><span>CSV</span></button>
           <LedgerPager pending={pending} newest={!pending && Boolean(params)} previous={!pending && history.length>0} older={!pending && Boolean(next) && !error} t={t}
             onNewest={newestPage} onPrevious={previousPage} onOlder={olderPage}/>
           {liveUnavailable && <UpdatesUnavailable t={t}/>}
-        </div>
+        </div>}
         {feed.indexError && !!data?.items.length && <aside className="ledger-history-notice" role="status">
           <Info label={t("ledgerHistoryUnavailable")} showLabel>{t("ledgerHistoryHelp")}</Info>
           <button type="button" onClick={retry} disabled={feed.indexPending} aria-busy={feed.indexPending} aria-label={t(feed.indexPending ? "loadingRecords" : "retry")} title={t(feed.indexPending ? "loadingRecords" : "retry")}><RefreshCw size={18} aria-hidden="true"/></button>
@@ -1840,10 +1864,10 @@ function BlockDetail({ id, live }: { id: string; live: LiveData }) {
           </Definition>
           <Definition label={t("gasLimit")}>{num(block.gas_limit)}</Definition>
           <Definition label={t("baseFee")} wide>
-            {unit(block.base_fee_per_gas, " wei")}
+            {gasPrice({ wei: block.base_fee_per_gas })}
           </Definition>
-          <Definition label={<span className="definition-label-with-info">{t("l2Fees")}<Info label={t("l2Fees")}>{t(block.transaction_fees != null ? "blockFeesNote" : "blockFeesUnread")}</Info></span>} wide>
-            {block.transaction_fees != null ? exactEth(block.transaction_fees) : "N/A"}
+          <Definition label={<span className="definition-label-with-info">{t("l2Fees")}{block.transaction_fees != null && <Info label={t("l2Fees")}>{t("blockFeesNote")}</Info>}</span>} wide>
+            {block.transaction_fees != null ? exactEth(block.transaction_fees) : <span className="unread-value"><MissingValue locale={activeLocale}/><small>{t("blockFeesUnread")}</small></span>}
           </Definition>
           <Definition label={t("Beneficiary")} wide>
             <span className="flow-party detail-party"><EntityMark address={miner} entity={typeof block.miner === "object" ? block.miner : undefined}/><Copyable value={miner} display={labelOf(block.miner) || short(miner)} link={miner ? `/address/${miner}` : undefined}/></span>
@@ -1960,8 +1984,15 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
       if (request === relatedRequest.current) setLoadingMore(false);
     }
   };
+  // The receipt holds the result and every fee: without it they are missing, not zero.
+  const unread = tx._ink_receipt === "unavailable" && tx.status == null && !replaced && !checking;
+  const known = (value: unknown, shown: ReactNode) => value == null ? <MissingValue locale={activeLocale}/> : shown;
   const from = addressOf(tx.from),
     to = addressOf(tx.to || tx.created_contract);
+  // The four bytes that name the function, whatever name stands for them.
+  const called = String(tx.raw_input || tx.method || "").slice(0, 10), selector = tx.to && isSelector(called) ? called : undefined;
+  const calledName = tx.decoded_input?.method_call || methodSignature(selector) || !isSelector(tx.method) && tx.method;
+  const selectorCopy = selector && <span title={calledName ? undefined : tf("methodSelectorUnknown", { selector })}><Copyable value={selector} display={selector}/></span>;
   return (
     <>
       <DetailHeader
@@ -1970,14 +2001,14 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
         identifier={false}
         className="transaction-detail-header"
         status={
-          <StatusPill ok={state === "success" || state === "confirmed"}>
+          <StatusPill ok={unread ? null : state === "success" || state === "confirmed"}>
             {t(state === "pending" ? "Pending" : state)}
           </StatusPill>
         }
       />
       {replaced && <p className="notice transaction-follow-notice" role="status">{t("transactionReorganized")}</p>}
       {checking && !replaced && <p className="notice transaction-follow-notice" role="status">{t("transactionInclusionChecking")}</p>}
-      {tx._ink_receipt === "unavailable" && tx.status == null && !replaced && !checking && <p className="notice transaction-follow-notice" role="status">{t("receiptUnavailable")}</p>}
+      {unread && <p className="notice transaction-follow-notice" role="status">{t("receiptUnavailable")}</p>}
       {error && <p className="notice transaction-follow-notice" role="status">{t("transactionRefreshUnavailable")} <button className="text-link" onClick={retry}>{t("retry")}</button></p>}
       <SectionTabs value={tab} onChange={setTab} items={[
         ["overview", t("overview")], ["transfers", t("transfers")],
@@ -1985,7 +2016,7 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
         ["internal", t("internal")], ["logs", t("logs")],
         ["state", t("stateChanges")], ["trace", t("rawTrace")],
         ["input", t("inputData")], ["l2", t("l2Fees")],
-      ]} />
+      ]} indexOnly={["internal", "state", "trace"]} />
       {tab === "userops" && <Suspense fallback={<Loading />}><UserOperationsList {...explorerProps("userops", id)} transactionHash={id} /></Suspense>}
       {tab === "flows" && <Suspense fallback={<Loading />}><AssetFlows {...explorerProps("flows", id)} tx={tx} /></Suspense>}
       {tab === "overview" && (
@@ -2003,30 +2034,31 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
             {tx.timestamp ? <>{new Date(tx.timestamp).toLocaleString(activeLocale)} <span className="detail-age">({age(tx.timestamp)})</span></> : "—"}
           </Definition>
           <Definition label={t("from")} wide>
-            {from ? <DetailParty address={from} entity={tx.from}/> : "N/A"}
+            {from ? <DetailParty address={from} entity={tx.from}/> : <Missing/>}
           </Definition>
-          <Definition label={t("to")} wide>
-            {to ? <DetailParty address={to} entity={tx.to || tx.created_contract}/> : "N/A"}
+          <Definition label={t(!tx.to && tx.created_contract ? "createdContract" : "to")} wide>
+            {to ? <DetailParty address={to} entity={tx.to || tx.created_contract}/> : <Missing/>}
           </Definition>
           <Definition label={t("value")}>{exactEth(tx.value)}</Definition>
           <Definition label={t("transactionFee")} wide>
-            {exactEth(tx.fee?.value)}
+            {known(tx.fee?.value, exactEth(tx.fee?.value))}
           </Definition>
           <Definition label={t("gasUsed")}>
-            {num(tx.gas_used)} / {num(tx.gas_limit)}
+            {known(tx.gas_used, num(tx.gas_used))} / {num(tx.gas_limit)}
           </Definition>
-          <Definition label={t("gasPrice")}>{gasPrice({ wei: tx.gas_price })}</Definition>
+          <Definition label={t("gasPrice")}>{known(tx.gas_price, gasPrice({ wei: tx.gas_price }))}</Definition>
           <Definition label={t("method")} wide>
-            {tx.method || tx.transaction_types?.length || tx.raw_input === "0x" ? <Method tx={tx} /> : "N/A"}
+            {tx.method || tx.transaction_types?.length || tx.raw_input === "0x" ? <span className="method-with-selector">{(calledName || !selector) && <Method tx={tx} />}{selectorCopy}</span> : <Missing/>}
           </Definition>
-          <Definition label={t("nonce")}>{tx.nonce ?? "N/A"}</Definition>
+          <Definition label={t("nonce")}>{tx.nonce != null ? num(tx.nonce) : <Missing/>}</Definition>
         </dl>
       )}
       {tab === "input" && (
         <div className="code-panel input-data">
           <div>
             <span>{t("method")}</span>
-            <strong>{tx.decoded_input?.method_call || tx.method || "—"}</strong>
+            {(calledName || !selector) && <strong>{calledName || "—"}</strong>}
+            {selectorCopy}
           </div>
           {tx.decoded_input?.parameters?.length > 0 && <section className="event-decoded"><DecodedParameters parameters={tx.decoded_input.parameters}/></section>}
           {tx.revert_reason && <pre tabIndex={0}>{typeof tx.revert_reason === "string" ? tx.revert_reason : JSON.stringify(tx.revert_reason, null, 2)}</pre>}
@@ -2036,13 +2068,13 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
       )}
       {tab === "l2" && (
         <dl className="definitions standalone">
-          <Definition label={t("L1 data fee")}>{exactEth(tx.l1_fee)}</Definition>
-          <Definition label={t("L1 gas used")}>{num(tx.l1_gas_used)}</Definition>
+          <Definition label={t("L1 data fee")}>{known(tx.l1_fee, exactEth(tx.l1_fee))}</Definition>
+          <Definition label={t("L1 gas used")}>{known(tx.l1_gas_used, num(tx.l1_gas_used))}</Definition>
           <Definition label={t("L1 gas price")}>
-            {gasPrice({ wei: tx.l1_gas_price })}
+            {known(tx.l1_gas_price, gasPrice({ wei: tx.l1_gas_price }))}
           </Definition>
           <Definition label={t("L2 execution fee")}>
-            {exactEth(executionFee(tx))}
+            {known(executionFee(tx), exactEth(executionFee(tx)))}
           </Definition>
         </dl>
       )}
@@ -2058,6 +2090,7 @@ function TxDetail({ id, live }: { id: string; live: LiveData }) {
                 key={`${item.transaction_hash || item.index || "activity"}:${i}`}
                 item={{ ...item, timestamp: item.timestamp ?? tx.timestamp }}
                 type={tab}
+                ownTransaction
               />
             ))
           ) : (
@@ -2149,6 +2182,14 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
   const [pool, setPool] = useState<any>();
   const [tab, setTab] = useState(() => addressSection());
   const fromNode = indexedAddress?._ink_source === "node";
+  // Without the index, the overview shows what our node knows of this address: its latest token transfers.
+  const recentReader = useMemo(() => async (signal: AbortSignal) => {
+    const snapshot = await readCurrentJson<AnyRow>(`/explorer/addresses/${id}/token-transfers`, signal);
+    if (!Array.isArray(snapshot.data?.items)) throw new Error("invalidApiResponse");
+    return snapshot;
+  }, [id]);
+  const recent = useCurrentSnapshot(fromNode && tab === "overview" ? recentReader : undefined, 60000);
+  const recentWindow = readBlockWindow(recent.data?._ink_window);
   const currentBalance=useAddressBalance(id,network.chainId,API,live,indexedAddress,!["contract","read","write"].includes(tab));
   const address=indexedAddress || (currentBalance.data ? {hash:id} : undefined);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -2161,14 +2202,15 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
     setLoadingMore(false);
     setTab(next);
   };
+  // The transaction list is the index's. Without it, open on what our node knows unless a tab was
+  // asked for. Decided while rendering, so that the list is not requested first for nothing.
+  const [opened, setOpened] = useState<string>();
+  const openOnFacts = fromNode && !new URLSearchParams(location.search).get("tab");
+  if (openOnFacts && opened !== id) { setOpened(id); if (tab === "transactions") setTab("overview"); }
   useEffect(() => {
-    setTab(addressSection());
+    setTab(openOnFacts ? "overview" : addressSection());
     setData(undefined);
   }, [id]);
-  useEffect(() => {
-    // The transaction list is the index's. Without it, open on what our node knows unless a tab was asked for.
-    if (fromNode && !new URLSearchParams(location.search).get("tab")) setTab(current => current === "transactions" ? "overview" : current);
-  }, [id, fromNode]);
   useEffect(() => {
     const controller = new AbortController();
     setPool(undefined);
@@ -2238,7 +2280,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
       if (request === dataRequest.current) setLoadingMore(false);
     }
   };
-  const name = labelOf(address) || address?.token?.name;
+  const name = addressTitle(address);
   useDocumentName(name);
   if (!address) {
     const heading = recordOverview({schema:1,kind:'address',id,chainId:network.chainId,issuedAt:Date.now(),phase:'unavailable'},activeLocale,t,basePath);
@@ -2264,9 +2306,10 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
               ? t("smartContract").toUpperCase()
               : t("address").toUpperCase()
         }
-        title={pool ? `${pool.base_token_symbol} / ${pool.quote_token_symbol}` : name || short(id)}
+        title={pool ? `${pool.base_token_symbol} / ${pool.quote_token_symbol}` : name || short(address.hash)}
         identifier={!pool && !name}
-        subtitle={id}
+        // The profile states the address with its checksum, whatever the letter case of the link that led here.
+        subtitle={address.hash}
         status={
           <>
             {address?.is_scam && <StatusPill ok={false}>{t("Flagged")}</StatusPill>}
@@ -2279,7 +2322,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
       {showSummary && <section className="address-summary">
         <Metric
           label={t("ETH balance")}
-          value={<span data-address-balance={balance ?? ""} data-balance-block={currentBalance.data?.block.number ?? ""} data-balance-hash={currentBalance.data?.block.hash ?? ""}>{balance != null ? <bdi dir="ltr">{formatChainAmount(balance,18,activeLocale,6)}<span className="balance-unit"> ETH</span></bdi> : currentBalance.pending ? <PendingValue/> : "N/A"}</span>}
+          value={<span data-address-balance={balance ?? ""} data-balance-block={currentBalance.data?.block.number ?? ""} data-balance-hash={currentBalance.data?.block.hash ?? ""}>{balance != null ? <bdi dir="ltr">{formatChainAmount(balance,18,activeLocale,6)}<span className="balance-unit"> ETH</span></bdi> : currentBalance.pending ? <PendingValue/> : <Missing small={false}/>}</span>}
           note={currentBalance.pending || balance != null && isReading(profile) ? <PendingValue small/> : balance != null && profile.current && address.exchange_rate == null ? t("No price data") : money(tokenFiatValue(balance,18,profile.current ? address.exchange_rate : undefined))}
           help={balance == null ? currentBalance.pending ? t("loadingRecords") : "N/A" : <>
             <bdi dir="ltr">{exactEth(balance)}</bdi><br />
@@ -2298,12 +2341,12 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
           note={address.token?.type || (address.proxy_type ? proxyLabel(address.proxy_type) : t("smartContract"))}
         /> : <Metric
           label={t("Transactions")}
-          value={<bdi dir="ltr">{count("transactions_count")}</bdi>}
+          value={<bdi dir="ltr">{!isReading(counts) && count("transactions_count") === "N/A" ? <Missing small={false}/> : count("transactions_count")}</bdi>}
           note={isReading(counts) ? <PendingValue small/> : counted("{count} token transfers", counts.current ? counts.data?.token_transfers_count : null, count("token_transfers_count") as string)}
         />}
         <Metric
           label={t("Token holdings")}
-          value={<bdi dir="ltr">{assets.current ? num(assets.data) : isReading(assets) ? <PendingValue/> : "N/A"}</bdi>}
+          value={<bdi dir="ltr">{assets.current ? num(assets.data) : isReading(assets) ? <PendingValue/> : <Missing/>}</bdi>}
           note={t("known assets")}
         />
       </section>}
@@ -2321,18 +2364,17 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
           ["contract", t("contractSource")], ["read", t("readContract")],
           ["write", t("writeContract")],
         ] as [string, string][] : []),
-      ]} />
+      ]} indexOnly={["transactions", "history", "userops", "nft", "internal-transactions"]} />
       {tab === "approvals" ? <Suspense fallback={<Loading />}><Approvals address={id} locale={activeLocale} embedded /></Suspense> : tab === "overview" ? (
         <><dl className="definitions standalone address-facts">
-          <Definition label={t("address")} wide><Copyable value={id} display={id} /></Definition>
-          {address?.ens_domain_name && <Definition label="ENS"><bdi>{address.ens_domain_name}</bdi></Definition>}
+                    {address?.ens_domain_name && <Definition label="ENS"><bdi>{address.ens_domain_name}</bdi></Definition>}
           {!fromNode && <Definition label={t("transfers")}>{<bdi dir="ltr">{count("token_transfers_count")}</bdi>}</Definition>}
-          {!fromNode && <Definition label={t("Gas consumed")}>{<bdi dir="ltr">{count("gas_usage_count")}</bdi>} <small>{t("sourceIndex")}</small></Definition>}
-          {fromNode && address?.nonce != null && <Definition label="Nonce"><bdi dir="ltr">{formatChainAmount(address.nonce, 0, activeLocale)}</bdi> <small>{t("balanceNodeSource")}</small></Definition>}
+          {!fromNode && <Definition label={t("Gas consumed")}>{<bdi dir="ltr">{count("gas_usage_count")}</bdi>}</Definition>}
+          {fromNode && address?.nonce != null && <Definition label="Nonce"><bdi dir="ltr">{formatChainAmount(address.nonce, 0, activeLocale)}</bdi></Definition>}
           {address?.metadata?.tags?.length > 0 && <Definition label={t("Public labels")} wide><ul className="address-labels">{address.metadata.tags.map((tag:AnyRow,index:number)=><li key={tag.slug || index}><strong>{tag.name}</strong>{tag.meta?.tooltipDescription && <span> · {tag.meta.tooltipDescription}</span>}</li>)}</ul></Definition>}
           {address?.is_contract && <>
-            {address?.name && <Definition label={t("smartContract")}>{address.name}</Definition>}
-            {address?.token && <Definition label={t("tokenStandard")}>{address.token.type} {address.token.symbol && `· ${address.token.symbol}`}</Definition>}
+            {address?.name && address.name !== name && <Definition label={t("smartContract")}>{address.name}</Definition>}
+            {address?.token && <Definition label={t("tokenStandard")}><ExplorerLink className="text-link" to={`/token/${id}`}>{[address.token.type, address.token.symbol].filter(Boolean).join(" · ")}</ExplorerLink></Definition>}
             {address?.proxy_type && <Definition label={t("proxyType")}>{proxyLabel(address.proxy_type)}</Definition>}
             {implementations.map((implementation: AnyRow) => <Definition key={implementation.address_hash} label={t("implementation")}>
               <Copyable value={implementation.address_hash} display={implementation.name || short(implementation.address_hash)} link={`/address/${implementation.address_hash}`} />
@@ -2342,7 +2384,13 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
             {!address?.is_verified && !(fromNode && address?.is_verified == null) && <Definition label={t("contractSource")}><ExplorerLink className="text-link" to={`/contract-verification?address=${id}`}>{t("Verify contract")}</ExplorerLink></Definition>}
             {pool && <Definition label={t("pool")}><ExplorerLink className="text-link" to={`/pools/${id}`}><Droplets size={16} /> {pool.base_token_symbol} / {pool.quote_token_symbol}</ExplorerLink></Definition>}
           </>}
-        </dl>{fromNode && <IndexGapNote contract={!!address?.is_contract && address.proxy_type !== "eip7702"} locale={activeLocale}/>}</>
+        </dl>{fromNode && <IndexGapNote contract={!!address?.is_contract && address.proxy_type !== "eip7702"} locale={activeLocale}/>}
+        {fromNode && <section className="token-overview-activity address-overview-activity" aria-label={t("Token transfers")}>
+          <PreviewHead title={t("Token transfers")} section="token-transfers" onOpen={selectTab}/>
+          <div className="table-shell address-activity token-preview-list" aria-busy={recent.pending}>
+            {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>{t("unavailable")}</Empty> : !recent.data?.items.length ? <Empty>{recentWindow ? tf("tokenWindowEmpty", { count: num(recentWindow.blocks) }) : t("noRecords")}</Empty> : recent.data.items.slice(0,5).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${index}`} item={item} type="token-transfers"/>)}
+          </div>
+        </section>}</>
       ) : tab === "history" ? (
         <Suspense fallback={<Loading />}><AddressHistory {...explorerProps("history", id)} /></Suspense>
       ) : tab === "userops" ? (
@@ -2359,7 +2407,7 @@ function AddressDetail({ id,live }: { id: string;live:LiveData }) {
               ) : data.error && !data.items?.length ? (
                 <ErrorState error={data.error} onRetry={() => setDataRetry(value => value + 1)} />
               ) : tab === "contract" && !data.error ? (
-                <ContractSource contract={data} address={id} />
+                <ContractSource contract={data} address={id} name={name} />
               ) : data.items?.length ? (
                 tab === "transactions" ? (
                   <><LedgerColumns />{data.items.map((tx: any) => <TxRow locale={activeLocale} key={tx.hash} tx={tx} />)}</>
@@ -2505,9 +2553,10 @@ function AddressTransactions({id,live}:{id:string;live:LiveData}) {
       </LedgerViewport>:feed.indexArriving?null:<Empty>{emptyActivity("No {type} indexed for this address.","transactions")}</Empty>}
       {!!feed.data&&feed.indexArriving&&<LedgerSkeleton kind="transactions" label={t("loadingRecords")}/>}
       {pageError&&<ResourceError error={t(pageError)} pending={loadingMore} onRetry={loadMore}/>}
-      {!!rows.length&&!feed.indexArriving&&<div className="pagination address-pagination">
+      {/* The notice above the rows already says that the older ones cannot be read. */}
+      {!!rows.length&&!feed.indexArriving&&(cursor||!feed.indexError)&&<div className="pagination address-pagination">
         <span>{num(rows.length)} {t("recordsLoaded")}</span>
-        <button type="button" onClick={loadMore} disabled={!cursor||loadingMore}>{loadingMore?t("loadingRecords"):cursor?t("loadMore"):feed.indexPending||feed.indexError?t("unavailable"):t("allLoaded")}<ChevronRight size={18} aria-hidden="true"/></button>
+        <button type="button" onClick={loadMore} disabled={!cursor||loadingMore}>{loadingMore?t("loadingRecords"):cursor?t("loadMore"):feed.indexPending?t("unavailable"):t("allLoaded")}<ChevronRight size={18} aria-hidden="true"/></button>
       </div>}
     </div>
   </div>;
@@ -2524,12 +2573,13 @@ function AccountInventory({id,kind}:{id:string;kind:"tokens"|"nft"}) {
     next={()=>data?.next_page_params&&pages.next(data.next_page_params)}
     hasNext={resource.current&&!!data?.next_page_params&&tokenCursorQuery(data.next_page_params)!==pages.query}
     pending={!data&&!resource.error}/>;
+  // Nothing to turn over or refresh while the index refuses the list: its message has the retry.
   return <div className="table-shell address-activity account-inventory">
-    <div className="token-list-controls"><button type="button"
+    {(data||!isIndexUnavailable(resource.error,t))&&<div className="token-list-controls"><button type="button"
       className={cx("token-refresh-button inventory-refresh-button",resource.hasUpdates&&"has-updates")}
       disabled={resource.pending} onClick={resource.refresh}
       aria-label={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}
-      title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>
+      title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>}
     {data&&resource.error&&<div className="inventory-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
     {data?.scope&&resource.current&&<HoldingScopeNote scope={data.scope} locale={activeLocale}/>}
     {!data ? resource.error ? <ErrorState error={t(resource.error)} onRetry={resource.refresh}/> : <Loading/>
@@ -2617,7 +2667,7 @@ function NftItem({ item,holdingCurrent,ownerCurrent=holdingCurrent,priority=fals
     </ExplorerLink>
   );
 }
-function ContractSource({ contract, address }: { contract: AnyRow; address?: string }) {
+function ContractSource({ contract, address, name }: { contract: AnyRow; address: string; name?: string }) {
   const sources = [
     ...(contract.source_code
       ? [
@@ -2645,11 +2695,12 @@ function ContractSource({ contract, address }: { contract: AnyRow; address?: str
     <div className="contract-source">
       <div className="source-head">
         <div>
-          <StatusPill ok={false}>{t("Not verified")}</StatusPill>
-          <h3>{contract.name || t("smartContract")}</h3>
+          {/* Another service may hold the source: that is no fault of the contract. */}
+          {contract._ink_sourcify === "unknown" ? <span className="status idle"><i/>{t("sourceNotFound")}</span> : <StatusPill ok={false}>{t("Not verified")}</StatusPill>}
+          <h3>{contract.name || name || t("smartContract")}</h3>
           <p className="source-note">{t(contract._ink_sourcify === "unknown" ? "contractNotOnSourcify" : "Source is not available.")}</p>
           {proxied.length > 0 && <p className="source-note">{t("contractProxySource")}</p>}
-          {address && <ExplorerLink className="text-link" to={`/contract-verification?address=${address}`}>{t("Verify contract")}</ExplorerLink>}
+          <ExplorerLink className="text-link" to={`/contract-verification?address=${address}`}>{t("Verify contract")}</ExplorerLink>
         </div>
         <dl>{proxyFacts}{bytecode}</dl>
       </div>
@@ -2723,7 +2774,7 @@ function ContractSource({ contract, address }: { contract: AnyRow; address?: str
   );
 }
 
-function GenericActivity({ item, type, tokenContext }: { item: AnyRow; type: string; tokenContext?: string }) {
+function GenericActivity({ item, type, tokenContext, ownTransaction = false }: { item: AnyRow; type: string; tokenContext?: string; ownTransaction?: boolean }) {
   const hash = item.transaction_hash || item.tx_hash;
   const from = addressOf(item.from), destination = item.to || item.created_contract, to = addressOf(destination);
   const nfts = transferNfts(item), nft = nfts.length > 0;
@@ -2740,19 +2791,21 @@ function GenericActivity({ item, type, tokenContext }: { item: AnyRow; type: str
       <EntityMark address={address} entity={entity}/>{address ? <Copyable value={address} display={labelOf(entity) || short(address)} link={`/address/${address}`}/> : <span>N/A</span>}
     </span>
   </span>;
-  if (type === "logs") return <LogEntry item={item} />;
+  if (type === "logs") return <LogEntry item={item} ownTransaction={ownTransaction}/>;
   return <div className={cx("generic-row", nft && "has-nfts", knownToken && "context-token")}>
     <span className="activity-kind">
       {item.token ? <TokenMark token={item.token}/> : <img className="activity-native-icon" src="/brand/eth.svg" alt=""/>}
       <span className="activity-identity">
         {item.token && ADDRESS.test(item.token.address_hash || "") ? <ExplorerLink className="activity-asset text-link" to={`/token/${item.token.address_hash}`} title={tokenName}>{tokenName}</ExplorerLink> : <span className="activity-asset">{item.token ? tokenName : type.startsWith("internal") ? t("Internal call") : activityLabel(type)}</span>}
-        <span className="activity-meta">{(item.token?.type || item.type) && <span>{item.token?.type || item.type}</span>}{item.method && item.method !== item.type && <span className="method" title={item.method}>{item.method}</span>}{failed && <span className="failure-label"><CircleX size={15} aria-hidden="true"/>{t("failed")}</span>}</span>
+        <span className="activity-meta">{(item.token?.type || item.type) && <span>{item.token?.type || item.type}</span>}{item.method && item.method !== item.type && !ownTransaction && <MethodLabel value={item.method} locale={activeLocale}/>}{failed && <span className="failure-label"><CircleX size={15} aria-hidden="true"/>{t("failed")}</span>}</span>
       </span>
     </span>
     <div className="activity-reference">
-      {hash ? <Copyable value={hash} link={`/tx/${hash}`}/> : <span className="mono">#{item.index ?? "—"}</span>}
-      <small><LiveAge timestamp={item.timestamp}/></small>
-      {knownToken && item.method && <span className="method" title={item.method}>{item.method}</span>}
+      {/* On a transaction's own page, its hash, time and method are the page's: a row states its place instead. */}
+      {ownTransaction ? <span className="mono">{item.log_index != null ? `${t("Log")} #${item.log_index}` : `#${item.index ?? "—"}`}</span>
+        : hash ? <Copyable value={hash} link={`/tx/${hash}`}/> : <span className="mono">#{item.index ?? "—"}</span>}
+      {!ownTransaction && <small><LiveAge timestamp={item.timestamp}/></small>}
+      {knownToken && item.method && <MethodLabel value={item.method} locale={activeLocale}/>}
     </div>
     <div className="generic-address">{party(item.from, from, t("from"))}{party(destination, to, t("to"))}</div>
     <div className="activity-amount">
@@ -2782,13 +2835,14 @@ function DetailParty({ address, entity }: { address: string; entity?: AnyRow }) 
 
 const traceCalls = (items: AnyRow[]): number => items.reduce((sum, item) => sum + 1 + (Array.isArray(item?.calls) ? traceCalls(item.calls) : 0), 0);
 
-function LogEntry({ item }: { item: AnyRow }) {
+/** `ownTransaction`: the page is that transaction's, whose hash is then not repeated on every log. */
+function LogEntry({ item, ownTransaction }: { item: AnyRow; ownTransaction: boolean }) {
   const address = addressOf(item.address);
   return <article className="code-panel event-log">
     <section className="event-log-head">
       <strong>{t("Log")} #{item.index ?? "—"}</strong>
       <span><small>{t("address")}</small><EntityMark address={address} entity={item.address}/><Copyable value={address} display={labelOf(item.address) || short(address)} link={address ? `/address/${address}` : undefined} /></span>
-      {item.transaction_hash && <span><small>{t("transactionHash")}</small><Copyable value={item.transaction_hash} link={`/tx/${item.transaction_hash}`} /></span>}
+      {item.transaction_hash && !ownTransaction && <span><small>{t("transactionHash")}</small><Copyable value={item.transaction_hash} link={`/tx/${item.transaction_hash}`} /></span>}
     </section>
     {item.decoded && <section className="event-decoded">
       <h3>{item.decoded.method_call || t("Decoded event")}</h3>
@@ -2833,23 +2887,43 @@ function StateChange({ item, pending }: { item: AnyRow; pending?: boolean }) {
   );
 }
 
+const TOKEN_COLUMN_LABELS = { price: "Price", volume: "volume24h", holders: "Holders", cap: "Circulating cap", supply: "Total supply" };
+/** One fact of a token row. A value nobody states is muted: it must not be read as a figure. */
+function TokenFact({ column, token, current }: { column: keyof typeof TOKEN_COLUMN_LABELS; token: AnyRow; current: boolean }) {
+  const label = <small className="mobile-label">{t(TOKEN_COLUMN_LABELS[column])}</small>;
+  const usd = (value: unknown, mode: "price" | "cap") => <UsdValue value={current ? value : undefined} locale={activeLocale} mode={mode}/>;
+  const known = (value: unknown) => value == null ? "value-missing" : undefined;
+  if (column === "price") return <span className={known(token.exchange_rate)} title={current ? String(token.exchange_rate ?? "") : ""}>{label}{usd(token.exchange_rate, "price")}</span>;
+  if (column === "volume") return <span className={known(token.volume_24h)} title={current ? tokenUsd(token.volume_24h, activeLocale) : ""}>{label}{usd(token.volume_24h, "cap")}</span>;
+  if (column === "cap") {
+    const cap = token.circulating_market_cap, own = tokenOnchainCap(token);
+    return <span className="token-caps">{label}<span className={known(cap)} title={current ? tokenUsd(cap, activeLocale) : ""}>{usd(cap, "cap")}</span>
+      {own != null && <small className="token-ink-cap" title={current ? tokenUsd(own, activeLocale) : ""}>{t("Ink cap")} {usd(own, "cap")}</small>}</span>;
+  }
+  const count = column === "holders" ? token.holders_count == null ? undefined : BigInt(token.holders_count) : tokenSupply(token);
+  const exact = count === undefined ? undefined : formatChainAmount(String(count), 0, activeLocale);
+  const shown = count === undefined || count < 1000000n ? exact : new Intl.NumberFormat(activeLocale, { notation: "compact", maximumFractionDigits: 2 }).format(count);
+  return <span className={known(count)}>{label}{!current ? <Missing/> : <bdi dir="ltr" title={exact}>{shown ?? "N/A"}</bdi>}</span>;
+}
+
 function Tokens() {
   const [filters, setFilters] = useState(() => readTokenFilters(new URLSearchParams(location.search)));
   const [draft, setDraft] = useState(filters.search);
   const [navigation, setNavigation] = useState(0);
   const pages = useCursorPages(JSON.stringify([filters, navigation]));
-  const query = tokenListQuery(filters, pages.query);
+  // Without a price anywhere there is one useful order: by holders, or by activity when our node answers.
+  const priced = tokensArePriced(filters.standard, isTestnet);
+  const query = tokenListQuery(priced ? filters : { ...filters, sort: "holders_count" }, pages.query);
   const reader=useMemo(()=>async(signal:AbortSignal)=>{
     const snapshot=await readCurrentJson(`/explorer/tokens${query}`,signal);
     return {...snapshot,data:normalizeTokenDirectory(snapshot.data,network.chainId)};
   },[query]);
   const resource=useRankedSnapshot(reader),data=resource.data,error=resource.error?t(resource.error):"";
-  const marketValue=(value:unknown)=>resource.current?value:undefined;
   const apply = (next: TokenFilters) => { setFilters(next); pages.reset(); };
-  // Read without the index, the list has no holder counts: volume takes that column, and the order
-  // shown is the one the answer really has.
+  // The order shown is the one the answer really has.
   const source = data?.source, sorts = source?.sorts ?? INDEX_TOKEN_SORTS, applied = source?.sort;
-  useEffect(() => { if (applied && applied !== filters.sort) setFilters(current => ({ ...current, sort: applied })); }, [applied, filters.sort]);
+  useEffect(() => { if (priced && applied && applied !== filters.sort) setFilters(current => ({ ...current, sort: applied })); }, [priced, applied, filters.sort]);
+  const columns = data ? tokenColumns(data.items, Boolean(source)) : [];
   useEffect(() => {
     const restore = () => {
       if (route().name !== "tokens") return;
@@ -2870,32 +2944,29 @@ function Tokens() {
   const pager = <CursorPagination page={pages.page} previous={pages.previous} next={() => data?.next_page_params && pages.next(data.next_page_params)} hasNext={resource.current && !!data?.next_page_params && tokenCursorQuery(data.next_page_params) !== pages.query} pending={!data && !error}/>;
   return <div className="token-directory">
     <PageIntro eyebrow={t("TOKENS & NFTS")} title={t("tokens")} text={tf("tokenDirectory", { network: network.name })}/>
-    <form className="token-directory-filters" onSubmit={e => { e.preventDefault(); apply({ ...filters, search: draft.trim() }); }}>
+    <form className={cx("token-directory-filters", !priced && "unsorted")} onSubmit={e => { e.preventDefault(); apply({ ...filters, search: draft.trim() }); }}>
       <div className="token-search-field"><Search size={18} aria-hidden="true"/><input type="search" maxLength={256} aria-label={t("Search tokens")} placeholder={t("Search tokens")} value={draft} onChange={e => setDraft(e.target.value)}/>{draft && <button type="button" className="token-clear-search" aria-label={t("Clear search")} onClick={event => { event.currentTarget.parentElement?.querySelector("input")?.focus(); setDraft(""); apply({ ...filters, search: "" }); }}><X size={17} aria-hidden="true"/></button>}<button type="submit" aria-label={t("search")} title={t("search")}><ArrowRight size={19} aria-hidden="true"/></button></div>
       <label><span className="sr-only">{t("Token standard")}</span><select value={filters.standard} onChange={e => apply({ ...filters, standard: e.target.value })}><option value="">{t("All")}</option>{TOKEN_STANDARDS.filter(value => !source || value !== "ERC-404" || value === filters.standard).map(value => <option key={value}>{value}</option>)}</select><ChevronDown size={16} aria-hidden="true"/></label>
-      <label><span className="sr-only">{t("Sort tokens")}</span><select value={`${applied ?? filters.sort}:${filters.order}`} onChange={e => { const [sort, order] = e.target.value.split(":"); apply({ ...filters, sort, order: order as "desc" }); }}>
+      {priced && <label><span className="sr-only">{t("Sort tokens")}</span><select value={`${applied ?? filters.sort}:${filters.order}`} onChange={e => { const [sort, order] = e.target.value.split(":"); apply({ ...filters, sort, order: order as "desc" }); }}>
         {([["circulating_market_cap", "Circulating cap"], ["volume_24h", "volume24h"], ["holders_count", "Holders"], ["fiat_value", "Price"]] as const).filter(([sort]) => sorts.includes(sort) || sort === (applied ?? filters.sort)).map(([sort, label]) => <option key={sort} value={`${sort}:desc`}>{t(label)}</option>)}
-      </select><ChevronDown size={16} aria-hidden="true"/></label>
+      </select><ChevronDown size={16} aria-hidden="true"/></label>}
     </form>
     {data && error && <div className="token-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
     <div className="table-shell">
-      <div className="token-list-controls"><span>{data ? tf("shown", { count: num(data.items.length) }) : t("tokens")}<Info label={t("Sort tokens")}>{source ? tf("tokenNodeList", { amount: tokenUsd(source.floor, activeLocale, "cap") }) : t("Token ranking uses circulating market cap, price or holder count. The Ink market cap column uses the supply on this network.")}</Info></span><button type="button" className={cx("token-refresh-button",resource.hasUpdates&&"has-updates")} disabled={resource.pending} onClick={resource.refresh} aria-label={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")} title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>
-      {!data ? error ? <ErrorState error={error} onRetry={resource.refresh}/> : <Loading/> : !data.items.length ? <Empty>{t(resource.current?source?"tokenNodeNoMatch":"No matching tokens":isReading(resource)?"loadingRecords":"unavailable")}</Empty> : <ReadingContext.Provider value={isReading(resource)}><div className="token-table">
-        <div className="token-table-head"><span>{t("Asset")}</span><span>{t("Type")}</span><span>{t("Price")}</span><span>{t(source ? "volume24h" : "Holders")}</span><span>{t("Circulating cap")} <Info label={t("On-chain market cap")}>{t("Circulating market cap reported by the token price source.")} {t("This market cap may include other networks.")}<br/><br/><strong>{t("Ink cap")}</strong><br/>{t(source ? "tokenNodeSupply" : "Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}</Info></span></div>
-        {data.items.map((token: AnyRow) => {
-          const count=resource.current?token.holders_count:undefined;
-          const exactCount=formatChainAmount(count,0,activeLocale).replace(/^—$/,"N/A");
-          const countLabel=count!=null&&BigInt(count)>=1000000n
-            ? new Intl.NumberFormat(activeLocale,{notation:"compact",maximumFractionDigits:2}).format(BigInt(count)):exactCount;
-          return <ExplorerLink className="token-row" key={token.address_hash} to={`/token/${token.address_hash}`}>
-          <span className="token-name"><TokenMark token={token}/><span><strong>{token.name || t("Unknown token")}</strong><small>{token.symbol}<span className="token-type-inline"> · {token.type}</span></small></span></span>
+      <div className="token-list-controls"><span>{data ? tf("shown", { count: num(data.items.length) }) : t(error ? "unavailable" : "loadingRecords")}{data && !source && (priced
+        ? <Info label={t("Sort tokens")}>{t("Token ranking uses circulating market cap, price or holder count. The Ink market cap column uses the supply on this network.")}</Info>
+        : columns.includes("holders") && <> · {t("tokenListHolders")}</>)}</span><button type="button" className={cx("token-refresh-button",resource.hasUpdates&&"has-updates")} disabled={resource.pending} onClick={resource.refresh} aria-label={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")} title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>
+      {source && <ListScopeNote text={t(priced ? "tokenListMarket" : "tokenListActive")} detail={priced ? tf("tokenListPrices", { amount: tokenUsd(source.floor, activeLocale, "cap") }) : undefined}/>}
+      {!data ? error ? <ErrorState error={error} onRetry={resource.refresh}/> : <LedgerSkeleton kind="tokens" label={t("loadingRecords")}/> : !data.items.length ? <Empty>{t(resource.current?source?"tokenNodeNoMatch":"No matching tokens":isReading(resource)?"loadingRecords":"unavailable")}</Empty> : <ReadingContext.Provider value={isReading(resource)}><div className="token-table" data-facts={columns.length}>
+        <div className="token-table-head"><span>{t("Asset")}</span><span>{t("Type")}</span>{columns.map(column => column === "cap"
+          ? <span key={column}>{t("Circulating cap")} <Info label={t("On-chain market cap")}>{t("Circulating market cap reported by the token price source.")} {t("This market cap may include other networks.")}<br/><br/><strong>{t("Ink cap")}</strong><br/>{t(source ? "tokenNodeSupply" : "Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}</Info></span>
+          : <span key={column}>{t(TOKEN_COLUMN_LABELS[column])}</span>)}</div>
+        {data.items.map((token: AnyRow) => <ExplorerLink className="token-row" key={token.address_hash} to={`/token/${token.address_hash}`}>
+          <span className="token-name"><TokenMark token={token}/><span><strong>{token.name || t("Unknown token")}</strong><small>{token.symbol}<span className="token-type-inline">{token.symbol && " · "}{token.type}</span></small></span></span>
           <span className="token-type-column">{token.type}</span>
-          <span title={resource.current?String(token.exchange_rate ?? ""):""}><small className="mobile-label">{t("Price")}</small><UsdValue value={marketValue(token.exchange_rate)} locale={activeLocale} mode="price"/></span>
-          {source ? <span title={tokenUsd(marketValue(token.volume_24h), activeLocale)}><small className="mobile-label">{t("volume24h")}</small><UsdValue value={marketValue(token.volume_24h)} locale={activeLocale} mode="cap"/></span>
-            : <span><small className="mobile-label">{t("Holders")}</small><bdi dir="ltr" title={resource.current?exactCount:undefined}>{resource.current?countLabel:<Missing/>}</bdi></span>}
-          <span className="token-caps"><small className="mobile-label">{t("Circulating cap")}</small><span title={tokenUsd(marketValue(token.circulating_market_cap), activeLocale)}><UsdValue value={marketValue(token.circulating_market_cap)} locale={activeLocale} mode="cap"/></span>
-            <small className="token-ink-cap" title={tokenUsd(marketValue(tokenOnchainCap(token)), activeLocale)}>{t("Ink cap")} <UsdValue value={marketValue(tokenOnchainCap(token))} locale={activeLocale} mode="cap"/></small></span>
-        </ExplorerLink>})}
+          {!columns.includes("supply") && tokenHasNoMarket(token) ? <span className="token-supply-only"><small>{t(TOKEN_COLUMN_LABELS.supply)}</small> <TokenFact column="supply" token={token} current={resource.current}/></span>
+            : columns.map(column => <TokenFact key={column} column={column} token={token} current={resource.current}/>)}
+        </ExplorerLink>)}
       </div></ReadingContext.Provider>}
       {(data?.items.length ?? 0) > 0 && <div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
     </div>
@@ -2955,46 +3026,51 @@ function TokenDetail({ id }: { id: string }) {
   const supply = amount(token.total_supply,token.decimals ?? 0);
   const scaledSupply=token.decimals==null ? undefined : scaled(token.total_supply,token.decimals);
   const shortSupply=profile.current && scaledSupply!=null && scaledSupply>=1000 && Number.isFinite(scaledSupply)
-    ? compact(scaledSupply) : amount(token.total_supply,token.decimals ?? 0,6);
+    // Past the last short name (T), "10,000,000,000,000,000T" helps nobody: 1E22 does, with the exact figure beside it.
+    ? scaledSupply>=1e15 ? localizedNumber(scaledSupply,{notation:"scientific",maximumFractionDigits:2}) : compact(scaledSupply) : amount(token.total_supply,token.decimals ?? 0,6);
   const marketValue=(value:unknown)=>profile.current?value:undefined;
   const collection=/^ERC-(721|1155|404)/.test(token.type||"");
-  const fromNode=token._ink_source==="node",recentWindow=readTokenWindow(recent.data);
+  const fromNode=token._ink_source==="node",recentWindow=readBlockWindow((recent.data as AnyRow|undefined)?._ink_window);
+  // Totals no contract keeps are left out and told once; the test network has no market at all.
+  const holdersKnown=!fromNode||token.holders_count!=null,transfersKnown=!(counters.current&&counters.data?.transfers_count===null)&&(!fromNode||counters.data?.transfers_count!=null);
+  const wrappedEther=!isTestnet&&id.toLowerCase()===WRAPPED_ETHER;
   const pager = <CursorPagination page={pages.page} previous={pages.previous} next={() => pages.next(data.next_page_params)} hasNext={!!data?.next_page_params && tokenCursorQuery(data.next_page_params) !== pages.query} pending={!data}/>;
   return (
     <ReadingContext.Provider value={isReading(profile)}>
       <section className="token-hero token-detail-header">
         <div className="token-id"><TokenMark token={token} eager/><div><h1>{token.name || t("Unknown token")}</h1><div className="token-subtitle"><span>{token.symbol}</span><span>{token.type}</span></div></div></div>
-        {!collection && <div className="token-price"><span>{t("Price")}{fromNode && <> <Info label={t("Price")}>{tf("tokenNodePrice", { amount: tokenUsd(token._ink_floor, activeLocale, "cap") })}</Info></>}</span><strong><UsdValue value={marketValue(token.exchange_rate)} locale={activeLocale} mode="price"/></strong></div>}
+        {!collection && (!isTestnet || token.exchange_rate != null) && <div className="token-price"><span>{t("Price")}{(fromNode || wrappedEther) && <> <Info label={t("Price")}>{wrappedEther ? t("wrappedEtherPrice") : tf("tokenNodePrice", { amount: tokenUsd(token._ink_floor, activeLocale, "cap") })}</Info></>}</span><strong><UsdValue value={marketValue(token.exchange_rate)} locale={activeLocale} mode="price"/></strong></div>}
         <div className="token-contract-id"><Copyable value={id} display={id} link={`/address/${id}`}/></div>
       </section>
       {profile.error && <div className="token-refresh-error"><ResourceError error={profile.error} pending={profile.pending} onRetry={profile.retry}/></div>}
       <SectionTabs value={section} onChange={setTab} items={[
         ["overview", t("overview")], ["transfers", t("Transfers")], ["holders", t("Holders")],
-        ["contract",t("contractSource")], ["read",t("readContract")], ["write",t("writeContract")],
         ...(token.type !== "ERC-20" ? [["instances", t("Token instances")]] as [string, string][] : []),
-      ]}/>
-      {section === "overview" ? <><section className={cx("address-summary token-summary",collection && "collection-summary")}>
-        <Metric label={t("Holders")} value={<bdi dir="ltr">{shown(amount(token.holders_count,0))}</bdi>} help={fromNode ? t("tokenIndexCounts") : undefined}/>
-        <Metric label={t("Transfers")} value={<bdi dir="ltr">{counters.current ? formatChainAmount(counters.data?.transfers_count,0,activeLocale).replace(/^—$/,"N/A") : isReading(counters) ? <PendingValue/> : "N/A"}</bdi>} help={counters.data?._ink_source === "node" ? t("tokenIndexCounts") : undefined}/>
+        ["contract",t("contractSource")], ["read",t("readContract")], ["write",t("writeContract")],
+      ]} indexOnly={token._ink_enumerable ? ["holders"] : ["holders", "instances"]}/>
+      {section === "overview" ? <>{(!collection || holdersKnown || transfersKnown || token.total_supply != null) && <section className={cx("address-summary token-summary",collection && "collection-summary")}>
+        {holdersKnown && <Metric label={t("Holders")} value={<bdi dir="ltr">{shown(amount(token.holders_count,0))}</bdi>}/>}
+        {transfersKnown && <Metric label={t("Transfers")} value={<bdi dir="ltr">{counters.current && counters.data?.transfers_count != null ? formatChainAmount(counters.data.transfers_count,0,activeLocale) : isReading(counters) ? <PendingValue/> : <Missing small={false}/>}</bdi>}/>}
         {collection ? token.total_supply != null && <Metric label={t("Total supply")} value={<bdi dir="ltr">{shown(amount(token.total_supply,0))}</bdi>}/> : <>
         <Metric label={t("Total supply")} value={<span title={profile.current?supply:undefined}><bdi dir="auto">{shown(shortSupply)}</bdi></span>} help={<><bdi dir="ltr">{supply}</bdi> {token.decimals == null ? t("base units") : token.symbol}<br/>{token.decimals != null && tf("{count} decimals", {count: num(token.decimals)})}</>}/>
-        <Metric label={t("On-chain market cap")} value={<span title={tokenUsd(marketValue(tokenOnchainCap(token)), activeLocale)}><UsdValue value={marketValue(tokenOnchainCap(token))} locale={activeLocale} mode="cap"/></span>} help={<>{t(fromNode ? "tokenNodeSupply" : "Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}<br/><br/>{t("Circulating market cap reported by the token price source.")}<br/><UsdValue value={marketValue(token.circulating_market_cap)} locale={activeLocale}/><br/>{t("This market cap may include other networks.")}</>}/>
-        <Metric label={t("Market volume · 24h")} value={<span title={tokenUsd(marketValue(token.volume_24h), activeLocale)}><UsdValue value={marketValue(token.volume_24h)} locale={activeLocale} mode="cap"/></span>} help={t(fromNode ? "tokenNodeVolume" : "Trading volume reported by the token price source across its tracked markets. This is not the value transferred on Ink.")}/></>}
-      </section><section className="token-overview-activity" aria-label={t("Token transfers")}>
-        <div className="token-overview-head"><h2>{t("Token transfers")}{recentWindow && !!recent.data?.items.length && <> <BlockWindowInfo window={recentWindow}/></>}</h2><button type="button" aria-label={`${t("All")} · ${t("Token transfers")}`} title={`${t("All")} · ${t("Token transfers")}`} onClick={() => {const url=new URL(location.href);url.searchParams.set("tab","transfers");history.replaceState({},"",url.pathname+url.search+url.hash);setTab("transfers");}}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></button></div>
+        {(!isTestnet || token.exchange_rate != null) && <><Metric label={t("On-chain market cap")} value={<span title={tokenUsd(marketValue(tokenOnchainCap(token)), activeLocale)}><UsdValue value={marketValue(tokenOnchainCap(token))} locale={activeLocale} mode="cap"/></span>} help={<>{t(fromNode ? "tokenNodeSupply" : "Indexed token supply on this network multiplied by the reported token price. This is not the global circulating market cap.")}<br/><br/>{t("Circulating market cap reported by the token price source.")}<br/><UsdValue value={marketValue(token.circulating_market_cap)} locale={activeLocale}/><br/>{t("This market cap may include other networks.")}</>}/>
+        <Metric label={t("Market volume · 24h")} value={<span title={tokenUsd(marketValue(token.volume_24h), activeLocale)}><UsdValue value={marketValue(token.volume_24h)} locale={activeLocale} mode="cap"/></span>} help={t(fromNode ? "tokenNodeVolume" : "Trading volume reported by the token price source across its tracked markets. This is not the value transferred on Ink.")}/></>}</>}
+      </section>}{(!holdersKnown || !transfersKnown) && <p className="node-scope token-index-gap" role="note"><span>{t("tokenTotalsGap")}</span></p>}<section className="token-overview-activity" aria-label={t("Token transfers")}>
+        <PreviewHead title={t("Token transfers")} section="transfers" onOpen={setTab}/>
         <div className="table-shell address-activity token-activity token-preview-list" aria-busy={recent.pending}>
-          {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>{t("unavailable")}</Empty> : !recent.data?.items.length ? <Empty>{recentWindow ? <>{tf("tokenWindowEmpty", { count: num(recentWindow.blocks) })} <BlockWindowInfo window={recentWindow}/></> : t("noRecords")}</Empty> : recent.data.items.slice(0,3).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${index}`} item={item} type="token transfer" tokenContext={id}/>)}
+          {recent.error ? <ErrorState error={t(recent.error)} onRetry={recent.retry}/> : recent.pending && !recent.current ? <Loading/> : !recent.current ? <Empty>{t("unavailable")}</Empty> : !recent.data?.items.length ? <Empty>{recentWindow ? tf("tokenWindowEmpty", { count: num(recentWindow.blocks) }) : t("noRecords")}</Empty> : recent.data.items.slice(0,3).map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash || item.tx_hash || "transfer"}:${index}`} item={item} type="token transfer" tokenContext={id}/>)}
         </div>
       </section></> : section === "holders" ? <TokenHolders id={id} token={token} profileCurrent={profile.current} profileReading={isReading(profile)}/> : section === "instances" ? <NftInstances id={id} token={token}/> : <div className="table-shell address-activity token-activity">
-        {!["contract", "read", "write"].includes(section) && <div className="token-list-controls"><TokenWindowNote value={data}/>{pager}</div>}
+        {!["contract", "read", "write"].includes(section) && <div className="token-list-controls">{pager}</div>}
+        {readBlockWindow(data?._ink_window) && <BlockWindowNote window={readBlockWindow(data._ink_window)!} locale={activeLocale}/>}
         {!data ? (
           <Loading />
         ) : ["read","write"].includes(section) ? (
-          <Suspense fallback={<Loading />}><ContractInteraction key={`${id}-${section}`} address={id} contract={data.error ? {} : data} mode={section === "read" ? "read" : "write"} locale={activeLocale} /></Suspense>
+          <Suspense fallback={<Loading />}><ContractInteraction key={`${id}-${section}`} address={id} contract={data.error ? {} : data} error={data.error} mode={section === "read" ? "read" : "write"} locale={activeLocale} /></Suspense>
         ) : data.error ? (
           <ErrorState error={data.error} onRetry={()=>setRetry(value=>value+1)} />
         ) : section === "contract" ? (
-          <ContractSource contract={data} />
+          <ContractSource contract={data} address={id} name={token.name} />
         ) : data.items?.length ? (
             data.items.map((t: any, i: number) => (
               <GenericActivity
@@ -3005,22 +3081,12 @@ function TokenDetail({ id }: { id: string }) {
               />
             ))
         ) : (
-          <Empty>{data.error || (readTokenWindow(data) ? tf("tokenWindowEmpty", { count: num(readTokenWindow(data)!.blocks) }) : emptyActivity("No {type} found.", section))}</Empty>
+          <Empty>{data.error || (readBlockWindow(data._ink_window) ? tf("tokenWindowEmpty", { count: num(readBlockWindow(data._ink_window)!.blocks) }) : emptyActivity("No {type} found.", section))}</Empty>
         )}
         {data?.items?.length > 0 && !["contract", "read", "write"].includes(section) && <div className="token-pagination-bottom">{cloneElement(pager,{bottom:true})}</div>}
       </div>}
     </ReadingContext.Provider>
   );
-}
-
-/** Says how far back an answer read from our own node goes. */
-function BlockWindowInfo({window}:{window:BlockWindow}) {
-  const time=window.since&&new Date(window.since).toLocaleString(activeLocale,{dateStyle:"short",timeStyle:"short"});
-  return <Info label={tf("tokenWindowLabel",{count:num(window.blocks)})}>{tf(time?"tokenWindowSince":"tokenWindowHelp",{count:num(window.blocks),time:time||""})}</Info>;
-}
-function TokenWindowNote({value}:{value:unknown}) {
-  const window=readTokenWindow(value);
-  return window ? <span className="token-window">{tf("tokenWindowLabel",{count:num(window.blocks)})}<BlockWindowInfo window={window}/></span> : null;
 }
 
 function NftInstances({id,token}:{id:string;token:AnyRow}) {
@@ -3033,9 +3099,9 @@ function NftInstances({id,token}:{id:string;token:AnyRow}) {
   const pager=<CursorPagination page={pages.page} previous={pages.previous} next={()=>data?.next_page_params&&pages.next(data.next_page_params)}
     hasNext={resource.current&&!!data?.next_page_params&&tokenCursorQuery(data.next_page_params)!==pages.query} pending={!data&&!resource.error}/>;
   return <div className="table-shell token-activity collection-instances">
-    <div className="token-list-controls"><button type="button" className={cx("token-refresh-button instances-refresh-button",resource.hasUpdates&&"has-updates")}
+    {(data||!isIndexUnavailable(resource.error,t))&&<div className="token-list-controls"><button type="button" className={cx("token-refresh-button instances-refresh-button",resource.hasUpdates&&"has-updates")}
       disabled={resource.pending} onClick={resource.refresh} aria-label={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}
-      title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>
+      title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>{pager}</div>}
     {data&&resource.error&&<div className="instances-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
     {!data?resource.error?<ErrorState error={t(resource.error)} onRetry={resource.refresh}/>:<Loading/>:
       data.items.length?<ReadingContext.Provider value={isReading(resource)}><div className="nft-grid">{data.items.map(item=><NftItem key={item.id} item={{...item,token}} ownerCurrent={resource.current}/>)}</div></ReadingContext.Provider>:
@@ -3057,6 +3123,11 @@ function NftDetail({ id, tokenId }: { id: string; tokenId: string }) {
   const resources=[profile,collection,count],errors=resources.filter(resource=>resource.error),refresh=()=>resources.forEach(resource=>resource.retry());
   const name=instance?.metadata?.name||`${token?.name||"NFT"} #${tokenId}`;
   useDocumentName(instance&&token&&name);
+  const collectionLink=(token:AnyRow)=><ExplorerLink className="nft-collection-link" to={`/token/${id}?tab=instances`}><TokenMark token={token}/><span>{token.name||t("Collection")}{token.symbol&&<small>{token.symbol}</small>}</span><ChevronRight size={16} aria-hidden="true"/></ExplorerLink>;
+  if(token&&!instance&&profile.error==="recordNotFound")return <div className="nft-instance-page">
+    <header className="nft-heading"><div className="nft-collection-line">{collectionLink(token)}</div><h1>#{tokenId}</h1></header>
+    <ErrorState error="recordNotFound" onRetry={refresh}/><p className="node-scope nft-missing" role="note"><span>{t("nftNotFoundHint")}</span></p>
+  </div>;
   if(!instance||!token)return errors.length?<ErrorState error={errors.some(resource=>resource.error==="recordNotFound")?"recordNotFound":[...new Set(errors.map(resource=>t(resource.error)))].join(" · ")} onRetry={refresh}/>:<Loading/>;
   const source=nftArtwork(instance);
   const owner=profile.current?addressOf(instance.owner):"",creator=addressOf(instance.creator);
@@ -3065,9 +3136,9 @@ function NftDetail({ id, tokenId }: { id: string; tokenId: string }) {
   const chooseTransfers=()=>{const url=new URL(location.href);url.searchParams.set("tab","transfers");history.replaceState({},"",url.pathname+url.search);setTab("transfers");};
   return <div className="nft-instance-page">
     <header className="nft-heading">
-      <div className="nft-collection-line"><ExplorerLink className="nft-collection-link" to={`/token/${id}?tab=instances`}><TokenMark token={token}/><span>{token.name||t("Collection")}{token.symbol&&<small>{token.symbol}</small>}</span><ChevronRight size={16} aria-hidden="true"/></ExplorerLink>
+      <div className="nft-collection-line">{collectionLink(token)}
         <button type="button" className="token-refresh-button nft-refresh-button" disabled={resources.some(resource=>resource.pending)} onClick={refresh} aria-label={t("restoredPageRefresh")} title={t("restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button></div>
-      <h1>{name}</h1><span className="nft-standard">{token.type||t("nftInstance")}</span>
+      <h1 title={name}>{name}</h1><span className="nft-standard">{token.type||t("nftInstance")}</span>
     </header>
     {errors.length>0&&<div className="nft-refresh-error"><ResourceError error={[...new Set(errors.map(resource=>t(resource.error)))].join(" · ")} pending={errors.some(resource=>resource.pending)} onRetry={()=>errors.forEach(resource=>resource.retry())}/></div>}
     <SectionTabs value={tab} onChange={setTab} items={[["overview",t("overview")],["transfers",t("Transfers")],["metadata",t("metadata")]]}/>
@@ -3075,10 +3146,10 @@ function NftDetail({ id, tokenId }: { id: string; tokenId: string }) {
       <section className="nft-detail">
         <NftMedia key={`${id}:${tokenId}`} source={source} name={name} t={t}/>
         <div className="nft-facts"><dl>
-          <Definition label={t("owner")}><span className="nft-owner nft-entity">{owner?<><EntityMark address={owner} entity={instance.owner}/><Copyable value={owner} display={labelOf(instance.owner)||short(owner,10,8)} link={`/address/${owner}`}/></>:isReading(profile)?<PendingValue/>:"N/A"}</span></Definition>
+          {(owner||token.type!=="ERC-1155")&&<Definition label={t("owner")}><span className="nft-owner nft-entity">{owner?<><EntityMark address={owner} entity={instance.owner}/><Copyable value={owner} display={labelOf(instance.owner)||short(owner,10,8)} link={`/address/${owner}`}/></>:isReading(profile)?<PendingValue/>: <Missing/>}</span></Definition>}
           {creator&&<Definition label={t("creator")}><span className="nft-entity"><EntityMark address={creator} entity={instance.creator}/><Copyable value={creator} display={labelOf(instance.creator)||short(creator,10,8)} link={`/address/${creator}`}/></span></Definition>}
           <Definition label={t("tokenId")}><Copyable value={tokenId} display={tokenId}/></Definition>
-          <Definition label={t("Transfers")}><button type="button" className="nft-transfer-count text-link" onClick={chooseTransfers}><bdi dir="ltr">{isReading(count)?<PendingValue small/>:formatChainAmount(transfersCount,0,activeLocale).replace(/^—$/,"N/A")}</bdi><ArrowUpRight size={16} aria-hidden="true"/></button></Definition>
+          {!(count.current&&count.data?.transfers_count==null)&&<Definition label={t("Transfers")}><button type="button" className="nft-transfer-count text-link" onClick={chooseTransfers}><bdi dir="ltr">{isReading(count)?<PendingValue small/>:formatChainAmount(transfersCount,0,activeLocale).replace(/^—$/,"N/A")}</bdi><ArrowUpRight size={16} aria-hidden="true"/></button></Definition>}
           <Definition label={t("Contract")}><Copyable value={id} display={id} link={`/address/${id}`}/></Definition>
         </dl></div>
       </section>
@@ -3089,7 +3160,7 @@ function NftDetail({ id, tokenId }: { id: string; tokenId: string }) {
       {externalDestination(instance.external_app_url)&&<a className="external-action" href={externalDestination(instance.external_app_url)} target="_blank" rel="noreferrer">{t("External collection")}<ExternalLink/></a>}
     </>:tab==="transfers"?<NftTransfers key={`${id}:${tokenId}`} id={id} tokenId={tokenId}/>:<section className="nft-json">
       <div><h2>{t("metadata")}</h2><Info label={t("metadata")}>{t("Confirm the contract address before interacting. Collection owners may be able to change NFT metadata or media.")}</Info></div>
-      <pre tabIndex={0} aria-label={t("metadata")}>{JSON.stringify(instance.raw_metadata||{},null,2)}</pre>
+      {instance.raw_metadata&&Object.keys(instance.raw_metadata).length?<pre tabIndex={0} aria-label={t("metadata")}>{JSON.stringify(instance.raw_metadata,null,2)}</pre>:<Empty>{t("nftMetadataMissing")}</Empty>}
     </section>}
   </div>;
 }
@@ -3111,9 +3182,9 @@ function NftTransfers({id,tokenId}:{id:string;tokenId:string}) {
       if(!Array.isArray(next.items))throw new Error(t("invalidApiResponse"));if(request===dataRequest.current)setTransfers((current:any)=>({...next,items:[...current.items,...next.items]}));
     }catch(e){if(request===dataRequest.current)setPageError(e instanceof Error?e.message:String(e));}finally{if(request===dataRequest.current)setLoadingMore(false);}
   };
-  const window=readTokenWindow(transfers);
+  const window=readBlockWindow(transfers?._ink_window);
   return <section className="nft-activity table-shell">
-    {window&&<div className="token-list-controls"><TokenWindowNote value={transfers}/></div>}
+    {window&&<BlockWindowNote window={window} locale={activeLocale}/>}
     {!transfers?<Loading/>:transfers.error?<ErrorState error={transfers.error} onRetry={()=>setRetry(value=>value+1)}/>:transfers.items.length?
       transfers.items.map((item:AnyRow,index:number)=><GenericActivity key={`${item.transaction_hash||"transfer"}:${index}`} item={item} type="NFT transfer" tokenContext={id}/>):<Empty>{window?tf("tokenWindowEmpty",{count:num(window.blocks)}):undefined}</Empty>}
     {pageError&&<p role="alert">{pageError}</p>}
@@ -3272,6 +3343,8 @@ function Pools() {
     return visible;
   }, [pools, query, dex, fee, minLiquidity, minVolume, sortBy, order]);
 
+  // Nothing to search or filter where the market data source lists no pool, as on the test network.
+  const none = resource.current ? !pools.length : isTestnet && !pools.length;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const activePage = Math.min(page, pageCount - 1);
   useEffect(()=>setPage(previous=>Math.min(previous,pageCount-1)),[pageCount]);
@@ -3343,7 +3416,7 @@ function Pools() {
         title={t("poolDirectory")}
         text={t("poolIntro")}
       />
-      <section className="pool-workbench" aria-label={t("poolFilters")}>
+      {!none && <section className="pool-workbench" aria-label={t("poolFilters")}>
         <div className="pool-filter-top">
           <label className="pool-search">
             <Search />
@@ -3360,7 +3433,7 @@ function Pools() {
             <SlidersHorizontal />
             <span>
               {activeFilters
-                ? `${activeFilters} ${t("filtersActive")}`
+                ? tf("filtersActive", { count: num(activeFilters) })
                 : t("allMarkets")}
             </span>
             <button disabled={!activeFilters && sortBy === "volume" && order === "desc"} onClick={resetFilters}>
@@ -3464,19 +3537,19 @@ function Pools() {
         </button>
         <div className="pool-result-bar">
           <strong>
-            {resource.current ? <>{filtered.length} {t("pools").toLocaleLowerCase()}</> : data ? "—" : t(error ? "unavailable" : "loadingRecords")}
+            {resource.current ? <>{num(filtered.length)} {t("pools").toLocaleLowerCase()}</> : data ? "—" : t(error ? "unavailable" : "loadingRecords")}
           </strong>
           <span>
             {t("sortedBy")} {sortLabel.toLocaleLowerCase()} ·{" "}
             {order === "desc" ? t("highToLow") : t("lowToHigh")}
           </span>
         </div>
-      </section>
+      </section>}
       {data && error && <div className="pool-refresh-error">
         <ResourceError error={resource.error} pending={resource.pending} onRetry={resource.retry} />
       </div>}
       <div className="table-shell pool-shell">
-        <div className="pool-table-head">
+        {!none && <div className="pool-table-head">
           <button onClick={() => toggleSort("pair")}>
             {t("pair")} {sortBy === "pair" && <ArrowDownUp />}
           </button>
@@ -3492,9 +3565,9 @@ function Pools() {
           <button onClick={() => toggleSort("volume")}>
             {t("volume24h")} {sortBy === "volume" && <ArrowDownUp />}
           </button>
-        </div>
+        </div>}
         {!data && !error ? (
-          <Loading />
+          <LedgerSkeleton kind="pools" label={t("loadingRecords")} />
         ) : !data && error ? (
           <ErrorState error={error} onRetry={resource.retry} />
         ) : visiblePools.length ? (
@@ -3512,10 +3585,10 @@ function Pools() {
                 <PoolPair pool={pool} />
                 <span>{pool.dex?.name || "—"}</span>
                 <span className="pool-fee" data-label={t("feeTier")}>{!resource.current ? <Missing/> : <><bdi dir="ltr">{poolFee(pool)}</bdi>{pool.fee_dynamic && Number(pool.fee) > 0 && <small>{t("Dynamic")}</small>}</>}</span>
-                <strong data-label={t("liquidity")}>
+                <strong data-label={t("liquidity")} className={pool.liquidity == null ? "value-missing" : undefined}>
                   {!resource.current ? <Missing/> : pool.liquidity == null ? "N/A" : money(pool.liquidity)}
                 </strong>
-                <strong data-label={t("volume24h")}>
+                <strong data-label={t("volume24h")} className={pool.volume_usd_24h == null ? "value-missing" : undefined}>
                   {!resource.current ? <Missing/> : pool.volume_usd_24h == null ? "N/A" : money(pool.volume_usd_24h)}
                 </strong>
                 <ArrowRight />
@@ -3523,7 +3596,7 @@ function Pools() {
             ))}
           </div></ReadingContext.Provider>
         ) : (
-          <Empty />
+          <Empty>{none && resource.current ? tf("poolsNone", { network: network.name }) : undefined}</Empty>
         )}
         {!!filtered.length && (
           <div className="pool-pagination">
@@ -3541,9 +3614,9 @@ function Pools() {
               </select>
             </label>
             <span>
-              {resource.current ? <>{activePage * pageSize + 1}–
-              {Math.min((activePage + 1) * pageSize, filtered.length)} {t("of")}{" "}
-              {filtered.length}</> : isReading(resource) ? <PendingValue small/> : "N/A"}
+              {resource.current ? <>{num(activePage * pageSize + 1)}–
+              {num(Math.min((activePage + 1) * pageSize, filtered.length))} {t("of")}{" "}
+              {num(filtered.length)}</> : isReading(resource) ? <PendingValue small/> : "N/A"}
             </span>
             <button
               aria-label={t("previousPoolPage")}
@@ -3582,7 +3655,9 @@ function PoolDetail({ id }: { id: string }) {
   const contractReader=useMemo(()=>contractAddress
     ? (signal:AbortSignal)=>readPoolContract(contractAddress,signal) : undefined,[contractAddress]);
   const contract=useCurrentSnapshot(contractReader);
-  const address=contract.data?.address,counters=contract.data?.counters,transactions=contract.data?.transactions;
+  const address=contract.data?.address,counters=contract.data?.counters,activity=contract.data?.activity;
+  // Totals, verification and reputation are recorded by the index alone: without it, they take no place on the page.
+  const fromNode=!!contract.data?.fromNode,activityWindow=readBlockWindow(activity?._ink_window);
   const marketMoney=(value:unknown)=>market.current && value!=null ? money(value) : isReading(market) ? <PendingValue/> : "N/A";
   const contractGap=(small=false)=>isReading(contract) ? <PendingValue small={small}/> : "N/A";
   useDocumentName(pool?.base_token_symbol && pool.quote_token_symbol && `${pool.base_token_symbol} / ${pool.quote_token_symbol}`);
@@ -3627,7 +3702,7 @@ function PoolDetail({ id }: { id: string }) {
           value={market.current ? <bdi dir="ltr">{poolFee(pool)}</bdi> : isReading(market) ? <PendingValue/> : "N/A"}
           note={[pool.fee_dynamic && Number(pool.fee) > 0 && t("Dynamic fee, last value"), pool.dex?.name].filter(Boolean).join(" · ")}
         />
-        {contractAddress && <Metric
+        {contractAddress && !(fromNode && counters?.transactions_count==null) && <Metric
           label={t("transactions")}
           value={contract.current && counters?.transactions_count!=null ? compact(counters.transactions_count) : contractGap()}
           note={isReading(contract) ? <PendingValue small/> : tf("{count} token transfers", { count: contract.current && counters?.token_transfers_count!=null ? compact(counters.token_transfers_count) : "N/A" })}
@@ -3680,18 +3755,22 @@ function PoolDetail({ id }: { id: string }) {
               address?.name || t("Automated market maker")}
           </h2>
           <dl>
-            <div>
+            {!(fromNode && address?.is_verified==null) && <div>
               <dt>{t("verified")}</dt>
               <dd>{!contract.current ? contractGap(true) : typeof address?.is_verified!=="boolean" ? "N/A" : address.is_verified ? t("Yes") : t("No")}</dd>
-            </div>
-            <div>
+            </div>}
+            {!(fromNode && !address?.proxy_type) && <div>
               <dt>{t("proxyType")}</dt>
               <dd>{contract.current ? proxyLabel(address?.proxy_type) : contractGap(true)}</dd>
-            </div>
-            <div>
+            </div>}
+            {fromNode && !!address?.code_size && <div>
+              <dt>{t("addressCodeSize")}</dt>
+              <dd>{contract.current ? bytes(address.code_size) : contractGap(true)}</dd>
+            </div>}
+            {!(fromNode && address?.reputation==null) && <div>
               <dt>{t("reputation")}</dt>
               <dd>{contract.current ? address?.reputation === "ok" ? t("No warning") : address?.reputation || "N/A" : contractGap(true)}</dd>
-            </div>
+            </div>}
             <div>
               <dt>{t("dex")}</dt>
               <dd>{pool.dex?.name || "—"}</dd>
@@ -3700,15 +3779,14 @@ function PoolDetail({ id }: { id: string }) {
         </article>}
       </section>
       {contractAddress && <section className="live-section pool-activity">
-        <SectionTitle eyebrow={t("POOL TRANSACTIONS")} title={t("latestActivity")} />
-        <div className="panel">
-          {!contract.current ? <div className="empty-state" role="status">{isReading(contract) ? t("loadingRecords") : t("unavailable")}</div> : transactions?.items?.length ? (
-            transactions.items
-              .slice(0, 10)
-              .map((tx: any) => <TxRow locale={activeLocale} key={tx.hash} tx={tx} />)
-          ) : (
-            <Empty />
-          )}
+        <div className="token-overview-head"><h2>{t(fromNode ? "Token transfers" : "latestActivity")}</h2>
+          <ExplorerLink to={`/address/${contractAddress}?tab=${fromNode ? "token-transfers" : "transactions"}`} aria-label={`${t("All")} · ${t(fromNode ? "Token transfers" : "latestActivity")}`}>{t("All")}<ArrowRight size={18} aria-hidden="true"/></ExplorerLink></div>
+        <div className="table-shell address-activity" aria-busy={contract.pending}>
+          {!contract.current ? isReading(contract) ? <Loading/> : <Empty>{t("unavailable")}</Empty>
+            : !activity?.items.length ? <Empty>{activityWindow ? tf("tokenWindowEmpty", { count: num(activityWindow.blocks) }) : t("noRecords")}</Empty>
+            : activity.items.slice(0, 10).map((item: AnyRow, index: number) => fromNode
+              ? <GenericActivity key={`${item.transaction_hash}:${item.log_index}:${index}`} item={item} type="token transfer"/>
+              : <TxRow locale={activeLocale} key={item.hash} tx={item}/>)}
         </div>
       </section>}
       {!contractAddress && <section className="methodology pool-identifier-note"><span>{t("poolIdentifier")}</span><p>{t("poolContractUnavailable")}</p></section>}
@@ -3733,13 +3811,13 @@ function TokenHolders({id,token,profileCurrent,profileReading}:{id:string;token:
     hasNext={resource.current&&!!data?.next_page_params&&tokenCursorQuery(data.next_page_params)!==pages.query}
     pending={!data&&!resource.error}/>;
   return <div className="table-shell address-activity token-activity holder-activity">
-    <div className="token-list-controls">
+    {(data||!isIndexUnavailable(resource.error,t))&&<div className="token-list-controls">
       <button type="button" className={cx("token-refresh-button holder-refresh-button",resource.hasUpdates&&"has-updates")}
         disabled={resource.pending} onClick={resource.refresh}
         aria-label={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}
         title={t(resource.hasUpdates?"Show updates":"restoredPageRefresh")}><RefreshCw size={18} aria-hidden="true"/></button>
       {pager}
-    </div>
+    </div>}
     {data&&resource.error&&<div className="holder-refresh-error"><ResourceError error={resource.error} pending={resource.pending} onRetry={resource.refresh}/></div>}
     {!data ? resource.error ? <ErrorState error={t(resource.error)} onRetry={resource.refresh}/> : <Loading/>
       : data.items.length ? <ReadingContext.Provider value={isReading(resource)||resource.current&&profileReading}><div className="holder-list">{data.items.map(item=><HolderRow key={addressOf(item.address)} item={item}
@@ -3815,12 +3893,13 @@ function AdvancedPage({ initialMode = "deposits" }: { initialMode?: string }) {
         <IndexedUpdates scope={`${path}:${resource.query}`} path={path} value={data} normalize={directoryResponse} enabled={!!data&&!error&&!resource.query} onApply={resource.apply} t={t}/>
         <LedgerPager t={t} pending={resource.pending} newest={resource.hasPrevious} previous={resource.hasPrevious} older={resource.hasNext} onNewest={resource.newest} onPrevious={resource.previous} onOlder={resource.next}/>
       </div>}
-      {pending ? <Loading/> : error ? <ErrorState error={t(error)} onRetry={resource.retry}/> : data?.items.length ? mode === "userops" ? <LedgerScroll className="user-operation-ledger" label={t("User operations")}>
+      {pending ? <LedgerSkeleton kind="directory" label={t("loadingRecords")}/> : error ? <ErrorState error={t(error)} onRetry={resource.retry}/> : data?.items.length ? mode === "userops" ? <LedgerScroll className="user-operation-ledger" label={t("User operations")}>
         <div className="operation-columns">{["User operations","Status","Smart account","Included in","fee"].map(label=><span key={label}>{t(label)}</span>)}</div>
         {data.items.map(item=><ProtocolRow key={item.hash} item={item} mode={mode}/>)}
       </LedgerScroll> : data.items.map((item,i)=><ProtocolRow key={item.hash||item.l2_transaction_hash||i} item={item} mode={mode}/>) : <Empty>{t("noRecords")}</Empty>}
       <Pagination next={resource.hasNext ? data?.next_page_params : undefined} onNext={resource.next} onReset={resource.newest} onPrevious={resource.previous} hasPrevious={resource.hasPrevious} canReset={resource.hasPrevious} page={resource.page}/>
     </div>
+    {isIndexUnavailable(error,t) && <NodeLists locale={activeLocale}/>}
   </section>;
 }
 
@@ -3861,15 +3940,14 @@ function ProtocolRow({ item, mode }: { item: AnyRow; mode: string }) {
       <div>
         <Copyable value={hash} link={`/tx/${hash}`} />
         <small>
-          {age(withdrawal ? item.l2_timestamp : item.l1_block_timestamp, "short")}
+          {(withdrawal ? item.l2_timestamp : item.l1_block_timestamp) ? <LiveAge timestamp={withdrawal ? item.l2_timestamp : item.l1_block_timestamp}/> : "N/A"}
         </small>
       </div>
       <div>
         <small>{withdrawal ? t("From") : t("L1 origin")}</small>
-        <Copyable
-          value={withdrawal ? addressOf(item.from) : item.l1_transaction_origin}
-          link={withdrawal ? `/address/${addressOf(item.from)}` : undefined}
-        />
+        <span className="directory-identity"><EntityMark address={withdrawal ? addressOf(item.from) : item.l1_transaction_origin} entity={withdrawal ? item.from : undefined}/>
+          {withdrawal ? <Copyable value={addressOf(item.from)} display={labelOf(item.from) || short(addressOf(item.from))} link={`/address/${addressOf(item.from)}`}/>
+            : <CopyableValue value={item.l1_transaction_origin} display={short(item.l1_transaction_origin)} link={`${l1Explorer}/address/${item.l1_transaction_origin}`} external t={t}/>}</span>
       </div>
       <div>
         <small>{t("L1 transaction")}</small>
@@ -3889,58 +3967,6 @@ function ProtocolRow({ item, mode }: { item: AnyRow; mode: string }) {
   );
 }
 
-function DevelopersPage() {
-  return (
-    <>
-      <PageIntro
-        eyebrow={t("API & STREAM")}
-        title={t("Developer API")}
-        text={t("Read-only explorer routes, live WebSocket events and local node status.")}
-      />
-      <section className="developer-grid">
-        <article>
-          <TerminalSquare />
-          <span>{t("EXPLORER API")}</span>
-          <h2>{t("Chain data")}</h2>
-          <code>{API}/explorer/blocks</code>
-          <code>{API}/explorer/transactions</code>
-          <code>{API}/explorer/tokens</code>
-          <p>{t("Blockscout API v2 data. Responses are cached locally; the last valid response is used during rate limits.")}
-          </p>
-        </article>
-        <article>
-          <Activity />
-          <span>WebSocket</span>
-          <h2>WebSocket</h2>
-          <code>{liveWebSocketUrl}</code>
-          <code>ink-observer.live.v1</code>
-          <code>{API}/live/status</code>
-          <p>{t("New block and node-status messages every two seconds. Frames include sequence IDs and timestamps; clients reconnect automatically.")}
-          </p>
-        </article>
-        <article>
-          <BarChart3 />
-          <span>{t("NODE & STATS")}</span>
-          <h2>{t("Node and charts")}</h2>
-          <code>{API}/network</code>
-          <code>{API}/stats/counters</code>
-          <code>{API}/stats/lines/activeAccounts</code>
-          <p>{t("Current OP-Reth status, Blockscout counters and the time series used on the analytics page.")}
-          </p>
-        </article>
-      </section>
-      <section className="methodology">
-        <span>{t("SECURITY")}</span>
-        <p>
-          {t("Indexed data uses GET and WebSocket. POST /contract-rpc only allows reads and simulations; the server cannot sign or broadcast.").replace("/contract-rpc", `${API}/contract-rpc`)}
-        </p>
-        <p>{t("Your wallet submits a contract transaction only after you confirm it. Keep local node credentials on the server.")}
-        </p>
-      </section>
-    </>
-  );
-}
-
 function Contracts() {
   const path="/explorer/smart-contracts",resource=useDirectoryPages(path,get);
   const {data,error,pending}=resource;
@@ -3949,7 +3975,7 @@ function Contracts() {
       <PageIntro
         eyebrow={t("VERIFIED SOURCE")}
         title={t("Verified contracts")}
-        text={`${t("contractDirectory")}${(data as AnyRow | undefined)?._ink_source === "sourcify" ? ` ${t("contractsFromSourcify")}` : ""}`}
+        text={`${t("contractDirectory")}${!data || (data as AnyRow)._ink_source === "sourcify" ? ` ${t("contractsFromSourcify")}` : ""}`}
       >
 
       </PageIntro>
@@ -3960,7 +3986,7 @@ function Contracts() {
       </div>
       <div className="contract-grid" aria-busy={pending} role="region" aria-label={t("Verified contracts")}>
         {pending ? (
-          <Loading />
+          <LedgerSkeleton kind="contracts" label={t("loadingRecords")} />
         ) : error ? (
           <ErrorState error={t(error)} onRetry={resource.retry} />
         ) : !data?.items.length ? <Empty>{t("noRecords")}</Empty> : (
@@ -4126,7 +4152,7 @@ function NetworkPage({ live }: { live: LiveData }) {
         </div>
         {observation ? <StatusPill ok={data.online && data.synced && data.derivation?.synced !== false}>{data.online ? data.synced ? data.derivation?.synced === false ? t("Behind") : t("Operational") : data.stale ? t("Behind") : t("Syncing") : t("Unavailable")}</StatusPill> : <span className="status">{gap}</span>}
       </section>
-      {data.derivation?.synced === false && <section className="sync-progress" aria-label={t("rollupBehind")}>
+      {data.online && data.derivation?.synced === false && <section className="sync-progress" aria-label={t("rollupBehind")}>
         <h2>{t("rollupBehind")}</h2>
         <p>{t("rollupBehindNote")}</p>
         <dl><div><dt>{t("L1 head observed")}</dt><dd>{metricValue(data.derivation.l1Head)}</dd></div><div><dt>{t("l1Processed")}</dt><dd>{metricValue(data.derivation.l1Block)}</dd></div><div><dt>{t("Behind")}</dt><dd>{metricValue(data.derivation.lag)}</dd></div></dl>
@@ -4146,7 +4172,7 @@ function NetworkPage({ live }: { live: LiveData }) {
         <Metric
           label={t("Finalized")}
           value={shownMetric(data.finalizedBlock)}
-          note={metricNote("{count} block lag", "count", finalityLag)}
+          note={metricNote("{count} blocks behind", "count", finalityLag)}
           icon={<ShieldCheck />}
         />
         <Metric
@@ -4226,7 +4252,7 @@ function NetworkPage({ live }: { live: LiveData }) {
             {isTestnet ? t("Direct connection") : data.l1Rpc?.online ? t("Available") : t("Degraded")}
           </StatusPill> : <span className="status">{gap}</span>}
           <small>
-            {!observation ? gap : isTestnet ? t("See L1 head observed above") : tf("{ready}/{total} upstreams ready", { ready: num(rpcReady), total: num(rpcUpstreams.length) })}
+            {!observation ? gap : isTestnet ? t("See L1 head observed above") : !rpcUpstreams.length ? "N/A" : tf("{ready}/{total} upstreams ready", { ready: num(rpcReady), total: num(rpcUpstreams.length) })}
           </small>
         </div>
       </section>
@@ -4360,9 +4386,9 @@ export default function App() {
     updatePageMetadata({
       doc: document, url: new URL(location.href), origin: canonicalOrigin, basePath,
       locale, title, description,
-      routeName: view.name, forceNoindex,
+      routeName: view.name, forceNoindex: forceNoindex || location.pathname === missingRecordPath,
     });
-    setPageTitle(title);
+    setPageTitle(title, description);
   }, [locale, view]);
   // Fetched once the page is idle: the directory then opens without a loading state.
   useEffect(() => {

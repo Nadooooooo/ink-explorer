@@ -138,3 +138,30 @@ test("costs follow the published table", () => {
   assert.equal(indexCost("https://h/api/v2/advanced-filters?x=1"), 50);
   assert.equal(indexCost("https://h/api/v2/addresses/0x" + "a".repeat(40) + "/internal-transactions"), 40);
 });
+
+test("nobody has asked since the start: one question tells the state, once a minute at most", async () => {
+  const asked = [];
+  let answer = response(403, { "cf-mitigated": "challenge", "content-type": "text/html" });
+  const { made, clock } = source({}, { fetcher: async url => { asked.push(url); return answer; } });
+  assert.equal(made.status().state, "unknown");
+  await Promise.all([made.probe(), made.probe()]);
+  assert.deepEqual(asked, [`${instance}/stats`], "one question, whoever asks at the same time");
+  assert.deepEqual([made.status().state, made.status().reason], ["closed", "challenge"]);
+  await made.probe();
+  assert.equal(asked.length, 1, "not again within the minute");
+  clock.at += 61000; answer = response(200);
+  await made.probe();
+  assert.equal(made.status().state, "open");
+  clock.at += 10 * 60000;
+  await made.probe();
+  assert.equal(asked.length, 2, "an open source is not probed");
+});
+
+test("a source that is switched off or cannot be reached is never reported as answering", async () => {
+  const off = source({ INK_INDEX: "off" }, { fetcher: async () => { throw new Error("must not be asked"); } });
+  await off.made.probe();
+  assert.equal(off.made.status().state, "off");
+  const unreachable = source({}, { fetcher: async () => { throw new TypeError("fetch failed"); } });
+  await unreachable.made.probe();
+  assert.equal(unreachable.made.status().state, "unknown");
+});

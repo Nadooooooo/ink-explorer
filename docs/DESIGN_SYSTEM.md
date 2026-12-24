@@ -69,7 +69,7 @@ Conserver cet ordre et vérifier les styles calculés sur le rendu compilé apr�
 un changement de tokens. Ne pas déplacer les règles de géométrie ni multiplier
 les nouvelles palettes dans les composants.
 
-La [revue du 17 octobre](POLISH_2026-10-17.md) reste un historique de l'ancienne
+La [revue du 17 octobre](history/POLISH_2026-10-17.md) reste un historique de l'ancienne
 présentation ; ses surfaces violettes et valeurs ne définissent plus la palette
 courante.
 
@@ -92,9 +92,16 @@ The shared tokens originate in `src/styles.css`; `redesign.css` and the visual-d
 | Identifiers, addresses, hashes, method names and code | `--font-mono`: DM Mono, falling back to monospace. Amounts, counts, dates, block numbers and known names use `--font-ui` with tabular figures |
 | Small line above a title ("BLOCK", "NODE STORAGE") | `500 12px/1.5 --font-mono`, `.15em`, on every page and width; no added spacing in Arabic, Hindi and Bengali, whose letters join |
 | Missing record, failed request | `src/ErrorState.tsx`: one component for a record that does not exist, a source that is down and a retry |
-| Section whose only source, the index, is closed | `ErrorState` again, on a neutral surface with the unplugged icon: nothing is broken. The first such section of a page explains it, the next ones take one line (`compact`). Drop the toolbar, counters and export of a list that cannot be shown |
+| Section whose only source, the index, is closed | `ErrorState` again, on a neutral surface with the unplugged icon: nothing is broken. The first such section of a page explains it, the next ones take one line (`compact`). One button per page, on the first section, asks for all of them. Drop the toolbar, counters and export of a list that cannot be shown |
 | Recovery after a refusal | `src/recovery.ts`: the page reads again by itself after 5, 10, 20, 40, then 60 seconds. The message stays still until the answer comes; a missing record is read once |
 | Token or collection without a logo | `src/TokenMark.tsx`: the first letter or digit of its name (else its symbol) in `--purple` on `--surface-muted`, 44 % of the mark; the coin icon only when neither has a letter |
+| List read from our own node | `src/NodeScope.tsx`: one strip (`.node-scope`) above the list says how far back our node reads, with the number of blocks and the date taken from the answer. It is the only note for a recent window: no info button, no second wording |
+| Column no row can fill | Not shown. A table never has a column that reads `N/A` on every row; the page says once, in its subtitle or its strip, what the list covers |
+| Closed list with lists our node can read | `NodeLists` under the closed state names the lists that still work, as links |
+| Tab whose only source, the index, is closed | The unplugged icon on the tab, with a title and a text for screen readers; in the phone's select the option says "not available now". Nothing is marked while the index answers |
+| Record overview while the index is closed | The facts our node knows, one line that names what the index alone records, then a short preview of the latest token transfers our node holds (three on a token, five on an address) under a heading with the way to the full list. An empty preview says how many blocks were read |
+| Method of a call | `src/MethodLabel.tsx` everywhere: the name from `src/method-names.ts` when the selector is known, else the four raw bytes in `.method-selector` with a hint that says what they are |
+| Top bar controls | Network, language and theme have no box of their own in the top bar; the language picker is a field only in the phone drawer |
 | Value still being read | `src/Reading.tsx`: a grey bar the height of the text (`PendingValue`). `N/A` is kept for a value that could not be read or does not exist; a page never goes through `N/A` while it loads |
 | List still being read | Skeleton with the same number of rows and the same height as the final list, so nothing below it moves |
 | Page or tab shipped as a separate file | `src/page-files.ts` loads the file before the page is shown. A spinner between two skeletons is a defect |
@@ -124,6 +131,10 @@ The shared tokens originate in `src/styles.css`; `redesign.css` and the visual-d
 - Panels: 20 px radius on desktop, 18 px in compact layouts.
 - Cards: 18 px radius on desktop, 16 px in compact layouts.
 - Controls: 10 px radius; shared minimum height of 36 px, then 44 px up to 760 px viewport width. Inline data links use at least 32 px height on phones; copy controls use 36 × 36 px. These comfort targets are distinct from the WCAG 2.2 AA 24 px minimum and its exceptions.
+- Folded blocks (`src/disclosures.css`) share one look: title in the link colour at 13 px, chevron at the end of the line, turned while open. The native triangle is never shown. A new `<details>` takes one of the classes listed there.
+- Sections of a record page: tabs from 1180 px, one native picker below. 14 px of air above and under them, whatever the section holds (`src/details.css`). A block page keeps its two short tabs at every width.
+- A closed source and a record that does not exist use the same message block: mark beside the title, message in the middle of its panel, neutral button.
+- Without the index, a page drops the rows and cards nobody can fill instead of showing "N/A" in them, and shows what our node knows in their place.
 - `src/touch-comfort.css` loads last: disclosure titles and table-toolbar actions are 44 px tall, transaction block links 32 px on phones, and data links 24 px on tablets. It pads links instead of changing their `display`, so truncation and wrapping survive.
 - No text is smaller than 12 px, at any width.
 - Cards of one row share the same padding. First or last cards must not keep a special one.

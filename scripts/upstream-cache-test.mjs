@@ -45,6 +45,9 @@ try{
   const base=`http://127.0.0.1:${port}`;
   let ready=false;for(let i=0;i<100;i++){try{ready=(await fetch(base+'/api/health')).ok;if(ready)break;}catch{}await new Promise(r=>setTimeout(r,50));}
   assert(ready,log);
+  // The server asks the index one question at its start, to know its state before a visitor asks.
+  for(let i=0;i<150&&statsHits<1;i++)await new Promise(r=>setTimeout(r,20));
+  assert.equal(statsHits,1,'The server asks the index once at its start');
   const legacy=await fetch(base+'/api/explorer/stats').then(response=>response.json());
   assert.equal(legacy.gas_prices.average,0.00017284,'Existing clients retain numeric gas estimates');
   const overviewResponse=await fetch(base+'/api/overview');
@@ -54,7 +57,7 @@ try{
   assert.equal(overviewResponse.headers.get('x-ink-data-status'),'fresh');
   assert.equal(overviewResponse.headers.get('x-ink-data-fetched-at'),new Date(now).toISOString());
   assert.equal((await fetch(base+'/api/explorer/stats').then(response=>response.json())).gas_prices.average,0.00017284,'Detailed requests must not overwrite the numeric response');
-  assert.equal(statsHits,0,'Chain statistics never cost an index call');
+  assert.equal(statsHits,1,'Chain statistics never cost an index call');
   const first=await fetch(base+'/api/explorer/blocks/12345');
   assert.equal(first.status,200);assert.equal((await first.json()).marker,'old');
   assert.equal(first.headers.get('x-ink-data-status'),'stale');

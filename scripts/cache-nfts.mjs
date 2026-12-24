@@ -2,6 +2,7 @@ import { sampleNftHolder } from "./public-nft-fixture.mjs";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:4188";
 const address = process.argv[2] || await sampleNftHolder(base);
+if (!address) throw new Error("The index is closed: give the address of a holder");
 if (!/^0x[a-fA-F0-9]{40}$/.test(address)) throw new Error("Expected an Ink address");
 
 const payload = await fetch(`${base}/api/explorer/addresses/${address}/nft`).then(async response => {

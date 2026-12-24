@@ -30,3 +30,33 @@
 .directory-page .user-operation-ledger .mobile-label { display:none; }
 .directory-page .operation-columns { background:var(--surface-header); color:var(--muted); font-size:12px; min-height:44px; border-bottom:1px solid var(--line); }
 .directory-page .operation-columns > span:last-child { text-align:end; }
+
+/* Every list page starts at the same height: the title, 8 px, the summary, then the list. */
+.ledger-page .stats-heading:has(+ .page-summary) { margin-bottom:0; }
+.ledger-page > .page-summary { margin:0 0 24px; }
+.explorer-page .page-intro .page-summary { margin-top:10px; }
+.explorer-page .page-intro:has(+ .explorer-list) { margin-bottom:12px; }
+
+/* A token list shows only the columns its rows can fill. */
+@media (min-width:761px) and (pointer:fine) {
+  .token-directory .token-table[data-facts="0"] > * { grid-template-columns:3fr 1fr; }
+  .token-directory .token-table[data-facts="1"] > * { grid-template-columns:2fr .6fr 1fr; }
+  .token-directory .token-table[data-facts="2"] > * { grid-template-columns:2fr .6fr .8fr 1fr; }
+}
+.token-directory-filters.unsorted { grid-template-columns:minmax(220px,1fr) minmax(150px,190px); }
+/* A value nobody states is quieter than a figure. */
+.value-missing { color:var(--muted); font-weight:400; }
+.directory-page .advanced-list .directory-identity .entity-mark { width:20px; height:20px; }
+/* Count at the start, export and pages together at the end. */
+.explorer-list-toolbar { height:auto; min-height:56px; padding-block:6px; gap:8px; }
+.explorer-list-toolbar > span:first-child { margin-inline-end:auto; }
+/* The count may take two lines; the pages stay beside it. */
+.token-directory .token-list-controls { flex-wrap:nowrap; }
+.token-directory .token-list-controls > span:first-child { flex:1 1 0; min-width:0; }
+/* Two addresses side by side on a phone: the room goes to the digits. */
+@media (max-width:480px) { .directory-page .advanced-list:not(.user-operation-ledger) .directory-identity > .entity-mark { display:none; } }
+/* A token without a market: its supply, across the market columns. */
+.token-directory .token-row > .token-supply-only { grid-column:3 / -1; color:var(--muted); font-size:12px; }
+.token-supply-only > small { font-size:12px; }
+.token-directory .token-row > .token-supply-only .mobile-label { display:none; }
+@media (max-width:760px), (pointer:coarse) { .token-directory .token-row > .token-supply-only { grid-column:1 / -1; } }

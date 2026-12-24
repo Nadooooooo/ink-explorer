@@ -1,12 +1,14 @@
 // Uniswap v4 PositionManager on Ink: https://developers.uniswap.org/deployments
 // Select a holder at runtime so the repository does not pin anyone's wallet.
+// Only the index lists holders: while it is closed there is none to select, and the answer is null.
 export const nftContract = "0x1b35d13a2E2528f192637F14B05f0Dc0e7dEB566";
 export const nftInstance = "545";
 
 export async function sampleNftHolder(base) {
   const response = await fetch(`${base}/api/explorer/tokens/${nftContract}/holders`);
+  const payload = await response.json().catch(() => ({}));
+  if (response.status === 503 && payload.error === "indexUnavailable") return null;
   if (!response.ok) throw new Error(`NFT holder list returned ${response.status}`);
-  const payload = await response.json();
   const candidates = (payload.items || []).filter((item) => {
     const address = item.address?.hash;
     if (!/^0x[a-fA-F0-9]{40}$/.test(address || "")) return false;

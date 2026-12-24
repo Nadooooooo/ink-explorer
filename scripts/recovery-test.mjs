@@ -8,7 +8,7 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
 const busy=()=>new Error('Data source unavailable');
 
 test('only a passing refusal is tried again',()=>{
-  for(const message of ['Data source unavailable','requestTimeout','apiConnectionFailed'])assert.equal(isPassing(new Error(message)),true,message);
+  for(const message of ['Data source unavailable','nodeUnavailable','requestTimeout','apiConnectionFailed'])assert.equal(isPassing(new Error(message)),true,message);
   for(const message of ['recordNotFound','invalidApiResponse','Invalid parameters or cursor.'])assert.equal(isPassing(new Error(message)),false,message);
   // A translated message keeps the nature of the refusal it came from.
   assert.equal(isPassing(Object.assign(new Error('Source indisponible'),{passing:true})),true);

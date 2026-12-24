@@ -6,7 +6,7 @@ import { ExplorerDirectory } from "./ExplorerDirectory";
 import Statistics from "./Statistics";
 import GasTracker from "./GasTracker";
 import { ExplorerLink } from "./ExplorerLink";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cloneElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Download } from "lucide-react";
 import { licenseNames } from "./contract-labels";
@@ -18,6 +18,10 @@ import { labelOf } from "./entity-label";
 import { requestJson, FILTER_TIMEOUT } from "./api-request";
 import { downloadCsv } from "./activity-data";
 import { isIndexUnavailable } from "./ErrorState";
+import LedgerSkeleton from "./LedgerSkeleton";
+import { LedgerPager } from "./LedgerViewport";
+import { NodeLists } from "./NodeScope";
+import { formatMessage } from "./i18n";
 import { labelled, percent } from "./label";
 
 type Row = Record<string, any>;
@@ -116,16 +120,24 @@ function List({
     (state.data !== undefined && !Array.isArray(state.data?.items)
       ? props.t("invalidApiResponse")
       : "");
-  const next = state.data?.next_page_params;
-  return (
+  const next = state.data?.next_page_params, more = !!next && Object.keys(next).length > 0;
+  const paged = position > 0 || more, closed = isIndexUnavailable(listError, props.t), pending = state.data === undefined && !listError;
+  // A page of its own, not a section of a record: it also says where to go when the index is closed.
+  const directory = !props.id && ["batches", "dispute-games"].includes(props.page);
+  const older = () => {
+    setCursors((old) => [...old.slice(0, position + 1), cursorQuery(next)]);
+    setOffsets((old) => [...old.slice(0, position + 1), offsets[position] + items.length]);
+    setPosition((v) => v + 1);
+  };
+  const pager = <LedgerPager t={props.t} pending={pending} newest={!pending && position > 0} previous={!pending && position > 0} older={!pending && !listError && more}
+    onNewest={() => setPosition(0)} onPrevious={() => setPosition((v) => v - 1)} onOlder={older}/>;
+  return (<>
     <section
       className={`table-shell explorer-list explorer-list-${props.page}`}
       aria-busy={state.data === undefined && !state.error}
     >
-      {!isIndexUnavailable(listError, props.t) && <div className="table-toolbar">
-        <span>
-          {props.t("Page")} {position + 1}
-        </span>
+      {!closed && <div className="table-toolbar explorer-list-toolbar">
+        <span>{pending ? props.t("loadingRecords") : listError && !visibleItems.length ? props.t("unavailable") : formatMessage(props.locale, "shown", { count: integer(visibleItems.length) })}</span>
         <button aria-label={props.t("exportPage")} title={props.t("exportPage")}
           className="text-link"
           disabled={!visibleItems.length}
@@ -145,8 +157,9 @@ function List({
         >
           <Download size={16} aria-hidden="true" /> CSV
         </button>
+        {paged && pager}
       </div>}
-      <State {...state} error={listError} t={props.t}>
+      {directory && state.data === undefined && !listError ? <LedgerSkeleton kind="directory" label={props.t("loadingRecords")}/> : <State {...state} error={listError} t={props.t}>
         {visibleItems.length ? (
           visibleItems.map((item: Row, index: number) => (
             <article
@@ -167,42 +180,14 @@ function List({
             )}
           </div>
         )}
-      </State>
-      {(position > 0 || !!next && Object.keys(next).length > 0) && <div className="pagination">
-        <button
-          disabled={!position || (state.data === undefined && !listError)}
-          onClick={() => setPosition(0)}
-        >
-          {props.t("Newest")}
-        </button>
-        <button
-          disabled={!position || (state.data === undefined && !listError)}
-          onClick={() => setPosition((v) => v - 1)}
-        >
-          {props.t("Previous")}
-        </button>
-        <button
-          disabled={
-            !next ||
-            !Object.keys(next).length ||
-            state.data === undefined ||
-            !!listError
-          }
-          onClick={() => {
-            const value = cursorQuery(next);
-            setCursors((old) => [...old.slice(0, position + 1), value]);
-            setOffsets((old) => [
-              ...old.slice(0, position + 1),
-              offsets[position] + items.length,
-            ]);
-            setPosition((v) => v + 1);
-          }}
-        >
-          {props.t("Next")}
-        </button>
+      </State>}
+      {paged && <div className="pagination ledger-pagination-footer">
+        <span>{formatMessage(props.locale, "Page {page}", { page: integer(position + 1) })}</span>
+        {cloneElement(pager, { bottom: true })}
       </div>}
     </section>
-  );
+    {directory && closed && <NodeLists locale={props.locale}/>}
+  </>);
 }
 
 function Accounts(props: ExplorerPageProps) {
@@ -412,11 +397,6 @@ function Games(props: ExplorerPageProps) {
   const count = useData(props, "/explorer/optimism/games/count");
   return (
     <Page title="Dispute games" props={props}>
-      <p>
-        {props.t(
-          "Dispute games challenge L2 output claims on Ethereum. Their contract addresses belong to L1.",
-        )}
-      </p>
       <RecordCount state={count} label={props.t("Total games")} t={props.t} />
       <List
         props={props}
@@ -787,9 +767,7 @@ export function AssetFlows(props: ExplorerPageProps & { tx: Row }) {
     <section className="asset-flows">
       <h2>{props.t("Asset flows")}</h2>
       <p>
-        {props.t(
-          "Indexed native and token movements are shown separately. Execution fees are displayed in transaction details.",
-        )}
+        {props.t("assetFlowsNote")}
       </p>
       {nativeTransfer && from && to && (
         <article className="explorer-record">
@@ -837,11 +815,6 @@ function Names(props: ExplorerPageProps) {
   );
   return (
     <Page title="Name services" props={props}>
-      <p>
-        {props.t(
-          "Names may be registered on another chain. Address links show the selected Ink network.",
-        )}
-      </p>
       <form
         className="explorer-search"
         onSubmit={(event) => {
@@ -867,7 +840,7 @@ function Names(props: ExplorerPageProps) {
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="search"
-            placeholder="name.eth / 0x…"
+            placeholder={"name.eth / 0x…\u200e"}
             maxLength={250}
           />
         </label>
@@ -887,6 +860,11 @@ function Names(props: ExplorerPageProps) {
         </label>
         <button type="submit" disabled={!name.trim()}>{props.t("search")}</button>
       </form>
+      <p>
+        {props.t(
+          "Names may be registered on another chain. Address links show the selected Ink network.",
+        )}
+      </p>
       {protocols.error && (
         <div role="alert">
           {protocols.error}{" "}
@@ -1223,11 +1201,6 @@ function Verification(props: ExplorerPageProps) {
   };
   return (
     <Page title="Verify contract" props={props}>
-      <p>
-        {props.t(
-          "Verify deployed bytecode against its original compiler input. Successful verification publishes the source code.",
-        )}
-      </p>
       <State {...config} t={props.t}>
         <form className="explorer-form" onSubmit={submit}>
           <p className="verification-destination">

@@ -1,5 +1,6 @@
 import { canonicalExplorerPath, pageStructuredData, parseExplorerPath, socialPageMetadata, usesExplorerTools } from "../src/page-seo.ts";
 import { defaultPageMetadata, explorerPageMetadata, notFoundPageCopy } from "../src/page-metadata.ts";
+import { namedDescription, namedTitle } from "../src/record-title.ts";
 import { ecosystemAppId } from "../src/ink-ecosystem-route.ts";
 import ecosystemIndex from "../src/ink-ecosystem-index.json" with { type: "json" };
 import localeMeta from "../src/locales/meta.json" with { type: "json" };
@@ -69,7 +70,7 @@ function localizedCanonical(origin, url, language, basePath) {
   return canonical.href;
 }
 
-export function renderPage(template, requestUrl, { origin, basePath = "", metadata, forceNoindex = false, initialContent = "", initialStyles = [] }) {
+export function renderPage(template, requestUrl, { origin, basePath = "", metadata, forceNoindex = false, missingRecord = false, recordName = "", initialContent = "", initialStyles = [] }) {
   const networkName = basePath === "/testnet" ? "Ink Sepolia" : "Ink Mainnet";
   let responseStatus = 200;
   const language = supportedLanguages.includes(
@@ -80,17 +81,18 @@ export function renderPage(template, requestUrl, { origin, basePath = "", metada
   const defaultMetadata = defaultPageMetadata(requestUrl.pathname, basePath).map(value => value.replaceAll("Ink Mainnet", networkName));
   const missing = defaultMetadata[0].startsWith("Page not found");
   const [missingHeading, missingDescription] = notFoundPageCopy(language);
-  const [rawTitle, description] = missing ? [`${missingHeading} — Ink Explorer`, missingDescription] : metadata || translatedMetadata(requestUrl, basePath, language) || defaultMetadata;
+  const [routeTitle, routeDescription] = missing ? [`${missingHeading} — Ink Explorer`, missingDescription] : metadata || translatedMetadata(requestUrl, basePath, language) || defaultMetadata;
   // Distinct Mainnet and Sepolia URLs need distinct titles in both the HTTP
   // shell and browser metadata, even when the translated route label is shared.
-  const title = basePath === "/testnet" && !rawTitle.includes(networkName)
-    ? `${rawTitle} · ${networkName}` : rawTitle;
+  const title = namedTitle(recordName, basePath === "/testnet" && !routeTitle.includes(networkName)
+    ? `${routeTitle} · ${networkName}` : routeTitle);
+  const description = namedDescription(recordName, routeDescription);
   const preloadPath = requestUrl.pathname === "/" ? "/api/overview" : requestUrl.pathname === "/blocks" ? `/api/explorer/blocks${requestUrl.searchParams.get("type") === "reorg" ? "?type=reorg" : ""}` : "";
   const preload = preloadPath
     ? `<link rel="preload" href="${basePath}${preloadPath}" as="fetch" crossorigin="anonymous" />`
     : "";
   const robots =
-    forceNoindex || missing || requestUrl.pathname === "/search"
+    forceNoindex || missing || missingRecord || requestUrl.pathname === "/search"
       ? "noindex,follow"
       : "index,follow,max-image-preview:large";
   if (missing) responseStatus = 404;
@@ -114,9 +116,14 @@ export function renderPage(template, requestUrl, { origin, basePath = "", metada
       // can survive a reload in WebKit and block the later native import.
       return scripts.map(path => `<link rel="prefetch" as="script" crossorigin="anonymous" href="${path}" />`).join("");
     })
+    // The application asks for its messages only once it runs: the document already knows which ones.
+    .replace(/<!-- ink-locale-scripts: ([^>]*?) -->/, (_, files) => {
+      const path = files.split(" ").find(entry => entry.startsWith(`${language}=`))?.slice(3) ?? "";
+      return /^\/assets\/[a-zA-Z0-9_-]+\.js$/.test(path) ? `<link rel="prefetch" as="script" crossorigin="anonymous" href="${path}" />` : "";
+    })
     .replace(
       /<html lang="[^"]+"(?: dir="[^"]+")?>/,
-      `<html lang="${language}" dir="${language === "ar" ? "rtl" : "ltr"}"${forceNoindex ? ' data-robots-policy="noindex"' : ""}>`,
+      `<html lang="${language}" dir="${language === "ar" ? "rtl" : "ltr"}"${forceNoindex ? ' data-robots-policy="noindex"' : missingRecord ? ' data-robots-policy="missing-record"' : ""}>`,
     )
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
     .replace(

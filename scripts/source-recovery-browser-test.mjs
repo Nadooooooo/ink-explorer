@@ -3,9 +3,13 @@
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {ignoreDocumentRecord} from './fixture-live.mjs';
+import {indexClosed} from './index-closed.mjs';
 
 const base=process.env.BASE_URL||'http://127.0.0.1:4297';
 const read=async path=>(await fetch(base+path)).json();
+// Two of these lists are the index's. While it is closed, their page recovers to that stated condition: it must
+// leave the outage message for it by itself, as the others leave it for their rows.
+const closed=await indexClosed(base);
 const [overview,tokens]=await Promise.all([read('/api/overview'),read('/api/explorer/tokens')]);
 const token=tokens.items[0].address_hash,height=overview.blocks[0].height;
 // Far from the live stream, which would fill the page without the index.
@@ -23,8 +27,8 @@ const pages=[
   ['filtered list','/txs?activity=filtered&transaction_types=ERC-20','/api/v1/transactions'],
   ['tokens','/tokens','/api/explorer/tokens'],
   ['contracts','/contracts','/api/explorer/smart-contracts'],
-  ['holders',`/token/${token}?tab=holders`,`/api/explorer/tokens/${token}/holders`],
-  ['batches','/batches','/api/explorer/optimism/batches'],
+  ['holders',`/token/${token}?tab=holders`,`/api/explorer/tokens/${token}/holders`,true],
+  ['batches','/batches','/api/explorer/optimism/batches',true],
   ['charts','/analytics','/api/stats/lines'],
   ['chart','/stats/newTxns','/api/stats/lines/newTxns'],
   ['pools','/pools','/api/contract-info/pools'],
@@ -33,7 +37,7 @@ const engines=Object.entries({chromium,firefox,webkit}).filter(([name])=>!proces
 let failed=0;
 for(const [engine,launcher] of engines){
   const browser=await launcher.launch(engine==='chromium'?{args:['--no-sandbox']}:{});
-  const check=async([name,path,api])=>{
+  const check=async([name,path,api,indexOnly])=>{
     const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage(),reads=[];
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
     try{
@@ -55,9 +59,11 @@ for(const [engine,launcher] of engines){
       assert.equal(reads.length,before+1,'one more read');
       assert.ok(reads.at(-1)-reads.at(-2)>=4500,`next read after ${reads.at(-1)-reads.at(-2)} ms`);
       assert.equal(await page.evaluate(()=>window.blinks),0,'the message blinked between two reads');
-      await page.waitForFunction(()=>!document.querySelector('main :is(.error-state,.resource-error,.chart-error)'),null,{timeout:45000});
+      const waits=closed&&indexOnly;
+      await page.waitForFunction(selector=>!document.querySelector(selector),waits?'main :is(.error-state:not(.index-closed),.resource-error,.chart-error)':'main :is(.error-state,.resource-error,.chart-error)',{timeout:45000});
+      if(waits)assert.ok(await page.locator('main .error-state.index-closed').count(),'the closed index is named');
       assert.deepEqual(errors,[]);
-      console.log(JSON.stringify({engine,name,passed:true,reads:reads.map(at=>at-reads[0])}));
+      console.log(JSON.stringify({engine,name,passed:true,...(waits?{indexClosed:true}:{}),reads:reads.map(at=>at-reads[0])}));
     }catch(error){failed++;console.log(JSON.stringify({engine,name,passed:false,reads:reads.map(at=>at-reads[0]),error:error.message.split('\n')[0]}));}
     finally{await context.close();}
   };

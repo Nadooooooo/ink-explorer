@@ -1,25 +1,23 @@
-// The browser tab title: the route's title plus the open record's name, bounded in length and
-// stripped of control and text-direction characters a stranger could put in a token name.
+// The browser tab and the metadata of the page: the route's own title, plus the name of the open record.
 import {useEffect} from 'react';
+import {documentName, namedDescription, namedTitle} from './record-title.ts';
 
-let pageTitle = '', recordName = '';
-const shorten = (name: string, length: number) => {
-  const letters = [...name];
-  return letters.length > length ? `${letters.slice(0, length - 1).join('').trimEnd()}…` : name;
+export {documentName, tokenTitle, addressTitle} from './record-title.ts';
+
+let pageTitle = '', pageDescription = '', recordName = '';
+const write = () => {
+  if (!pageTitle) return;
+  const title = namedTitle(recordName, pageTitle), description = namedDescription(recordName, pageDescription);
+  document.title = title;
+  for (const [selector, value] of [['meta[property="og:title"]', title], ['meta[name="twitter:title"]', title], ['meta[name="description"]', description], ['meta[property="og:description"]', description], ['meta[name="twitter:description"]', description]])
+    document.querySelector(selector)?.setAttribute('content', value);
 };
-// A tab and a search result show little: the whole title stays within 90 letters.
-const write = () => { if (pageTitle) document.title = recordName ? `${shorten(recordName, Math.max(16, 87 - [...pageTitle].length))} · ${pageTitle}` : pageTitle; };
 
-/** The title of the route: the same text as in the document sent by the server. */
-export function setPageTitle(title: string) {
+/** The title and description of the route: the same text as in the document sent by the server. */
+export function setPageTitle(title: string, description: string) {
   pageTitle = title;
+  pageDescription = description;
   write();
-}
-
-// A name written by a stranger must not reorder the rest of the tab title, nor fill it.
-export function documentName(value: unknown) {
-  const name = typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g, '').trim() : '';
-  return shorten(name, 48);
 }
 
 /** Puts the name of the open record first in the tab, as in "USDC · Ink token 0x2D27… — Ink Explorer". */
@@ -32,6 +30,3 @@ export function useDocumentName(value: unknown) {
     return () => { recordName = ''; write(); };
   }, [name]);
 }
-
-export const tokenTitle = (token: {name?: string | null; symbol?: string | null} | null | undefined) =>
-  token?.name && token.symbol && token.symbol !== token.name ? `${token.name} (${token.symbol})` : token?.name || token?.symbol;

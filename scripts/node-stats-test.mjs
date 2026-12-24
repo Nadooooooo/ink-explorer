@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Interface } from "ethers";
-import { createStatsFamily, blockTime, feedPrice, gasPrices } from "../server/node/stats.mjs";
+import { applyEtherPrice, createStatsFamily, shareEtherPrice, blockTime, feedPrice, gasPrices } from "../server/node/stats.mjs";
 import { registerHooks } from "node:module";
 
 registerHooks({ resolve(specifier, context, next) { try { return next(specifier, context); } catch (error) { if (specifier.startsWith(".") && context.parentURL?.includes("/src/") && !/\.[a-z]+$/.test(specifier)) return next(`${specifier}.ts`, context); throw error; } } });
@@ -26,11 +26,11 @@ test("every source answers: the fields the pages read are there", async () => {
   assert.equal(family.policy, "node-first"); assert.ok(family.match("stats")); assert.ok(!family.match("stats/charts/transactions"));
   assert.equal(value.coin_price, "1520.20"); assert.equal(value.total_addresses, "14594228"); assert.equal(value.total_transactions, "425915996"); assert.equal(value.transactions_today, "3169647");
   assert.equal(value.total_blocks, "101"); assert.equal(value.average_block_time, 1000); assert.equal(value.network_utilization_percentage, 12.5); assert.equal(value._ink_source, "node");
-  // The gas tracker reads the answer through this function: exact prices, and no invented waiting time.
+  // The gas tracker reads the answer through this function: exact prices and tips; the short form has no tip.
   const detailed = await answer("gas_oracle=updated");
   assert.equal(value.gas_prices.average, 204 / 1e9); assert.equal(detailed.gas_prices.average.wei, "204"); assert.equal(detailed.gas_prices.average.priority_fee_wei, "4");
-  for (const oracle of [normalizeGasOracle(value), normalizeGasOracle(detailed)]) {
-    assert.deepEqual(oracle.estimates.average, { gwei: 204 / 1e9, seconds: null }); assert.equal(oracle.updatedAt, new Date(NOW).toISOString());
+  for (const [oracle, tip] of [[normalizeGasOracle(value), null], [normalizeGasOracle(detailed), 4 / 1e9]]) {
+    assert.deepEqual(oracle.estimates.average, { gwei: 204 / 1e9, tip }); assert.equal(oracle.updatedAt, new Date(NOW).toISOString());
   }
 });
 
@@ -81,4 +81,20 @@ test("gas prices are the next base fee plus the median tip; blocks where nobody 
 test("the block time needs two dated blocks", () => {
   assert.equal(blockTime([]), null); assert.equal(blockTime(synced.blocks.slice(0, 1)), null);
   assert.equal(blockTime([{ height: 2, timestamp: "x" }, { height: 1, timestamp: "y" }]), null);
+});
+
+test("a late, failed or unknown ETH price leaves the answer of the index unchanged and on time", async () => {
+  const answer = () => ({ coin_balance: "1", exchange_rate: "1526.12" });
+  assert.equal((await shareEtherPrice(answer(), async () => "1500.05")).exchange_rate, "1500.05");
+  for (const read of [async () => null, async () => { throw new Error("down"); }, () => { throw new Error("down"); }, () => new Promise(() => {})]) {
+    const started = Date.now();
+    assert.equal((await shareEtherPrice(answer(), read, 40)).exchange_rate, "1526.12");
+    assert.ok(Date.now() - started < 1000);
+  }
+});
+
+test("answers of the index take the ETH price of the header, for wrapped ETH and for balances only", () => {
+  const weth = "0x4200000000000000000000000000000000000006";
+  const value = applyEtherPrice({ items: [{ token: { address_hash: weth, exchange_rate: "1526.12" } }, { token: { address_hash: `0x${"1".repeat(40)}`, exchange_rate: "1.00" } }], profile: { coin_balance: "1", exchange_rate: "1526.12" } }, "1500.05");
+  assert.deepEqual([value.items[0].token.exchange_rate, value.items[1].token.exchange_rate, value.profile.exchange_rate], ["1500.05", "1.00", "1500.05"]);
 });

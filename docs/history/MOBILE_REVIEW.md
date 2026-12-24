@@ -96,7 +96,7 @@ Axe and ARIA/focus checks do not execute VoiceOver/TalkBack. Production HTTPS an
 real chain reads were exercised; iOS/Android operating systems were not executed.
 
 The mobile layout uses shared rules in `src/mobile.css` and the
-[design system](DESIGN_SYSTEM.md). The 2 October 2026 release campaign exercised
+[design system](../DESIGN_SYSTEM.md). The 2 October 2026 release campaign exercised
 306 mobile checks in Chromium, Firefox and WebKit, plus 20 route states at 12
 widths, responsive interactions and ten locales. See [the validation scope](EXPLORER_AUDIT.md).
 
@@ -158,7 +158,7 @@ every possible account, token metadata payload or upstream outage is bug-free.
 ## Reproduce the checks
 
 Install the Playwright browser engines and run the suites against a built,
-isolated server as described in [the test protocol](TEST_PROTOCOL.md):
+isolated server as described in [the test protocol](../TEST_PROTOCOL.md):
 
 ```bash
 npm run test:mobile
@@ -227,7 +227,7 @@ run did not test the then-unpublished candidate. The corrected 16 October build
 is now deployed and its exact assets and real public explorer workflows have
 been verified. This historical record describes browser simulations. The
 device checklist below is still pending. See the
-[release test protocol](TEST_PROTOCOL.md#acceptance-gates-and-evidence) for
+[release test protocol](../TEST_PROTOCOL.md#acceptance-gates-and-evidence) for
 the evidence required for a new release.
 
 For each real device, record its model, OS version, browser version, deployment

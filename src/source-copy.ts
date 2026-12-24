@@ -7,8 +7,11 @@ import { addressesSourceCopy } from "./source-messages/addresses";
 import { tokensSourceCopy } from "./source-messages/tokens";
 import { contractsSourceCopy } from "./source-messages/contracts";
 import { statesSourceCopy } from "./source-messages/states";
+import { listsSourceCopy } from "./source-messages/lists";
+import { recordsSourceCopy } from "./source-messages/records";
+import { shellSourceCopy } from "./source-messages/shell";
 
 const locales = ["en", "zh", "hi", "es", "fr", "ar", "bn", "pt", "ru", "ja"] as const;
-const parts = [chainSourceCopy, transactionsSourceCopy, addressesSourceCopy, tokensSourceCopy, contractsSourceCopy, statesSourceCopy];
+const parts = [chainSourceCopy, transactionsSourceCopy, addressesSourceCopy, tokensSourceCopy, contractsSourceCopy, statesSourceCopy, listsSourceCopy, recordsSourceCopy, shellSourceCopy];
 
 export const sourceCopy = Object.fromEntries(locales.map(locale => [locale, Object.assign({}, ...parts.map(part => part[locale]))])) as Record<Locale, Record<string, string>>;

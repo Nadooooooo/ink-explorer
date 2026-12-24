@@ -30,9 +30,9 @@ for(const [engine,launcher] of Object.entries({chromium,firefox,webkit})){
         await page.locator('.filtered-activity .table-toolbar button[aria-label]').last().click();await page.waitForFunction(()=>!document.querySelector('.filtered-activity [aria-busy="true"]'));
         assert.equal(reads.at(-1),4);
       }else{
-        // While it walks, the page says how far back it has looked so far.
+        // While it walks, the page says how far back it has looked so far. French puts a no-break space before the semicolon.
         if(reach)await page.waitForFunction(()=>/jusqu’au bloc 63\D975\D563 pour l’instant/.test(document.querySelector('.filtered-activity .filtered-walk')?.textContent||''),null,{timeout:20000});
-        await page.waitForFunction(pattern=>new RegExp(pattern).test(document.querySelector('.filtered-activity .empty')?.textContent||''),reach?'jusqu’au bloc 63\\D971\\D563 ; continuez':'suivante',{timeout:20000});
+        await page.waitForFunction(pattern=>new RegExp(pattern).test(document.querySelector('.filtered-activity .empty')?.textContent||''),reach?'jusqu’au bloc 63\\D971\\D563\\s; continuez':'suivante',{timeout:20000});
         assert.deepEqual(reads,[0,1,2,3,4],'four automatic stretches, then the reader decides');
         assert.equal(await page.locator('.filtered-activity .filtered-walk').count(),0,'the progress line leaves with the answer');
       }

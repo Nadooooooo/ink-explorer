@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {statisticsSources} from './fixture-live.mjs';
+// The page rewords a few titles and descriptions of the statistics service.
+import {counterTitle} from '../src/counter-titles.ts';
+import {chartDescription} from '../src/chart-descriptions.ts';
 const base=process.env.BASE_URL||'http://127.0.0.1:4310',out=process.env.STAT_COPY_OUTPUT||'reports/stat-copy/browser';
 const sources=await statisticsSources(base),axe=await readFile('node_modules/axe-core/axe.min.js','utf8'),results=[];
 const day=ago=>new Date(Date.now()-ago*86400000).toISOString().slice(0,10);
@@ -55,12 +58,12 @@ for(const engine of engines){const browser=await({chromium,firefox,webkit})[engi
    }
    await page.screenshot({path:`${out}/${engine}-${locale}-${prefix?'sepolia':'mainnet'}-${width}-stats.png`});
    // The two counters fed by the node itself have their own wording, and no figure here: the stream is cut.
-   for(const counter of source.counters.counters.filter(counter=>!['totalBlocks','newTxns24h'].includes(counter.id))){const card=page.locator('.stats-counters article').filter({has:page.getByRole('button',{name:t(counter.title),exact:true})});assert.equal(await card.locator('strong').getAttribute('title'),counter.value);await help(card.locator('.info-button'),counter.description,counter.id==='totalAccountAbstractionWallets'?'counter-help':undefined);}
+   for(const counter of source.counters.counters.filter(counter=>!['totalBlocks','newTxns24h'].includes(counter.id))){const card=page.locator('.stats-counters article').filter({has:page.getByRole('button',{name:t(counterTitle(counter.id,counter.title)),exact:true})});assert.equal(await card.locator('strong').getAttribute('title'),counter.value);await help(card.locator('.info-button'),counter.description,counter.id==='totalAccountAbstractionWallets'?'counter-help':undefined);}
    for(const section of source.lines.sections){
     await page.locator('.stats-category-select select').selectOption(section.id);
     assert.equal(await page.locator('.stats-category-select select option:checked').textContent(),t(section.title));
     const cards=page.locator('.stats-chart-card');await cards.first().waitFor();assert.equal(await cards.count(),section.charts.length);
-    for(let i=0;i<section.charts.length;i++){const chart=section.charts[i],card=cards.nth(i);assert.equal(await card.locator('h2').textContent(),t(chart.title));assert(await fit(card.locator('h2')),`Clipped chart title: ${chart.title}`);await clearActions(card);await help(card.locator('.info-button'),chart.description,chart.id==='accountAbstractionWalletsGrowth'?'chart-help':undefined);}
+    for(let i=0;i<section.charts.length;i++){const chart=section.charts[i],card=cards.nth(i);assert.equal(await card.locator('h2').textContent(),t(chart.title));assert(await fit(card.locator('h2')),`Clipped chart title: ${chart.title}`);await clearActions(card);await help(card.locator('.info-button'),chartDescription(chart.id,chart.description),chart.id==='accountAbstractionWalletsGrowth'?'chart-help':undefined);}
    }
    // Both translated phrases and the API's English chart titles remain searchable.
    await page.locator('.stats-category-select select').selectOption('');

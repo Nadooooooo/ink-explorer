@@ -212,7 +212,7 @@ try {
     await page
       .locator('.contract-interaction input[type="search"]')
       .fill(signature);
-    const visible = await page.$(".contract-method:not([hidden])");
+    const visible = await page.waitForSelector(".contract-method:not([hidden])");
     if (!(await visible.evaluate(element => element.open)))
       await page.locator(".contract-method:not([hidden]) summary").click();
   };

@@ -37,11 +37,15 @@ import {createReceiptArchive,createTransactionWalk} from './transaction-walk.mjs
 import {dappsResponse} from './dapps-response.mjs';
 import {createChainFacts} from './chain-facts.mjs';
 import {fillTokenLogos} from './token-logos.mjs';
+import {createAnswerCache} from './answer-cache.mjs';
 import {createStateBalances} from './state-balances.mjs';
 import { createIndexSource, IndexUnavailableError, USER_AGENT } from "./index-source.mjs";
+import { remember } from "./bounded-map.mjs";
 import { createChainReader } from "./chain-reader.mjs";
+import { createSourcify } from "./sourcify.mjs";
 import { createFamilies } from "./node/families.mjs";
-import { ChainUnavailableError } from "./node/chain-scan.mjs";
+import { createEtherPrice, shareEtherPrice } from "./node/stats.mjs";
+import { fromOwnNode, NODE_RETRY_SECONDS, NodeUnavailableError, publicFailure } from "./public-failure.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -84,23 +88,24 @@ const opNodeRpc = process.env.INK_OP_NODE_RPC || `http://127.0.0.1:${testnet ? 9
 const metricsUrl = process.env.INK_METRICS_URL || `http://127.0.0.1:${testnet ? 9101 : 9001}/metrics`;
 const nodeDataDir = process.env.INK_NODE_DATA_DIR?.trim();
 const receiptArchive=createReceiptArchive({url:process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com")});
-const contractRpc = createContractRpc({ localUrl: rpcUrl, chainId,
+const contractRpc = createContractRpc({ reportFailure, localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   browserOrigin });
-const approvals = createApprovals({ localUrl: rpcUrl, chainId,
+const approvals = createApprovals({reportFailure, localUrl: rpcUrl, chainId,
   publicUrl: process.env.INK_PUBLIC_RPC || (testnet ? "https://rpc-gel-sepolia.inkonchain.com" : "https://rpc-gel.inkonchain.com"),
   logsUrl: process.env.BLOCKSCOUT_LOGS_API || new URL("/api", explorerApi).href,
   filtersUrl: `${explorerApi.replace(/\/$/, "")}/advanced-filters`,
   browserOrigin, send: json, indexSource, chain,
   // Asked at the first visit, once the families below exist.
   knownTokens: () => nodeFamilies.families.find(family => family.name === "addresses").knownTokens() });
-const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json,indexSource,chainId});
+const sourceVerification = createSourceVerification({api:explorerApi,socketOrigin:explorerOrigin,browserOrigin,send:json,indexSource,chainId,
+  // Its own reader: a busy hour on the pages must not use up what a visitor needs to send a source.
+  sourcify:createSourcify({chainId}),reportFailure});
 const communityTags = communityTagStore(path.join(root,"data","community-tags",String(chainId)));
 const submitCommunityTag = createTagSubmission({store:communityTags,browserOrigin,send:json});
 const l1FailoverStatusUrl =
   process.env.INK_L1_FAILOVER_STATUS || "http://127.0.0.1:18545/readyz";
 const startedAt = Date.now();
-const cache = new Map();
 const upstreamCache = new Map();
 const upstreamInflight = new Map();
 const parentRequestGate = createParentRequestGate();
@@ -162,11 +167,6 @@ scheduleCachePrune();
 const pruneTimer = setInterval(scheduleCachePrune, 60 * 60 * 1000);
 pruneTimer.unref();
 
-function setBounded(map, key, value, limit) {
-  map.delete(key);
-  map.set(key, value);
-  if (map.size > limit) map.delete(map.keys().next().value);
-}
 const diskCachePath = (url) =>
   path.join(cacheDir, `${createHash("sha256").update(url).digest("hex")}.json`);
 
@@ -197,18 +197,13 @@ function recordFreshness(entry) {
   current.stale ||= Boolean(entry.stale);
 }
 
-async function cached(key, ttl, loader) {
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < ttl) {
-    recordFreshness(hit.freshness);
-    return hit.value;
-  }
-  const freshness = { at: Infinity, stale: false };
-  const value = await responseFreshness.run(freshness, loader);
-  recordFreshness(freshness);
-  setBounded(cache, key, { at: Date.now(), value, freshness }, 1000);
-  return value;
-}
+const cached = createAnswerCache({
+  record: recordFreshness,
+  observe: async loader => {
+    const freshness = { at: Infinity, stale: false };
+    return { value: await responseFreshness.run(freshness, loader), freshness };
+  },
+});
 
 const DAY = 24 * 60 * 60 * 1000;
 // A snapshot stands in for a failed read for a day; for a week while the index itself is closed.
@@ -223,7 +218,7 @@ async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOrac
       const stored = JSON.parse(await readFile(diskCachePath(key), "utf8"));
       if (stored.url === key && Number.isFinite(stored.at) && stored.at <= Date.now() && Date.now() - stored.at < 7 * DAY) {
         previous = { at: stored.at, value: stored.value };
-        setBounded(upstreamCache, key, previous, 2000);
+        remember(upstreamCache, key, previous, 2000);
       }
     } catch {
       /* cold cache */
@@ -244,7 +239,7 @@ async function fetchJson(url, timeout = 12000, allowStale = true, updatedGasOrac
   try {
     const entry = await request;
     recordFreshness(entry);
-    setBounded(upstreamCache, key, entry, 2000);
+    remember(upstreamCache, key, entry, 2000);
     // A fallback is the same snapshot, not a new upstream observation. Preserve
     // its original timestamp so repeated outages cannot renew its 24h lifetime.
     if (!entry.stale)
@@ -432,11 +427,11 @@ async function networkSnapshot() {
     chainId: hexNumber(value(4)),
     head,
     gasPriceWei: hexNumber(value(3)),
-    executionPeers: hexNumber(value(2)) ?? 0,
-    rollupPeers: p2p.connected ?? 0,
-    routingTablePeers: p2p.table ?? 0,
-    knownPeers: p2p.known ?? 0,
-    topicPeers: p2p.blocksTopicV4 ?? p2p.blocksTopicV3 ?? p2p.blocksTopic ?? 0,
+    executionPeers: hexNumber(value(2)),
+    rollupPeers: p2p.connected ?? null,
+    routingTablePeers: p2p.table ?? null,
+    knownPeers: p2p.known ?? null,
+    topicPeers: p2p.blocksTopicV4 ?? p2p.blocksTopicV3 ?? p2p.blocksTopic ?? null,
     safeBlock: rollup?.safe_l2?.number ?? null,
     finalizedBlock: finalized,
     finalityLag: head && finalized ? head - finalized : null,
@@ -502,82 +497,47 @@ const liveState = {
 const liveWss = new WebSocketServer({ noServer: true, maxPayload: 1024, autoPong: false, handleProtocols: protocols => protocols.has("ink-explorer.delta.v1") ? "ink-explorer.delta.v1" : false });
 const transactionQueryBudget = { active:0, requests:0, reset:Date.now()+60000 };
 
-function rpcBlock(block) {
-  if (!block) return null;
-  const gasUsed = hexNumber(block.gasUsed) || 0;
-  const gasLimit = hexNumber(block.gasLimit) || 0;
-  return {
-    hash: block.hash,
-    height: hexNumber(block.number),
-    timestamp: new Date(hexNumber(block.timestamp) * 1000).toISOString(),
-    transactions_count: block.transactions?.length || 0,
-    gas_used: String(gasUsed),
-    gas_limit: String(gasLimit),
-    gas_used_percentage: gasLimit ? (gasUsed / gasLimit) * 100 : 0,
-    size: hexNumber(block.size),
-    transaction_fees: null,
-    _live: true,
-    miner: block.miner,
-  };
+// The rows as text, once for all the feeds: each one only compares them with what it already sent.
+let liveRows = null;
+function currentRows() {
+  if (liveRows?.blocks !== liveState.blocks || liveRows.transactions !== liveState.transactions)
+    liveRows = { blocks: liveState.blocks, transactions: liveState.transactions, text: {
+      blocks: new Map(liveState.blocks.map(item => [item.height, JSON.stringify(item)])),
+      transactions: new Map(liveState.transactions.slice(0, 50).map(item => [item.hash, JSON.stringify(item)])),
+    } };
+  return liveRows.text;
 }
-
-function rpcTransactions(block) {
-  if (!Array.isArray(block?.transactions)) return [];
-  const blockNumber = hexNumber(block.number);
-  const timestamp = new Date(hexNumber(block.timestamp) * 1000).toISOString();
-  return block.transactions
-    .slice(0, 50)
-    .filter((transaction) => transaction && typeof transaction === "object")
-    .map((transaction) => {
-      let value = null;
-      try {
-        if (transaction.value != null) value = BigInt(transaction.value).toString();
-      } catch {
-        /* malformed values remain unavailable */
-      }
-      return {
-        hash: transaction.hash,
-        status: null,
-        result: "confirmed",
-        block_number: blockNumber,
-        timestamp,
-        from: { hash: transaction.from },
-        to: transaction.to ? { hash: transaction.to } : null,
-        value,
-        method:
-          transaction.input && transaction.input !== "0x"
-            ? "contract call"
-            : "transfer",
-        transaction_types: [],
-        _live: true,
-      };
-    });
-}
-
-function sendLive(socket, type = "snapshot") {
+function sendLive(socket, type = "snapshot", written = new Map()) {
   if (socket.readyState !== WebSocket.OPEN || !liveState.network) return;
   if (socket.bufferedAmount > 1024 * 1024) { socket.close(1013,"Slow connection; reconnect for a snapshot"); return; }
+  const delta=socket.protocol === "ink-explorer.delta.v1", since=delta ? socket.feedState : "whole";
+  if (delta) socket.feedState=currentRows();
+  // Feeds that already hold the same rows receive the same words.
+  if (!written.has(since)) written.set(since,liveFrame(type,delta,since));
+  socket.send(written.get(since));
+}
+function liveFrame(type, delta, since) {
   const frame={ type,protocol:"ink-observer.live.v1",sequence:liveState.sequence,sentAt:new Date().toISOString(),network:liveState.network,
     block:liveState.block,transactions:liveState.transactions.slice(0,50),blocks:liveState.blocks,utilization:liveState.utilization,rolling24h:rollingReader.current(liveState) };
-  if (socket.protocol === "ink-explorer.delta.v1") {
-    const previous=socket.feedState || {blocks:new Map(),transactions:new Map()};
-    const blocks=new Map(frame.blocks.map(item=>[item.height,JSON.stringify(item)]));
-    const transactions=new Map(frame.transactions.map(item=>[item.hash,JSON.stringify(item)]));
-    frame.delta=true;frame.reset=!socket.feedState;
+  if (delta) {
+    const previous=since || {blocks:new Map(),transactions:new Map()};
+    const {blocks,transactions}=currentRows();
+    frame.delta=true;frame.reset=!since;
     frame.window={fromBlock:liveState.blocks.at(-1)?.height,toBlock:liveState.block?.height};
     frame.blocks=frame.blocks.filter(item=>previous.blocks.get(item.height)!==blocks.get(item.height));
     frame.transactions=frame.transactions.filter(item=>previous.transactions.get(item.hash)!==transactions.get(item.hash));
-    socket.feedState={blocks,transactions};
   }
-  socket.send(JSON.stringify(frame));
+  return JSON.stringify(frame);
 }
 
 function broadcastLive(type) {
-  for (const socket of liveWss.clients) sendLive(socket, type);
+  const written = new Map();
+  for (const socket of liveWss.clients) sendLive(socket, type, written);
 }
 
 let liveTransport = "polling";
 let snapshotRequestedAt=0;
+let identitiesTimer=null;
 const liveIdentities=createLiveIdentities({enabled:()=>liveWss.clients.size>0 || Date.now()-snapshotRequestedAt<30000,
   // Names for the live feed are a comfort: never worth index credits, so only the keyless instance is
   // asked, while it is open. The node, the known tokens and the community labels answer otherwise.
@@ -588,10 +548,18 @@ const liveIdentities=createLiveIdentities({enabled:()=>liveWss.clients.size>0 ||
     }
     return (await nodeTransactions.describe([hash])).get(hash);
   },onChange:()=>{
-  if(!liveState.network?.synced)return;
-  const snapshot=liveIdentities.apply(canonicalFeed.snapshot());
-  liveState.transactions=snapshot.transactions;liveState.sequence++;broadcastLive("network");
+  // Names arrive one by one: those of the same moment reach the visitors together.
+  identitiesTimer||=setTimeout(announceIdentities,300);
 }});
+function announceIdentities() {
+  identitiesTimer=null;
+  if(!liveState.network?.synced)return;
+  // Runs from a timer: names are a comfort, and must never end the process.
+  try{
+    const snapshot=liveIdentities.apply(canonicalFeed.snapshot());
+    liveState.transactions=snapshot.transactions;liveState.sequence++;broadcastLive("network");
+  }catch(error){reportFailure(error);}
+}
 const canonicalFeed = createCanonicalFeed({
   rpc:(method, params) => rpc(rpcUrl, method, params),
   onUpdate: (snapshot, event) => {
@@ -815,12 +783,21 @@ const nodeDependencies = {
   live: () => liveState,                   // the last blocks and transactions seen by this process
   networkSnapshot: () => cached("network", 5000, networkSnapshot),
   rolling: () => rollingReader.current(liveState),
-  currentTransaction, chainFacts, hasCode, readNftMetadata, withLogos, communityTags,
+  currentTransaction, chainFacts, readNftMetadata, withLogos, communityTags,
   cached, fetchJson, indexSource, explorerApi, statsApi, contractInfoApi,
   dataDir: path.join(root, "data"),
 };
 const nodeFamilies = createFamilies(nodeDependencies);
+const etherPrice = createEtherPrice(nodeDependencies);
 const nodeTransactions = nodeFamilies.families.find(family => family.name === "transactions");
+
+// The public answer names the failure only; its cause goes to our log, once a minute at most.
+let failureReportedAt = 0;
+function reportFailure(error) {
+  if (Date.now() - failureReportedAt < 60_000) return;
+  failureReportedAt = Date.now();
+  console.error("Request failed:", error instanceof Error ? error.message : error);
+}
 
 const server = http.createServer((req, res) => responseFreshness.run({ at: Infinity, stale: false }, async () => {
   let url;
@@ -872,7 +849,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         const observation=await currentAddressBalance(address);
         if(!res.destroyed)return json(res,200,observation,{'x-ink-data-status':'fresh','x-ink-data-fetched-at':observation.observedAt});
       } catch {
-        if(!res.destroyed)return json(res,503,{error:'Data source unavailable'},{'retry-after':'1'});
+        if(!res.destroyed)return json(res,503,{error:'nodeUnavailable'},{'retry-after':String(NODE_RETRY_SECONDS)});
       }
       return;
     }
@@ -964,7 +941,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         }});
         // Closed index, or credits to keep: every filter of this search can also be read from the chain.
         const fromChain=()=>queryTransactions(url.searchParams,{softDeadline:Date.now()+10000,hasCode,
-          chain:options=>nodeTransactions.search({...options,archive:receiptArchive,signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))})});
+          chain:options=>fromOwnNode(()=>nodeTransactions.search({...options,archive:receiptArchive,signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))}))});
         const {source="indexed",...result}=indexSource.usable(`${explorerApi}/advanced-filters`,{optional:true}) ? await indexed().catch(error=>{
           if(error instanceof IndexUnavailableError || error instanceof UpstreamHttpError && error.status>=500)return fromChain();
           throw error;
@@ -973,9 +950,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         return json(res,200,{...result,meta:{chainId,source,scope:"parent-transactions",sampledAt:new Date().toISOString()}},{"cache-control":"no-store"});
       } catch(error) {
         if(error instanceof ParentSourceBusyError)return json(res,429,{error:error.message},{'retry-after':String(error.retryAfter)});
-        if(error?.name==='AbortError' || error?.name==='TimeoutError' || /search timed out/.test(error.message))return json(res,504,{error:"Transaction search timed out"});
-        // A message key of the site: the page says what is missing, in the reader's language.
-        if(error instanceof ChainUnavailableError)return json(res,503,{error:error.message});
+        if(Date.now()>=deadline || error?.name==='AbortError' || error?.name==='TimeoutError' || /search timed out/.test(error.message))return json(res,504,{error:"Transaction search timed out"});
         if(/Invalid cursor|Invalid status|Unsupported transaction|Use token|Invalid activity|selector|address|date|amount|relation/.test(error.message))return json(res,400,{error:error.message});
         throw error;
       } finally {transactionQueryBudget.active--;}
@@ -996,7 +971,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       const family = nodeFamilies.find(suffix);
       const fromNode = async error => {
         if (!family) return undefined;
-        const value = await family.answer({ suffix, params: new URLSearchParams(url.search), error, signal: AbortSignal.timeout(15000) });
+        const value = await fromOwnNode(() => family.answer({ suffix, params: new URLSearchParams(url.search), error, signal: AbortSignal.timeout(15000) }));
         if (value === undefined || res.destroyed) return undefined;
         json(res, 200, value, { "x-ink-data-status": "fresh", "x-ink-data-fetched-at": new Date().toISOString() });
         return true;
@@ -1012,6 +987,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         const loadIndexed = () => cached(detailedStats ? `${upstream}#updated-gas-oracle` : upstream, 5000, async () => {
           const value = await fetchJson(upstream, suffix === "advanced-filters" ? 65000 : 12000, suffix !== "advanced-filters", detailedStats, false, optional);
           withLogos(await chainFacts.tokenSymbols(value));
+          if (!testnet) await shareEtherPrice(value, etherPrice);
           const changes=/^transactions\/(0x[\da-f]{64})\/state-changes$/i.exec(suffix);
           if(changes)return stateBalances(value,changes[1]);
           if (!profilePath || !value || typeof value !== 'object') return value;
@@ -1048,6 +1024,8 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         }
         // The index failed or is closed: the node's answer, when it has one, is better than an error.
         if (!(error instanceof UpstreamHttpError && (error.status === 404 || error.status === 422)) && await fromNode(error).catch(() => undefined)) return;
+        // Here the index only stood in for our node: the reader waits for the node, not for the index.
+        if (family?.policy === "node-first" && error instanceof IndexUnavailableError && !(liveState.network?.online && liveState.network.synced)) throw new NodeUnavailableError(error);
         throw error;
       }
       const instance=suffix.match(/^tokens\/(0x[\da-f]{40})\/instances\/(\d+)$/i);
@@ -1120,7 +1098,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
       return json(
         res,
         200,
-        withLogos(await chainFacts.tokenSymbols(await searchEverywhere(query, AbortSignal.timeout(15000)))),
+        withLogos(await chainFacts.tokenSymbols(await fromOwnNode(() => searchEverywhere(query, AbortSignal.timeout(15000))))),
       );
     }
     if (url.pathname.startsWith("/api/"))
@@ -1148,16 +1126,9 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
     if (!(await staticFile(url.pathname, req, res, url)))
       json(res, 404, { error: "Not found" });
   } catch (error) {
-    // The index answered: this record does not exist. That is not an outage.
-    if (error instanceof UpstreamHttpError && error.status === 404) return json(res, 404, { error: "Not found" });
-    // The index refused the request itself: trying again would not help.
-    if (error instanceof UpstreamHttpError && error.status === 422) return json(res, 400, { error: "Invalid parameters or cursor." });
-    // The index is closed and only it knows this answer. The page says so in its own words
-    // (`indexUnavailable` is a message key); no Retry-After, so that "Retry" asks at once.
-    if (error instanceof IndexUnavailableError) return json(res, 503, { error: "indexUnavailable", reason: error.reason });
-    json(res, 502, {
-      error: error instanceof Error ? error.message : "Upstream unavailable",
-    });
+    const failure = publicFailure(error);
+    if (failure.status === 502) reportFailure(error);
+    json(res, failure.status, failure.body, failure.headers);
   }
 }));
 
@@ -1207,4 +1178,6 @@ sampleLive();
 const host = process.env.HOST || (testnet ? "127.0.0.1" : "0.0.0.0");
 server.listen(port, host, () => {
   console.log(`Ink Explorer listening on http://${host}:${port}`);
+  // One question at the start: pages then mark the sections only the index fills before anyone opens one.
+  void indexSource.probe();
 });

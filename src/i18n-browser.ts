@@ -14,4 +14,3 @@ export function loadLocale(locale:Locale):Promise<void>{
 }
 export function message(locale:Locale,key:string):string{return catalogues[locale]?.[key] ?? (english as Record<string,string>)[key] ?? key;}
 export function formatMessage(locale:Locale,key:string,values:Record<string,string|number>):string{return message(locale,key).replace(/\{(\w+)\}/g,(match,name:string)=>name in values?String(values[name]):match);}
-export function seoMessages(locale:Locale){return {...english,...catalogues[locale]};}

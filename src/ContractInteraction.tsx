@@ -410,7 +410,7 @@ function Method({
           <p>{labelled(ct("to"))}{prepared.to}</p>
           <p>{labelled(ct("from"))}{prepared.from}</p>
           <p>{labelled(ct("value"))}<bdi dir="ltr">{fragment.payable ? value : "0"} ETH</bdi> · {ct("plusNetworkFee")}</p>
-          <details>
+          <details className="call-data">
             <summary>{ct("encodedCallData")}</summary>
             <pre>{prepared.data}</pre>
           </details>

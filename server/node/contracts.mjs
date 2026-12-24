@@ -11,55 +11,18 @@
 //                                        the bytecode of our node, never "not verified anywhere".
 //   smart-contracts/verification/config  the index while verifications are sent to it, otherwise what
 //                                        Sourcify needs (see source-verification.mjs).
-import path from "node:path";
 import { getAddress } from "ethers";
 import { UpstreamHttpError } from "../block-indexing.mjs";
+import { ChainUnavailableError } from "../chain-reader.mjs";
+import { isAddress } from "../chain-values.mjs";
 import { createSearch } from "../search-query.mjs";
 import { verificationDestination } from "../source-verification.mjs";
-import { createSourcify } from "../sourcify.mjs";
+import { readContracts } from "./proxies.mjs";
 
 const LIST = "smart-contracts", CONFIG = "smart-contracts/verification/config";
 const DETAIL = /^smart-contracts\/(0x[\da-f]{40})$/i;
-const PAGE = 24;
+const PAGE_SIZE = 24;
 const DAY = 24 * 60 * 60 * 1000;
-
-// Where proxies keep the address of their code (EIP-1967, and OpenZeppelin's slot before it).
-const IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
-const ADMIN_SLOT = "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103";
-const BEACON_SLOT = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50";
-const OPENZEPPELIN_SLOT = "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3";
-const IMPLEMENTATION_CALL = "0x5c60da1b";
-const MINIMAL_PROXY = /^0x363d3d373d3d3d363d73([\da-f]{40})5af43d82803e903d91602b57fd5bf3/i;
-const DELEGATED_ACCOUNT = /^0xef0100([\da-f]{40})$/i;
-const word = value => typeof value === "string" && /^0x0{24}[\da-f]{40}$/i.test(value) && !/^0x0+$/.test(value) ? getAddress(`0x${value.slice(26).toLowerCase()}`) : null;
-
-/**
- * What our node states about contracts now: `{ code, balance, admin, proxyType, implementation }` in
- * the order asked. A value the node did not give is undefined; `code` is "0x" for an address without any.
- */
-export async function readContracts(chain, addresses, signal) {
-  const reads = address => [["eth_getCode", [address, "latest"]], ["eth_getBalance", [address, "latest"]],
-    ...[IMPLEMENTATION_SLOT, ADMIN_SLOT, BEACON_SLOT, OPENZEPPELIN_SLOT].map(slot => ["eth_getStorageAt", [address, slot, "latest"]])];
-  const answers = await chain.batch(addresses.flatMap(reads), signal);
-  const facts = addresses.map((_, index) => {
-    const [code, balance, implementation, admin, beacon, older] = answers.slice(index * 6, index * 6 + 6);
-    const fact = { code: typeof code === "string" && /^0x[\da-f]*$/i.test(code) ? code : undefined,
-      balance: typeof balance === "string" && /^0x[\da-f]+$/i.test(balance) ? String(BigInt(balance)) : undefined, admin: word(admin), proxyType: null, implementation: null };
-    const fixed = MINIMAL_PROXY.exec(fact.code), delegated = DELEGATED_ACCOUNT.exec(fact.code);
-    if (fixed) Object.assign(fact, { proxyType: "eip1167", implementation: getAddress(`0x${fixed[1].toLowerCase()}`) });
-    else if (delegated) Object.assign(fact, { proxyType: "eip7702", implementation: getAddress(`0x${delegated[1].toLowerCase()}`) });
-    else if (word(implementation)) Object.assign(fact, { proxyType: "eip1967", implementation: word(implementation) });
-    else if (word(beacon)) Object.assign(fact, { proxyType: "eip1967_beacon", beacon: word(beacon) });
-    else if (word(older)) Object.assign(fact, { proxyType: "eip1967_oz", implementation: word(older) });
-    return fact;
-  });
-  const beacons = facts.filter(fact => fact.beacon);
-  if (beacons.length) {
-    const targets = await chain.batch(beacons.map(fact => ["eth_call", [{ to: fact.beacon, data: IMPLEMENTATION_CALL }, "latest"]]), signal).catch(() => []);
-    beacons.forEach((fact, index) => { fact.implementation = word(targets[index]); });
-  }
-  return facts;
-}
 
 const compiler = version => version ? `v${version.replace(/^v/, "")}` : null;
 // Solidity states its optimizer and is off without it; Vyper has its own option, on unless refused.
@@ -107,7 +70,7 @@ export function verifiedContract(record, { chainId, address, fact, implementatio
 }
 
 /** A contract without a known source: the shape the index gives, with the bytecode of our node. */
-export const unverifiedContract = (fact, implementationName) => ({
+const unverifiedContract = (fact, implementationName) => ({
   ...proxyFields(fact, implementationName), is_verified: false, deployed_bytecode: fact.code, creation_bytecode: null, creation_status: "success",
   conflicting_implementations: null, _ink_source: "node", _ink_sourcify: "unknown", _ink_proxy_admin: fact.admin,
 });
@@ -140,8 +103,7 @@ async function mapFew(items, width, work) {
 }
 
 export function createContractsFamily(dependencies) {
-  const { chain, chainId, cached, fetchJson, indexSource, explorerApi, dataDir } = dependencies;
-  const sourcify = dependencies.sourcify || createSourcify({ chainId, directory: path.join(dataDir, "sourcify") });
+  const { chain, chainId, cached, fetchJson, indexSource, explorerApi, sourcify } = dependencies;
 
   async function list(params, signal) {
     const given = [...params].filter(([, value]) => value !== "");
@@ -150,27 +112,27 @@ export function createContractsFamily(dependencies) {
     const after = params.get("after_match_id") || "", query = (params.get("q") || "").trim();
     if (query) {
       // An address is the one search Sourcify answers exactly.
-      if (after || !/^0x[\da-f]{40}$/i.test(query)) return undefined;
+      if (after || !isAddress(query)) return undefined;
       const summary = await sourcify.summary(query, signal);
       if (!summary) return undefined;
-      const [fact] = await readContracts(chain, [query], signal).catch(() => []);
+      const [fact] = await readContracts(chain, [query], { signal }).catch(() => []);
       return { items: [contractRow({ address: query, verifiedAt: summary.verifiedAt }, summary, fact)], next_page_params: null, _ink_source: "sourcify" };
     }
     if (after && !/^\d{1,20}$/.test(after)) return undefined;
     return cached(`sourcify-list:${after}`, 60000, async () => {
       // One more than a page tells whether another page follows.
-      const found = await sourcify.list({ after, limit: PAGE + 1, signal }), page = found.slice(0, PAGE);
+      const found = await sourcify.list({ after, limit: PAGE_SIZE + 1, signal }), page = found.slice(0, PAGE_SIZE);
       const [facts, summaries] = await Promise.all([
-        readContracts(chain, page.map(item => item.address), signal).catch(() => []),
+        readContracts(chain, page.map(item => item.address), { signal }).catch(() => []),
         mapFew(page, 4, item => sourcify.summary(item.address, signal, item.matchId).catch(() => null)),
       ]);
       return { items: page.map((item, index) => contractRow(item, summaries[index], facts[index])),
-        next_page_params: found.length > PAGE ? { after_match_id: page.at(-1).matchId } : null, _ink_source: "sourcify" };
+        next_page_params: found.length > PAGE_SIZE ? { after_match_id: page.at(-1).matchId } : null, _ink_source: "sourcify" };
     });
   }
 
   async function detail(address, suffix, error, signal) {
-    const [source, node] = await Promise.allSettled([sourcify.contract(address, signal), readContracts(chain, [address], signal)]);
+    const [source, node] = await Promise.allSettled([sourcify.contract(address, signal), readContracts(chain, [address], { signal })]);
     const fact = node.status === "fulfilled" ? node.value[0] : undefined;
     const implementationName = async () => fact?.implementation ? (await sourcify.summary(fact.implementation, signal).catch(() => null))?.name : null;
     if (source.status === "fulfilled" && source.value) return verifiedContract(source.value, { chainId, address, fact, implementationName: await implementationName() });
@@ -178,7 +140,7 @@ export function createContractsFamily(dependencies) {
     if (!error && indexSource.usable(`${explorerApi}/${suffix}`)) return undefined;
     if (source.status === "rejected") throw source.reason;
     if (node.status === "rejected") throw node.reason;
-    if (fact.code === undefined) throw new Error("Data source unavailable");
+    if (fact.code === undefined) throw new ChainUnavailableError();
     if (fact.code === "0x") throw new UpstreamHttpError(404);
     return unverifiedContract(fact, await implementationName());
   }
@@ -212,6 +174,6 @@ export function createContractsFamily(dependencies) {
       return address ? detail(address, suffix, error, signal) : undefined;
     },
     // `/api/search` needs the token universe and Sourcify, which only the families receive.
-    search: createSearch({ ...dependencies, sourcify }),
+    search: createSearch(dependencies),
   };
 }

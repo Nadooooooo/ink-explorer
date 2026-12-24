@@ -24,7 +24,7 @@ const socialLocales: Record<Locale, { locale: string; imageAlt: string }> = {
   fr: { locale: "fr_FR", imageAlt: "Le nom Ink Explorer et la sculpture Block Lens." },
   ar: { locale: "ar_EG", imageAlt: "اسم Ink Explorer ومنحوتة Block Lens." },
   bn: { locale: "bn_BD", imageAlt: "Ink Explorer-এর নাম ও Block Lens ভাস্কর্য।" },
-  pt: { locale: "pt_PT", imageAlt: "O nome Ink Explorer e a escultura Block Lens." },
+  pt: { locale: "pt_BR", imageAlt: "O nome Ink Explorer e a escultura Block Lens." },
   ru: { locale: "ru_RU", imageAlt: "Надпись Ink Explorer и скульптура Block Lens." },
   ja: { locale: "ja_JP", imageAlt: "Ink Explorer のロゴタイプと Block Lens の彫刻。" },
 };

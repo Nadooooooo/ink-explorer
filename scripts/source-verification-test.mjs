@@ -117,6 +117,13 @@ test("the index still receives verifications while it is open, through the index
   assert.equal((await open.status(sent.value.ticket)).value.status, "verified");
   const closing = service({ closed: false, makeSocket: () => new Socket(), fetcher: async () => { throw new IndexUnavailableError("challenge"); } });
   assert.deepEqual((await closing.post(body({ destination: "blockscout", license_type: "mit" }))).value, { error: "verificationDestinationChanged" });
+  const broken = service({ closed: false, makeSocket: () => new Socket(), fetcher: async () => { throw new TypeError("fetch failed"); } });
+  assert.deepEqual(await broken.post(body({ destination: "blockscout", license_type: "mit" })).then(({ status, value }) => [status, value]), [502, { error: "Data source unavailable" }], "a silent index is not Sourcify's fault");
+  // A field to correct is named, never reported as an outage.
+  for (const [field, message] of [[{ optimization_runs: "-5" }, "Invalid optimization runs"], [{ libraries: { Lib: "0x12" } }, "Invalid library addresses"], [{ evm_version: "!!" }, "Invalid EVM version"]]) {
+    const refused = await service({ closed: false, makeSocket: () => new Socket(), fetcher: async () => assert.fail("sent") }).post(body({ destination: "blockscout", license_type: "mit", ...field }));
+    assert.deepEqual([refused.status, refused.value.error], [400, message]);
+  }
 });
 
 test("limits: origin, type, size, pace, unknown ticket", async () => {

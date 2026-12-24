@@ -13,5 +13,5 @@ export function UsdValue({value,locale,mode='exact'}:{
   const reading=useContext(ReadingContext);
   if(reading&&value==null)return <PendingValue small={mode!=='price'} locale={locale}/>;
   const text=tokenUsd(value,locale,mode).replace(/\u200f/g,'');
-  return <bdi dir={/\p{Script=Arabic}/u.test(text)?'auto':'ltr'}>{text.replace(/\u00a0(?=\D*$)/,' ').replace(/US\$$/,'US$\u200e')}</bdi>;
+  return <bdi className={text==='N/A'?'missing-value':undefined} dir={/\p{Script=Arabic}/u.test(text)?'auto':'ltr'}>{text.replace(/\u00a0(?=\D*$)/,' ').replace(/US\$$/,'US$\u200e')}</bdi>;
 }

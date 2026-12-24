@@ -74,7 +74,7 @@ export function TransactionFilters({locale,value,onApply,kind='transactions'}: {
   return <>
     <div className="transaction-filter-bar" role="group" aria-label={t('advancedFilters')}>
       <div className="transaction-filter-actions">
-        <button ref={trigger} className={count?'filter-trigger active':'filter-trigger'} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={id} onClick={show}><SlidersHorizontal size={18} aria-hidden="true"/>{t('advancedFilters')}{count>0&&<span className="filter-count" aria-label={`${count} ${t('filtersActive')}`}>{count}</span>}</button>
+        <button ref={trigger} className={count?'filter-trigger active':'filter-trigger'} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={id} onClick={show}><SlidersHorizontal size={18} aria-hidden="true"/>{t('advancedFilters')}{count>0&&<span className="filter-count" aria-label={formatMessage(locale,'filtersActive',{count})}>{count}</span>}</button>
         {count>0&&<button className="filter-reset" type="button" title={t('resetFilters')} aria-label={t('resetFilters')} onClick={()=>apply({filters:{},status:''})}><RotateCcw size={16} aria-hidden="true"/><span>{t('resetFilters')}</span></button>}
       </div>
       {count>0&&<div className="transaction-filter-chips" data-overflow={count>2}>

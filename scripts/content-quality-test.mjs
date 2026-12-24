@@ -73,7 +73,7 @@ for (const viewport of viewports) {
         .filter(visible)
         .filter(element => !(element.getAttribute("aria-label") || element.textContent?.trim() || element.getAttribute("title") || element.getAttribute("placeholder")))
         .length;
-      const prose = [...document.querySelectorAll(".page-intro p,.methodology p,.protocol-note p,.developer-grid article p,.node-note p,.entity-profile p")]
+      const prose = [...document.querySelectorAll(".page-intro p,.methodology p,.protocol-note p,.node-note p,.entity-profile p")]
         .filter(visible)
         .map(element => element.textContent?.trim() || "");
       const gasCards = [...document.querySelectorAll(".metric,.analytic-card")]

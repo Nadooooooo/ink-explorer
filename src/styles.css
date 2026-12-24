@@ -555,7 +555,7 @@ main {
 }
 .chart-head > div:first-child strong {
   font-size: 42px;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.02em;
 }
 .chart-head > div:first-child span {
   display: block;
@@ -680,12 +680,14 @@ input::placeholder {
 }
 .health-banner .status.ok {
   color: #68d6ae;
+  border-color: currentColor;
 }
 .status.bad {
   color: var(--red);
 }
 .health-banner .status.bad {
   color: #ffc0d6;
+  border-color: currentColor;
 }
 .live-section {
   padding: 58px 0 70px;
@@ -989,11 +991,13 @@ main > .empty {
   background: var(--surface-error);
   display: flex;
   align-items: center;
+  align-content: center;
   justify-content: center;
   gap: 14px;
   color: var(--red);
 }
 .error-state strong {
+  display: block;
   font-size: 14px;
 }
 .error-state p {
@@ -1689,7 +1693,7 @@ main > .empty {
 }
 .methodology {
   margin: 35px 0 70px;
-  padding: 24px;
+  padding: 24px 0;
   border-top: 1px solid var(--line);
   display: grid;
   grid-template-columns: 180px 1fr;
@@ -2285,50 +2289,6 @@ main > .empty {
 .holder-row > strong small {
   display: inline;
   margin: 0;
-}
-.developer-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border: 1px solid var(--line);
-  border-top: 0;
-  background: var(--paper);
-  margin-bottom: 42px;
-}
-.developer-grid article {
-  padding: 32px;
-  border-inline-end: 1px solid var(--line);
-  min-width: 0;
-}
-.developer-grid article:last-child {
-  border-inline-end: 0;
-}
-.developer-grid svg {
-  width: 22px;
-  color: var(--purple);
-  margin-bottom: 28px;
-}
-.developer-grid article > span {
-  display: block;
-  font: 12px var(--font-mono);
-  letter-spacing: 0.1em;
-  color: var(--purple-deep);
-}
-.developer-grid h2 {
-  font-size: 20px;
-  margin: 7px 0 22px;
-}
-.developer-grid code {
-  display: block;
-  padding: 9px 0;
-  border-top: 1px solid var(--line);
-  font: 12px var(--font-mono);
-  overflow-wrap: anywhere;
-}
-.developer-grid p {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.7;
-  margin: 22px 0 0;
 }
 .code-panel > .empty {
   background: var(--paper);
@@ -2992,22 +2952,6 @@ main > .empty {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .developer-grid {
-    grid-template-columns: 1fr;
-    border-top: 1px solid var(--line);
-    margin-top: 30px;
-  }
-  .developer-grid article {
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--line);
-    padding: 25px;
-  }
-  .developer-grid article:last-child {
-    border-bottom: 0;
-  }
-  .developer-grid svg {
-    margin-bottom: 18px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -3595,9 +3539,6 @@ main > .empty {
 .pool-activity {
   padding-top: 20px;
 }
-.pool-activity .panel {
-  border: 1px solid var(--line);
-}
 
 [dir="rtl"] .mono,
 [dir="rtl"] code,
@@ -3819,7 +3760,7 @@ main > .empty {
   padding: 13px 20px;
   cursor: pointer;
 }
-.search-results {
+.search-results:has(> :is(.loading, .empty, .error-state)) {
   min-height: clamp(280px, calc(60vh - 132px), 520px);
 }
 .search-results > :is(button, a:where(.explorer-link)):hover {
@@ -4427,8 +4368,7 @@ main > .error-state,
 .detail-feed,
 .analytics-data,
 .code-panel,
-.raw-metadata,
-.pool-activity .panel {
+.raw-metadata {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
@@ -4573,8 +4513,7 @@ main > .error-state,
 .nft-attributes > div,
 .pool-detail-grid,
 .rpc-community,
-.node-note,
-.developer-grid {
+.node-note {
   overflow: hidden;
   border-color: var(--line);
   border-radius: var(--radius-panel);
@@ -4743,7 +4682,6 @@ main > .error-state,
   box-shadow: none;
   transform: none;
 }
-
 
 .contract-grid,
 .analytics-grid,
@@ -5309,8 +5247,7 @@ main > .error-state,
   .pool-detail-grid,
   .network-detail,
   .rpc-community,
-  .node-note,
-  .developer-grid {
+  .node-note {
     border-radius: var(--radius-panel);
   }
 

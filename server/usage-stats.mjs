@@ -1,5 +1,5 @@
 // Request totals behind the public /usage page, kept in memory and written atomically to one file.
-import {closeSync,fsyncSync,mkdirSync,openSync,readFileSync,renameSync,writeSync} from 'node:fs';
+import {closeSync,constants,copyFileSync,fsyncSync,mkdirSync,openSync,readFileSync,renameSync,writeSync} from 'node:fs';
 import {dirname} from 'node:path';
 import {apiRoutes} from '../src/api-catalog.ts';
 import {publicRpcMethods} from '../src/rpc-policy.ts';
@@ -12,8 +12,9 @@ const HOURS_KEPT=8*24;
 export const usageRanges={'24h':{step:HOUR,points:24},'7d':{step:DAY,points:7},'30d':{step:DAY,points:30},'90d':{step:DAY,points:90}};
 // Upper bounds of the response times, in milliseconds. The last one is open.
 const bounds=[5,10,25,50,100,250,500,1000,2500,5000,10000];
-const numbers=['requests','pages','api','rpc','other','calls','connections','limited','failures','service','sepolia'];
-const lists=['methods','endpoints','routes'];
+// `robots` are pages read by programs. `mixed` are the pages counted before the two were told apart.
+const numbers=['requests','pages','robots','mixed','api','rpc','other','calls','connections','limited','failures','service','sepolia'];
+const lists=['methods','endpoints','routes','robotNames'];
 const methods=new Set(publicRpcMethods);
 const endpoints=apiRoutes.map(([path])=>({path,pattern:new RegExp('^'+path.split('/').map(part=>/^\{.*\}$/.test(part)?'[^/]+':part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('/')+'/?$'),open:path.split('{').length})).sort((a,b)=>a.open-b.open);
 
@@ -57,12 +58,21 @@ export function responseTime(times,share) {
 export function createUsageStats({file,now=Date.now,saveEvery=10000,warn=console.warn}={}) {
   let state,dirty=false,broken=false;
   const recent=new Map();let live=0;
-  const fresh=()=>({version:1,since:new Date(now()).toISOString(),total:blank(),hours:{},days:{}});
+  const fresh=()=>{const since=new Date(now()).toISOString();return {version:1,since,robotsSince:since,total:blank(),hours:{},days:{}};};
   try {
     const saved=JSON.parse(readFileSync(file,'utf8'));
     if(saved.version!==1||!Number.isFinite(Date.parse(saved.since))) throw Error('Unknown usage file');
     const kept=group=>Object.fromEntries(Object.entries(saved[group]??{}).filter(([key])=>Number.isSafeInteger(Number(key))).map(([key,value])=>[key,bucket(value)]));
-    state={version:1,since:saved.since,total:bucket(saved.total),hours:kept('hours'),days:kept('days'),...(saved.earlier?{earlier:saved.earlier}:{})};
+    state={version:1,since:saved.since,total:bucket(saved.total),hours:kept('hours'),days:kept('days'),...(saved.earlier?{earlier:saved.earlier}:{}),robotsSince:saved.robotsSince};
+    if(!Number.isFinite(Date.parse(state.robotsSince))) {
+      // Pages counted until now cannot be told apart any more: they are set aside, and the file as it was is kept.
+      try {copyFileSync(file,file+'.before-robots',constants.COPYFILE_EXCL);} catch(error) {if(error.code!=='EEXIST') {broken=true;warn('Usage totals are not saved: '+error.message);}}
+      for(const value of [state.total,...Object.values(state.hours),...Object.values(state.days)]) {
+        // Taken from the total: a server of the previous version, put back for a while, keeps only that one whole.
+        value.mixed=Math.max(0,value.requests-value.api-value.rpc-value.other-value.robots);value.pages=0;value.routes={};
+      }
+      state.robotsSince=new Date(now()).toISOString();dirty=true;
+    }
   } catch(error) {
     // A damaged file is set aside, never overwritten.
     if(error.code!=='ENOENT') {warn('Usage totals could not be read and start again: '+error.message);try {renameSync(file,file+'.unreadable-'+now());} catch {broken=true;}}
@@ -90,20 +100,22 @@ export function createUsageStats({file,now=Date.now,saveEvery=10000,warn=console
   const count=(bucket,list,name)=>{bucket[list][name]=(bucket[list][name]??0)+1;};
 
   return {
-    /** One finished request. `service` marks our own applications, such as Ink Wrapped. */
-    request({kind,sepolia,endpoint,route,status=0,ms=0,service=false}) {
+    /** One finished request. `service` marks our own applications, such as Ink Wrapped; `robot` is a name of robots.mjs. */
+    request({kind,sepolia,endpoint,route,robot='',status=0,ms=0,service=false}) {
+      if(kind==='pages'&&robot) kind='robots';
       for(const target of current()) {
         target.requests++;target[kind]++;
         if(sepolia) target.sepolia++;
-        if(service) target.service++;
+        if(service&&kind!=='robots') target.service++;
         if(status===429) target.limited++;
         if(status>=500) target.failures++;
         if(kind!=='other') {const index=bounds.findIndex(bound=>ms<=bound);target.times[index<0?bounds.length:index]++;}
         if(endpoint) count(target,'endpoints',endpoint);
-        if(route) count(target,'routes',route);
+        if(kind==='robots') count(target,'robotNames',robot);
+        else if(route) count(target,'routes',route);
       }
       const second=Math.floor(now()/1000);
-      recent.set(second,(recent.get(second)??0)+1);
+      const last=recent.get(second)??{requests:0,robots:0};last.requests++;if(kind==='robots')last.robots++;recent.set(second,last);
       for(const key of recent.keys()) {if(key>second-60) break;recent.delete(key);}
     },
     calls(names) {for(const target of current()) for(const name of names) {target.calls++;count(target,'methods',methods.has(name)?name:'other');}},
@@ -121,15 +133,19 @@ export function createUsageStats({file,now=Date.now,saveEvery=10000,warn=console
         const value=source[at]??blank();add(sum,value);
         points.push({at:new Date(at).toISOString(),...Object.fromEntries(numbers.map(key=>[key,value[key]]))});
       }
-      const top=list=>Object.entries(sum[list]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,8).map(([name,requests])=>({name,requests}));
-      const second=Math.floor(time/1000);
+      // "other" gathers what has no name of its own: it closes the list, whatever its size.
+      const top=list=>{
+        const {other,...named}=sum[list];
+        return [...Object.entries(named).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,other?7:8),...(other?[['other',other]]:[])].map(([name,requests])=>({name,requests}));
+      };
+      const second=Math.floor(time/1000),lastMinute=what=>[...recent].reduce((all,[key,value])=>key>second-60?all+value[what]:all,0);
       return {
-        range:name,step:range.step===HOUR?'hour':'day',since:state.since,generatedAt:new Date(time).toISOString(),
-        live:{requestsLastMinute:[...recent].reduce((all,[key,value])=>key>second-60?all+value:all,0),connections:live},
+        range:name,step:range.step===HOUR?'hour':'day',since:state.since,robotsSince:state.robotsSince,generatedAt:new Date(time).toISOString(),
+        live:{requestsLastMinute:lastMinute('requests'),robotsLastMinute:lastMinute('robots'),connections:live},
         allTime:{...Object.fromEntries(numbers.map(key=>[key,state.total[key]]))},
         ...(state.earlier?{earlier:state.earlier}:{}),
         period:{...Object.fromEntries(numbers.map(key=>[key,sum[key]])),responseMs:{half:responseTime(sum.times,.5),most:responseTime(sum.times,.95)}},
-        points,top:{methods:top('methods'),endpoints:top('endpoints'),routes:top('routes')},
+        points,top:{methods:top('methods'),endpoints:top('endpoints'),routes:top('routes'),robots:top('robotNames')},
       };
     },
   };

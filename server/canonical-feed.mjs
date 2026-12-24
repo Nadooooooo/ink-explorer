@@ -1,5 +1,6 @@
 import { WebSocket } from "ws";
-import { getAddress, id } from "ethers";
+import { getAddress } from "ethers";
+import { TRANSFER, TRANSFER_BATCH, TRANSFER_SINGLE } from "./node/event-logs.mjs";
 
 // Same address spelling as the index, so a row keeps its text when names arrive.
 // Each spelling costs a hash, and the live window names the same few accounts thousands of times
@@ -17,7 +18,7 @@ export const checksum=value=>{
 };
 const number = value => value == null ? null : Number(BigInt(value));
 const decimal = value => value == null ? null : BigInt(value).toString();
-const transferTopics = new Set(["Transfer(address,address,uint256)","TransferSingle(address,address,address,uint256,uint256)","TransferBatch(address,address,address,uint256[],uint256[])"].map(id));
+const transferTopics = new Set([TRANSFER,TRANSFER_SINGLE,TRANSFER_BATCH]);
 
 export function receiptFee(receipt) {
   if (receipt.gasUsed == null || receipt.effectiveGasPrice == null) return null;
@@ -67,10 +68,18 @@ export function createCanonicalFeed({ rpc, onUpdate, window = 30, receiptGrace =
   let raw = new Map(), receipts = new Map(), pending = null, running = null, revision = 0;
   const enriching = new Set();
   const retryAfter=new Map();
+  // A block and its receipts do not change: its rows are made once, not again at each of the thirty heads it is shown for.
+  const made=new WeakMap();
+  const rowsOf=block=>{
+    const known=receipts.get(block.hash);let rows=made.get(block);
+    if(!rows || rows.receipts!==known)made.set(block,rows={receipts:known,block:normalizedBlock(block),transactions:normalizedTransactions(block,known)});
+    return rows;
+  };
+  const tip=()=>{let best=null;for(const block of raw.values())if(!best || number(block.number)>best.height)best={height:number(block.number),hash:block.hash};return best;};
   const snapshot = () => {
     const chain = [...raw.values()].sort((a,b) => number(b.number)-number(a.number));
-    const blocks = chain.map(normalizedBlock);
-    const transactions = chain.flatMap(block => normalizedTransactions(block, receipts.get(block.hash))).slice(0,150);
+    const rows = chain.map(rowsOf), blocks = rows.map(item => item.block);
+    const transactions = rows.flatMap(item => item.transactions).slice(0,150);
     return { block:blocks[0] || null, blocks, transactions, utilization:utilization(blocks,window), revision };
   };
   const enrich = async (block, announce = () => true) => {
@@ -94,17 +103,17 @@ export function createCanonicalFeed({ rpc, onUpdate, window = 30, receiptGrace =
   };
   const process = async block => {
     if (!block?.hash || !Array.isArray(block.transactions)) return;
-    if (snapshot().block?.height > number(block.number) && !raw.has(block.hash)) {
+    if (tip()?.height > number(block.number) && !raw.has(block.hash)) {
       // A delayed fork ancestor must not rewind the visible head. Reconcile
       // against the node's current tip, which also reconstructs the ancestry.
       const latest = await rpc("eth_getBlockByNumber", ["latest", true]);
-      if (!latest || number(latest.number) < snapshot().block.height) return;
+      if (!latest || number(latest.number) < tip().height) return;
       block = latest;
     }
     const canonical = await rpc("eth_getBlockByNumber", [block.number,false]);
     if (canonical?.hash !== block.hash) return;
-    if (snapshot().block?.height > number(block.number) && raw.has(block.hash)) return;
-    if (snapshot().block?.hash === block.hash) {
+    if (tip()?.height > number(block.number) && raw.has(block.hash)) return;
+    if (tip()?.hash === block.hash) {
       pumpReceipts();
       return;
     }

@@ -19,6 +19,7 @@ before(async () => {
     if (req.url === '/error') { res.writeHead(503); res.end(JSON.stringify({error:'Index offline'})); return; }
     if (req.url === '/outage') { res.writeHead(503); res.end('{"error":"No pause requested '+ ++outages+'"}'); return; }
     if (req.url === '/cooldown') { res.writeHead(503, {'retry-after':'1'}); res.end('{"error":"Temporarily unavailable"}'); return; }
+    if (req.url === '/node') { res.writeHead(503, {'retry-after':'1'}); res.end('{"error":"nodeUnavailable"}'); return; }
     if (req.url === '/primitive') { res.end('"unexpected"'); return; }
     if (req.url === '/null') { res.end('null'); return; }
     if (req.url === '/delayed') { setTimeout(() => res.end('{"items":[]}'), 60); return; }
@@ -131,6 +132,12 @@ test('queued retries honor the server deadline and remain cancellable', async ()
   await waitForRequestRetry(url);
   assert(Date.now()-started>=900,'The queue cannot bypass Retry-After');
   await assert.rejects(requestJson(url), /Temporarily unavailable/, 'The next request reaches the server');
+});
+
+test('a look during the pause of our node repeats what the node said', async () => {
+  const passing = error => error.message === 'nodeUnavailable';
+  await assert.rejects(requestJson(base+'/node'), passing);
+  await assert.rejects(requestJson(base+'/node'), passing, 'not the vaguer message of an unknown source');
 });
 
 test('a 503 without Retry-After can be retried at once', async () => {

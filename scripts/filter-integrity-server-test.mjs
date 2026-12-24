@@ -43,7 +43,8 @@ try{for(const network of ['mainnet','sepolia']){
   assert.equal((await fetch(base+'/api/v1/transactions',{method:'POST'})).status,405);
   // Use a cold source query: previously fetched pages have a valid 15s cache.
   const cold='/api/v1/transactions?status=failed&age_from=2026-10-22T00:00:00Z';
-  outage=true;assert.equal((await fetch(base+cold)).status,502);outage=false;
+  // The node that reads the chain is silent: the answer names it and says when to ask again.
+  outage=true;{const down=await fetch(base+cold);assert.equal(down.status,503);assert.equal(down.headers.get('retry-after'),'3');assert.deepEqual(await down.json(),{error:'nodeUnavailable'});}outage=false;
   assert.equal((await fetch(base+cold)).status,200);
   results.push({network,case:'validation, read-only, upstream failure and recovery',passed:true});
   tokenMode=true;peak=0;offset=100;

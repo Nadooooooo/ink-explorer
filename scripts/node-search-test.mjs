@@ -43,7 +43,7 @@ test("the node down leaves an address findable, without saying what it is", asyn
 test("a transaction and a block are told apart by the node, and the index is not asked", async () => {
   const { ask, asked } = search({ open: true });
   const transaction = await ask(HASH), found = await ask(OTHER), height = await search().ask("1000");
-  assert.deepEqual([transaction.items[0].type, transaction.items[0].transaction_hash, transaction.items[0].timestamp], ["transaction", HASH, "2024-12-06T15:45:55.000Z"]);
+  assert.deepEqual([transaction.items[0].type, transaction.items[0].transaction_hash, transaction.items[0].timestamp], ["transaction", HASH, "2024-12-06T15:45:55.000000Z"]);
   assert.deepEqual([found.items[0].type, found.items[0].block_number], ["block", 1000]); assert.equal(height.items[0].block_hash, OTHER);
   assert.equal(asked.length, 0);
 });
@@ -87,6 +87,18 @@ test("a domain is resolved by the names service; its failure is not an empty res
   await assert.rejects(search({ names: new Error("names down") }).ask("alice.eth"), /names down/);
   assert.equal((await search({ names: new Error("names down"), tokens: [token("alice.eth", "Alice")] }).ask("alice.eth")).items.length, 1);
   const { ask, asked } = search(); for (const query of ["a b.eth", "http://a.eth/x", "alice"]) await ask(query); assert.equal(asked.length, 0);
+});
+
+test("a names service or an index that does not answer is not a silent node", async () => {
+  const { fromOwnNode, publicFailure } = await import("../server/public-failure.mjs");
+  const answer = async read => fromOwnNode(read).then(() => assert.fail("answered"), error => publicFailure(error));
+  const late = Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+  for (const cause of [new TypeError("fetch failed"), late]) {
+    assert.deepEqual(await answer(() => search({ names: cause }).ask("someone.eth")), { status: 502, body: { error: "Data source unavailable" }, headers: {} });
+    assert.equal((await answer(() => search({ open: true, indexed: cause }).ask("ink", { items_count: "50" }))).status, 502);
+  }
+  assert.deepEqual((await answer(() => search({ names: "unreadable" }).ask("someone.eth"))).body, { error: "Data source unavailable" });
+  assert.deepEqual((await answer(async () => { throw late; })).body, { error: "nodeUnavailable" }, "the node's own silence keeps its name");
 });
 
 test("an open index completes names without duplicates, and its pages stay its own", async () => {

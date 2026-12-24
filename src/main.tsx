@@ -28,7 +28,6 @@ import "./nft-detail.css";
 import "./footer.css";
 import "./select-controls.css";
 import "./mobile-ledger-cards.css";
-import "./transfer-loading.css";
 import "./ledger-skeleton.css";
 import "./touch-tablet-type.css";
 import "./gauge-clarity.css";
@@ -39,6 +38,7 @@ import "./initial-page.css";
 import "./usage.css";
 import "./record-details.css";
 import "./states.css";
+import "./disclosures.css";
 import "./touch-comfort.css";
 
 const saved=savedLanguage();

@@ -4,3 +4,8 @@
 .node-scope > small { color:var(--muted); font-size:12px; }
 .address-index-gap { margin-top:10px; padding:0 4px; border:0; background:none; color:var(--muted); }
 .approvals-page > .node-scope { margin-block:12px; border:1px solid var(--line); border-radius:var(--radius-card); }
+
+/* Under a list that cannot be read now: the way to those that can. */
+.node-lists { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; margin:14px 0 0; color:var(--muted); font-size:13px; line-height:1.5; }
+.node-lists .text-link { display:inline-flex; align-items:center; min-height:32px; font-size:13px; }
+@media (max-width:760px), (pointer:coarse) { .node-lists .text-link { min-height:44px; } }

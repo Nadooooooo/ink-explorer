@@ -45,7 +45,6 @@ html { scroll-padding-block-start: 88px; }
      viewport. Explicit chart/table scrolling can still request animation. */
   html { scroll-behavior: auto; }
   .network-ribbon { font-size: 12px; }
-  .section-navigation { margin: 20px 0; }
   .section-navigation .tabs { display: none; }
   .section-picker {
     display: grid;
@@ -54,7 +53,6 @@ html { scroll-padding-block-start: 88px; }
     font-size: 12px;
     font-weight: 600;
   }
-
 
   /* Primary content, supporting labels and prose have separate size floors. */
   .block-row, .block-row > div > strong, .block-height :is(button, a:where(.explorer-link)), .protocol-row, .state-row, .holder-row,
@@ -87,7 +85,7 @@ html { scroll-padding-block-start: 88px; }
   .loading, .search-results > :is(button, a:where(.explorer-link)) small, .health-banner p, .health-banner span,
   .node-note > span, .peer-core > span, .peer-count small, .rpc-community :is(span, small),
   .storage > div:first-child > span, .storage > div:first-child small, .storage > div:last-child,
-  .developer-grid article > span, .developer-grid code, .protocol-row > div > small,
+  .protocol-row > div > small,
   .state-row small, .holder-row small, .definition small, .asset-row > span:nth-child(2) small,
   .nft-item > span, .nft-item > strong, .nft-placeholder small,
   .site-footer :is(p, small, span), .footer-status, .footer-links > span {
@@ -95,8 +93,7 @@ html { scroll-padding-block-start: 88px; }
     line-height: 1.5;
     letter-spacing: 0.02em;
   }
-  .entity-profile p, .nft-facts > p, .methodology p, .node-note p,
-  .developer-grid p, .protocol-note p, .error-state p,
+  .entity-profile p, .nft-facts > p, .methodology p, .node-note p, .protocol-note p, .error-state p,
   .stat-chart p, .analytic-card > p, .rpc-community p { font-size: 14px; line-height: 1.7; }
   header nav :is(button, a:where(.explorer-link)), .panel-head :is(button, a:where(.explorer-link)), .ledger-filters :is(button, a:where(.explorer-link)),
   .pagination :is(button, a:where(.explorer-link)), .pool-filter-status :is(button, a:where(.explorer-link)), .analytics-actions :is(button, a:where(.explorer-link)),
@@ -161,6 +158,8 @@ html { scroll-padding-block-start: 88px; }
   .ledger-filters { flex-wrap: wrap; }
   .ledger-filters :is(button, a:where(.explorer-link)) { white-space: normal; }
   .text-link, .block-height :is(button, a:where(.explorer-link)), .tx-primary small :is(button, a:where(.explorer-link)) { min-height: 32px; min-width: 24px; }
+  /* A link alone in a definition is inline: only a box can give it a height to tap. */
+  dd > a.text-link { display: inline-flex; align-items: center; }
   .copyable > :is(button, a:where(.explorer-link)).copy-button { flex-basis: 36px; width: 36px; height: 36px; }
   .copyable > :is(button, a:where(.explorer-link)).copy-button svg { width: 15px; height: 15px; }
   .tx-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; }
@@ -199,7 +198,7 @@ html { scroll-padding-block-start: 88px; }
   [dir="rtl"] .generic-row .generic-address > svg { transform: rotate(180deg); }
   .generic-row .activity-reference { grid-area: reference; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
   .generic-row .activity-reference > small { margin: 0; max-width: 50%; text-align: end; overflow-wrap: anywhere; }
-  .generic-row .activity-reference .text-link { font-size: 12px; color: var(--muted); }
+  .generic-row .activity-reference .text-link { font-size: 12px; }
 
   /* Pool pairs get their own row; monetary columns keep meaningful labels. */
   .pool-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 18px; gap: 12px; padding: 16px; }

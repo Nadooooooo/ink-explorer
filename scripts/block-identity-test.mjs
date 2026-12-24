@@ -15,7 +15,7 @@ for(const[engine,launcher]of Object.entries({chromium,firefox,webkit})){
     return route.fulfill({response,status:page.status,body:page.body});
   });
   const chainId=prefix?763373:57073,miner=()=>({hash:address,name:'Proxy',is_contract:true,is_verified:true,proxy_type:'eip1967',implementations:[{name,address_hash:'0x'+'b'.repeat(40)}]});
-  const block=(n,h=hash(n),type='block')=>({height:n,hash:h,parent_hash:hash(n-1),type,timestamp:new Date().toISOString(),transactions_count:0,size:1234,gas_limit:'1000000',gas_used:'21000',miner:miner()});
+  const block=(n,h=hash(n),type='block')=>({height:n,hash:h,parent_hash:hash(n-1),type,timestamp:new Date().toISOString(),transactions_count:0,size:1234,gas_limit:'1000000',gas_used:'21000',transaction_fees:'21000000000000',miner:miner()});
   const forks=()=>[block(80,hash(8080),'reorg'),block(80,hash(8081),'reorg')];
   const frame=()=>({type:'snapshot',protocol:'ink-observer.live.v1',sequence:++sequence,sentAt:new Date().toISOString(),network:{chainId,expectedChainId:chainId,head:height,online:true,synced:true,stale:false,safeBlock:95,finalizedBlock:90},block:{...block(height),miner:address,_live:true},blocks:[{...block(height),miner:address,_live:true},{...block(100),miner:address,_live:true}],transactions:[]});
   await context.route('**/api/live/config',r=>r.fulfill({json:{url:base.replace(/^http/,'ws')+prefix+'/api/live'}}));await context.route('**/api/live/snapshot',r=>r.fulfill({json:frame()}));await context.routeWebSocket(/\/api\/live$/,ws=>{socket=ws;ws.send(JSON.stringify(frame()));});

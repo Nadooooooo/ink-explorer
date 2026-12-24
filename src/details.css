@@ -23,8 +23,10 @@
 .address-page .metric-top { font-size: 12px; letter-spacing: 0; }
 .address-page .metric > strong { margin-top: 6px; font-size: 24px; line-height: 1.4; }
 .address-page .metric > small { margin-top: 4px; font-size: 12px; line-height: 1.6; }
-.address-page .section-navigation { margin: 14px 0 10px; }
-.address-page .tabs { margin-top: 0; }
+/* The same air above and under the sections of every page, whatever comes next. */
+.section-navigation { margin: 14px 0; }
+.section-navigation > .tabs { margin: 0; }
+html .section-navigation + *, html .section-navigation + :is(.balance-history, .asset-flows) > :first-child { margin-top: 0; }
 .address-page .tabs :is(button, a:where(.explorer-link)) { font-size: 13px; }
 .address-page .address-activity { margin-top: 0; }
 .address-page .address-pagination { font-size: 12px; }
@@ -32,13 +34,13 @@
 .address-page .address-pagination :is(button, a:where(.explorer-link)) { font-size: 13px; }
 .address-page .address-facts { margin-top: 0; margin-bottom: 20px; }
 
-/* Long address navigation uses the same native picker on tablets as phones. */
+/* Every record page uses the same native picker on tablets as on phones: a row of tabs never runs out of the page. */
 @media (max-width: 1179px) {
-  .address-page > .section-navigation > .tabs { display:none; }
-  .address-page > .section-navigation > .section-picker {
+  .section-navigation:not(.inline-section-navigation) > .tabs { display:none; }
+  .section-navigation:not(.inline-section-navigation) > .section-picker {
     display:grid; gap:6px; color:var(--muted); font-size:12px; font-weight:600;
   }
-  .address-page > .section-navigation > .section-picker select {
+  .section-navigation:not(.inline-section-navigation) > .section-picker select {
     min-width:0; width:100%; padding:10px 12px; font-size:16px; min-height:44px;
     border:1px solid var(--line); border-radius:var(--radius-control);
     background:var(--surface-muted); color:var(--ink); font-weight:600; cursor:pointer;
@@ -101,7 +103,6 @@
   .address-page .address-summary .metric:first-child { grid-column: 1 / -1; }
   .address-page .address-summary .metric { padding: 12px 14px; }
   .address-page .metric > strong { font-size: 22px; }
-  .address-page .section-navigation { margin: 12px 0; }
   .definitions .definition { padding: 12px 14px; }
   .definitions .definition:nth-child(odd):not(.wide) { border-inline-end: 0; }
   .ledger-columns { display: none; }

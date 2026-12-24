@@ -13,7 +13,8 @@ for(const[engine,launcher]of Object.entries({chromium,firefox,webkit})){
    const container=page.locator(width===320?'.drawer-preferences':'.utility-settings'),label=container.locator('.language-picker'),select=label.locator('select');await label.waitFor();await page.evaluate(()=>document.fonts.ready);assert.equal(await select.inputValue(),locale);
    const metrics=await label.evaluate(el=>{
     const select=el.querySelector('select'),style=getComputedStyle(select),box=el.getBoundingClientRect(),arrow=el.querySelector('.language-chevron').getBoundingClientRect(),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');ctx.font=style.font;
-    const swatch=document.createElement('span');swatch.style.color='var(--surface-field)';document.body.append(swatch);const expected=getComputedStyle(swatch).color;swatch.remove();
+    // A field in the drawer; in the top bar it has no box, like the network and the theme beside it.
+    const swatch=document.createElement('span');swatch.style.color=el.closest('.utility-bar')?'transparent':'var(--surface-field)';document.body.append(swatch);const expected=getComputedStyle(swatch).color;swatch.remove();
     return{background:getComputedStyle(el).backgroundColor,expected,selectBackground:style.backgroundColor,appearance:style.appearance,labelHeight:box.height,textWidth:ctx.measureText(select.selectedOptions[0].textContent).width,available:select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight),arrowInside:arrow.left>=box.left&&arrow.right<=box.right&&arrow.top>=box.top&&arrow.bottom<=box.bottom};
    });
    assert.equal(metrics.background,metrics.expected);assert.equal(metrics.selectBackground,'rgba(0, 0, 0, 0)');assert.equal(metrics.appearance,'none');assert(metrics.labelHeight>=(width===320?44:38)-.1);assert(metrics.arrowInside);assert(metrics.textWidth<=metrics.available+1,JSON.stringify(metrics));

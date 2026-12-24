@@ -1,0 +1,25 @@
+/* One look for every folded block: the title in the link colour, the chevron of the selects at the
+   end of the line, turned while the block is open. The native triangle differs in each browser. */
+:is(.explorer-tools, .chart-data, .api-rpc-methods, .event-raw, .raw-metadata, .source-file, .call-data) > summary {
+  display:flex; align-items:center; gap:10px; list-style:none; cursor:pointer;
+  color:var(--purple-deep); font-family:var(--font-ui); font-size:13px; font-weight:600; line-height:1.5; letter-spacing:0;
+}
+:is(.explorer-tools, .chart-data, .api-rpc-methods, .event-raw, .raw-metadata, .source-file, .call-data) > summary::-webkit-details-marker { display:none; }
+:is(.explorer-tools, .chart-data, .api-rpc-methods, .event-raw, .raw-metadata, .source-file, .call-data) > summary::after {
+  content:""; flex:none; width:18px; height:18px; margin-inline-start:auto;
+  background:currentColor; -webkit-mask:url('/brand/select-chevron.svg') center / 18px no-repeat; mask:url('/brand/select-chevron.svg') center / 18px no-repeat; transition:transform .15s;
+}
+:is(.explorer-tools, .chart-data, .api-rpc-methods, .event-raw, .raw-metadata, .source-file, .call-data)[open] > summary::after { transform:rotate(180deg); }
+:is(.explorer-tools, .api-rpc-methods, .chart-data, .call-data) > summary { min-height:44px; }
+.chart-data > summary { border-top:1px solid var(--line); }
+.chart-data { margin-block:12px 0; }
+@media (hover:hover) {
+  :is(.explorer-tools, .chart-data, .api-rpc-methods, .event-raw, .call-data) > summary:hover { color:var(--purple); }
+  :is(.raw-metadata, .source-file) > summary:hover { background:var(--surface-hover); }
+}
+@media (forced-colors:active) {
+  :is(.explorer-tools, .chart-data, .api-rpc-methods, .event-raw, .raw-metadata, .source-file, .call-data) > summary::after { background:CanvasText; forced-color-adjust:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.explorer-tools, .chart-data, .api-rpc-methods, .event-raw, .raw-metadata, .source-file, .call-data) > summary::after { transition:none; }
+}

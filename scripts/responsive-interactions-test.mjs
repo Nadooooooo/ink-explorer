@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import puppeteer from "puppeteer-core";
+import { indexClosed } from "./index-closed.mjs";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:4188";
 const browser = await puppeteer.launch({
@@ -284,16 +285,18 @@ try {
   await pendingTransfer;
   await stale.waitForSelector('.section-picker select');
   await stale.select('.section-picker select','holders');
-  await stale.waitForSelector(".holder-row", { timeout: 10_000 });
+  // Holders are the index's. While it is closed the tab shows that state: an older answer must not replace it either.
+  const closed = await indexClosed(base);
+  await stale.waitForSelector(closed ? "main .error-state" : ".holder-row", { timeout: 10_000 });
   await new Promise((resolve) => setTimeout(resolve, 1_700));
   const staleState = await stale.evaluate(() => ({
-    active: document.querySelector(".tabs button.active")?.textContent?.trim(),
+    active: document.querySelector(".tabs button.active")?.firstChild?.textContent?.trim(),
     holders: document.querySelectorAll(".holder-row").length,
     transfers: document.querySelectorAll(".generic-row").length,
   }));
   if (
     staleState.active !== "Holders" ||
-    !staleState.holders ||
+    (!closed && !staleState.holders) ||
     staleState.transfers
   )
     failures.push(

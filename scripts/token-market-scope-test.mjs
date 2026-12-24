@@ -30,7 +30,9 @@ for(const engine of [chromium,webkit]) {
    const row=page.locator('.token-row');await row.waitFor();
    const currency=number=>new Intl.NumberFormat(locale,{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(number).replace(/\u200f/g,''); // The page sets the direction itself.
    assert.equal((await row.locator('.token-ink-cap').getAttribute('title')).replace(/\u200f/g,''),currency(2));
-   assert.equal(await page.locator('option[value="circulating_market_cap:desc"]').textContent(),dict['Circulating cap']);
+   // Test tokens have no market: that list offers no order by market value.
+   const order=page.locator('option[value="circulating_market_cap:desc"]');
+   if(prefix)assert.equal(await order.count(),0);else assert.equal(await order.textContent(),dict['Circulating cap']);
    await row.click();await page.locator('.token-summary').waitFor();
    const card=page.locator('.token-summary .metric').nth(3),value=card.locator(':scope > strong'),volume=page.locator('.token-summary .metric').nth(4);
    assert.equal(plain(await value.innerText()),plain(currency(2)));
@@ -41,8 +43,10 @@ for(const engine of [chromium,webkit]) {
    await page.addScriptTag({content:axe.source});
    const violations=await page.evaluate(async()=>(await axe.run(document)).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id));assert.deepEqual(violations,[]);
    await page.screenshot({path:`${out}/${engine.name()}-${prefix?'sepolia':'mainnet'}-${width}.png`});await page.keyboard.press('Escape');
-   const refresh=async expected=>{now+=60001;await page.clock.fastForward(60001);await page.waitForFunction(expected=>document.querySelectorAll('.token-summary .metric > strong')[3]?.textContent.replace(/\u00a0/g,' ').replace(/\u200e/g,'')===expected,plain(expected));};
-   price=null;await refresh('N/A');
+   const refresh=async expected=>{now+=60001;await page.clock.fastForward(60001);await page.waitForFunction(expected=>document.querySelectorAll('.token-summary .metric > strong')[3]?.textContent.replace(/\u00a0/g,' ').replace(/\u200e/g,'')===expected,expected===undefined?undefined:plain(expected));};
+   // Test tokens have no market: without a price their page has no price card at all.
+   const unpriced=prefix?undefined:'N/A';
+   price=null;await refresh(unpriced);
    price='2';supply='invalid';await refresh('N/A');
    supply='1000000';decimals=null;await refresh('N/A');
    decimals='6';supply='0';await refresh(currency(0));

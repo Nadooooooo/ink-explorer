@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toQuantity } from "ethers";
+import { RefreshCw } from "lucide-react";
 import { API, network, networkPath } from "./network";
 import { requestJson } from "./api-request";
 import { message, formatMessage, type Locale } from "./i18n";
@@ -91,7 +92,7 @@ function Revoke({ owner, item, wallet, locale, receiptStatus, broadcast }: { own
       <h3>{t("reviewTransaction")}</h3><p>{t("approvalRevokeReview")}</p>
       <p>{network.name} · {t("plusNetworkFee")} · {labelled(t("Gas"))}{BigInt(prepared.gas).toLocaleString(locale)}</p>
       <p>{labelled(t("target"))}<bdi>{item.token}</bdi></p><p>{labelled(t("approvalSpender"))}<bdi>{item.spender}</bdi></p>
-      <details><summary>{t("encodedCallData")}</summary><pre>{prepared.data}</pre></details>
+      <details className="call-data"><summary>{t("encodedCallData")}</summary><pre>{prepared.data}</pre></details>
       <button type="button" disabled={busy || !eligible} onClick={send}>{busy ? t("waitingWallet") : t("confirmInWallet")}</button>
       <button type="button" disabled={busy} onClick={() => setPrepared(undefined)}>{t("cancel")}</button>
     </div>}
@@ -201,7 +202,7 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
   return <section className={`approvals-page${embedded ? " approvals-embedded" : ""}`}>
     {embedded ? <h2>{t("approvalsTitle")}</h2> : <h1>{t("approvalsTitle")}</h1>}<p>{t("approvalsIntro")}</p>
     <form className="approval-owner" onSubmit={event => { event.preventDefault(); setOwner(input.trim()); setRevision(value => value + 1); }}>
-      <label>{t("address")}<input autoComplete="off" spellCheck={false} value={input} onChange={event => setInput(event.target.value)} placeholder="0x…" required pattern="0x[0-9a-fA-F]{40}" /></label>
+      <label>{t("address")}<input autoComplete="off" spellCheck={false} value={input} onChange={event => setInput(event.target.value)} placeholder={"0x…\u200e"} required pattern="0x[0-9a-fA-F]{40}" /></label>
       <button type="submit">{t("query")}</button>
     </form>
     <WalletConnection connection={connection} locale={locale} />
@@ -210,7 +211,7 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
     {owner && (nodeScope ? <p className="node-scope" role="note"><span>{formatMessage(locale, nodeScope.tokens ? "approvalNodeNote" : "approvalNodeRecent", { blocks: nodeScope.blocks.toLocaleString(locale), tokens: nodeScope.tokens.toLocaleString(locale), spenders: nodeScope.spenders.toLocaleString(locale) })}</span></p>
       : <p className="approval-note">{t("approvalScope")}</p>)}
     <div className="approval-toolbar"><label>{t("Status")}<select value={filter} onChange={event => setFilter(event.target.value)}><option value="active">{t("approvalActive")}</option><option value="all">{t("approvalAll")}</option></select></label>
-      {owner && <button type="button" disabled={busy} onClick={() => setRevision(value => value + 1)}>{t("retry")}</button>}
+      {owner && <button type="button" className="approval-refresh" disabled={busy} onClick={() => setRevision(value => value + 1)}><RefreshCw size={16} aria-hidden="true"/>{t("indexCheckAgain")}</button>}
       {busy && <button type="button" onClick={() => { controller.current?.abort(); setBusy(false); setError("approvalHistoryIncomplete"); }}>{t("cancel")}</button>}
     </div>
     {busy && <p role="status">{progress || t("fetching")}</p>}
@@ -219,7 +220,7 @@ export default function Approvals({ address = "", locale, embedded = false }: { 
     {submissions.length > 0 && <div className="approval-submissions" aria-live="polite">{submissions.map(tx => <p key={tx.hash}>{t(tx.status)} · <a href={networkPath(`/tx/${tx.hash}`)}><bdi>{tx.hash.slice(0, 10)}…{tx.hash.slice(-8)}</bdi></a>{tx.note && <> · {t(tx.note)}</>}</p>)}</div>}
     {complete && !visible.length && <p role="status">{t(nodeScope ? "approvalNodeNone" : filter === "all" || partial ? "noRecords" : "approvalNone")}</p>}
     <div className="approval-list">{visible.map(item => <article className="approval-card" key={item.key}>
-      <div className="approval-card-heading"><strong>{item.symbol && <><bdi>{item.symbol}</bdi> </>}<small>{item.kind === "erc20" ? "ERC-20" : item.standard === "erc1155" ? "ERC-1155" : item.kind === "erc721" || item.standard === "erc721" ? "ERC-721" : "NFT"}</small>{item.tokenId !== undefined && ` #${item.tokenId}`}</strong><span>{t(item.active === true ? "approvalActive" : item.active === false ? "approvalRevoked" : "approvalUnknown")}</span></div>
+      <div className="approval-card-heading"><strong>{item.symbol && <><bdi>{item.symbol}</bdi> </>}<small>{item.kind === "erc20" ? "ERC-20" : item.standard === "erc1155" ? "ERC-1155" : item.kind === "erc721" || item.standard === "erc721" ? "ERC-721" : "NFT"}</small>{item.tokenId !== undefined && ` #${item.tokenId}`}</strong><span className={`status${item.active === true ? " active" : " idle"}`}><i aria-hidden="true"/>{t(item.active === true ? "approvalActiveOne" : item.active === false ? "approvalRevoked" : "approvalUnknown")}</span></div>
       <dl><dt>{t("target")}</dt><dd><CopyableValue value={item.token} display={item.token} link={`/token/${item.token}`} t={t}/></dd>
       <dt>{t("approvalSpender")}</dt><dd><CopyableValue value={item.spender} display={item.spender} link={`/address/${item.spender}`} t={t}/></dd>
       <dt>{t(item.kind === "erc20" ? "approvalAmount" : "approvalAccess")}</dt><dd>{item.kind === "erc20" ? <bdi>{approvalAmount(item, t("approvalUnlimited"), t("approvalRaw"), locale)}</bdi> : t(item.kind === "operator" ? "approvalCollection" : "approvalSingleNft")}</dd></dl>

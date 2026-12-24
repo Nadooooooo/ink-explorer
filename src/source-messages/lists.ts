@@ -1,0 +1,86 @@
+// Messages of the "lists" polish work, in the ten site languages.
+// One object per language with the same keys; English is the source text.
+import type { Locale } from "../i18n";
+
+export const listsSourceCopy: Record<Locale, Record<string, string>> = {
+  en: {
+    tokenListMarket: "Tokens traded in Ink pools, and tokens that moved in recent blocks.",
+    tokenListPrices: "Prices need a pool with at least {amount} and trades in the last 24 hours.",
+    tokenListActive: "From our own node: tokens and NFT collections that moved in recent blocks, most active first.",
+    tokenListHolders: "Most holders first",
+    poolsNone: "No liquidity pool is listed on {network}.",
+    nodeListsLabel: "Lists you can open now",
+  },
+  zh: {
+    tokenListMarket: "在 Ink 资金池中交易的代币，以及近期区块中有转账的代币。",
+    tokenListPrices: "仅当资金池流动性不低于 {amount} 且过去 24 小时内有交易时，才显示价格。",
+    tokenListActive: "来自我们的节点：近期区块中有转账的代币和 NFT 合集，最活跃的排在最前。",
+    tokenListHolders: "按持有人数量从多到少",
+    poolsNone: "{network} 上没有列出任何流动性资金池。",
+    nodeListsLabel: "目前可以查看的列表",
+  },
+  hi: {
+    tokenListMarket: "Ink के पूल में ट्रेड होने वाले टोकन और हाल के ब्लॉक में भेजे गए टोकन।",
+    tokenListPrices: "कीमत के लिए ऐसा पूल चाहिए जिसमें कम से कम {amount} हों और पिछले 24 घंटों में ट्रेड हुआ हो।",
+    tokenListActive: "हमारे नोड से: हाल के ब्लॉक में भेजे गए टोकन और NFT संग्रह, सबसे सक्रिय पहले।",
+    tokenListHolders: "सबसे ज़्यादा धारक पहले",
+    poolsNone: "{network} पर कोई लिक्विडिटी पूल सूचीबद्ध नहीं है।",
+    nodeListsLabel: "अभी देखी जा सकने वाली सूचियाँ",
+  },
+  es: {
+    tokenListMarket: "Los tokens que se negocian en los pools de Ink y los que se han movido en bloques recientes.",
+    tokenListPrices: "El precio requiere un pool con al menos {amount} y operaciones en las últimas 24 horas.",
+    tokenListActive: "Leído en nuestro nodo: los tokens y colecciones NFT que se han movido en bloques recientes, primero los más activos.",
+    tokenListHolders: "Primero los que tienen más titulares",
+    poolsNone: "No hay ningún pool de liquidez registrado en {network}.",
+    nodeListsLabel: "Listas disponibles ahora",
+  },
+  fr: {
+    tokenListMarket: "Les jetons échangés dans les pools d’Ink et ceux qui ont circulé dans les blocs récents.",
+    tokenListPrices: "Un prix demande un pool d’au moins {amount}, avec des échanges dans les dernières 24 heures.",
+    tokenListActive: "Lu sur notre nœud : les jetons et collections NFT qui ont circulé dans les blocs récents, les plus actifs d’abord.",
+    tokenListHolders: "Les plus détenus d’abord",
+    poolsNone: "Aucun pool de liquidité n’est répertorié sur {network}.",
+    nodeListsLabel: "Listes disponibles maintenant",
+  },
+  ar: {
+    tokenListMarket: "الرموز المتداولة في مجمعات Ink والرموز التي تحركت في الكتل الأخيرة.",
+    tokenListPrices: "يتطلب السعر مجمعًا يحتوي على {amount} على الأقل وشهد تداولًا خلال آخر 24 ساعة.",
+    tokenListActive: "من عقدتنا: الرموز ومجموعات NFT التي تحركت في الكتل الأخيرة، والأكثر نشاطًا أولًا.",
+    tokenListHolders: "الأكثر مالكين أولًا",
+    poolsNone: "لا يوجد مجمع سيولة مدرج على {network}.",
+    nodeListsLabel: "قوائم متاحة الآن",
+  },
+  bn: {
+    tokenListMarket: "Ink-এর পুলে লেনদেন হওয়া টোকেন এবং সাম্প্রতিক ব্লকে স্থানান্তরিত টোকেন।",
+    tokenListPrices: "দাম দেখাতে এমন পুল দরকার যেখানে অন্তত {amount} আছে এবং গত ২৪ ঘণ্টায় লেনদেন হয়েছে।",
+    tokenListActive: "আমাদের নোড থেকে: সাম্প্রতিক ব্লকে স্থানান্তরিত টোকেন ও NFT সংগ্রহ, সবচেয়ে সক্রিয়গুলো আগে।",
+    tokenListHolders: "সবচেয়ে বেশি ধারক আগে",
+    poolsNone: "{network}-এ কোনো লিকুইডিটি পুল তালিকাভুক্ত নেই।",
+    nodeListsLabel: "এখন দেখা যায় এমন তালিকা",
+  },
+  pt: {
+    tokenListMarket: "Os tokens negociados nos pools da Ink e os que se movimentaram em blocos recentes.",
+    tokenListPrices: "O preço exige um pool com pelo menos {amount} e negociações nas últimas 24 horas.",
+    tokenListActive: "Lido no nosso nó: os tokens e coleções NFT que se movimentaram em blocos recentes, os mais ativos primeiro.",
+    tokenListHolders: "Mais detentores primeiro",
+    poolsNone: "Nenhum pool de liquidez está listado na {network}.",
+    nodeListsLabel: "Listas disponíveis agora",
+  },
+  ru: {
+    tokenListMarket: "Токены, которыми торгуют в пулах Ink, и токены, которые перемещались в последних блоках.",
+    tokenListPrices: "Для цены нужен пул не менее чем на {amount} со сделками за последние 24 часа.",
+    tokenListActive: "С нашего узла: токены и NFT-коллекции, которые перемещались в последних блоках, сначала самые активные.",
+    tokenListHolders: "Сначала с наибольшим числом держателей",
+    poolsNone: "В списке нет пулов ликвидности сети {network}.",
+    nodeListsLabel: "Списки, доступные сейчас",
+  },
+  ja: {
+    tokenListMarket: "Ink のプールで取引されているトークンと、最近のブロックで動いたトークン。",
+    tokenListPrices: "価格の表示には、{amount} 以上の流動性があり過去 24 時間に取引されたプールが必要です。",
+    tokenListActive: "当サイトのノードで読み取った、最近のブロックで動いたトークンと NFT コレクションです。活発な順に表示します。",
+    tokenListHolders: "保有者の多い順",
+    poolsNone: "{network} に登録されている流動性プールはありません。",
+    nodeListsLabel: "現在利用できる一覧",
+  },
+};

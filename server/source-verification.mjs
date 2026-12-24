@@ -8,11 +8,10 @@ import { randomUUID } from "node:crypto";
 import { keccak256, toUtf8Bytes } from "ethers";
 import { WebSocket } from "ws";
 import { clientAddress } from "./client-address.mjs";
+import { isAddress, isHash } from "./chain-values.mjs";
 import { IndexUnavailableError } from "./index-source.mjs";
-import { createSourcify, forgetUnknown, SourcifyRefusal, SourcifyUnavailableError } from "./sourcify.mjs";
+import { forgetUnknown, SourcifyRefusal, SourcifyUnavailableError } from "./sourcify.mjs";
 
-const addressPattern = /^0x[\da-f]{40}$/i;
-const transactionPattern = /^0x[\da-f]{64}$/i;
 
 /** "blockscout" or "sourcify": where a verification submitted now is sent. */
 export const verificationDestination = (indexSource) =>
@@ -76,11 +75,11 @@ function metadataSources(metadata, files, address) {
 
 /** Checks a request for Sourcify and turns it into `{ kind, payload }`. */
 export function sourcifyVerification(value) {
-  if (!value || value.consent !== true || !addressPattern.test(value.address || ""))
+  if (!value || value.consent !== true || !isAddress(value.address))
     throw new Error("Confirm source publication and provide a valid contract address");
   const method = value.method || "standard-input";
   const creation = value.creation_transaction || "";
-  if (creation && (typeof creation !== "string" || !transactionPattern.test(creation)))
+  if (creation && !isHash(creation))
     refuse("verificationCreationInvalid");
   const creationTransactionHash = creation ? { creationTransactionHash: creation.toLowerCase() } : {};
   if (method === "solidity-metadata") {
@@ -133,7 +132,7 @@ export function validateVerification(value) {
   if (
     !value ||
     value.consent !== true ||
-    !addressPattern.test(value.address || "")
+    !isAddress(value.address)
   )
     throw new Error(
       "Confirm source publication and provide a valid contract address",
@@ -236,7 +235,7 @@ export function validateVerification(value) {
       Array.isArray(value.libraries) ||
       Object.entries(value.libraries).some(
         ([name, address]) =>
-          !name || name.length > 250 || !addressPattern.test(address),
+          !name || name.length > 250 || !isAddress(address),
       ))
   )
     throw new Error("Invalid library addresses");
@@ -307,7 +306,8 @@ export function createSourceVerification({
   makeSocket = (url) => new WebSocket(url),
   indexSource,
   chainId,
-  sourcify = createSourcify({ chainId }),
+  sourcify,
+  reportFailure = () => {},
 }) {
   const jobs = new Map(),
     limits = new Map();
@@ -569,17 +569,17 @@ export function createSourceVerification({
       // The index closed between the form and this request: the form must be read again.
       if (error instanceof IndexUnavailableError)
         return send(res, 409, { error: "verificationDestinationChanged" });
-      return send(
-        res,
-        error instanceof SyntaxError
-          ? 400
-          : /input|source|compiler|contract|constructor|license|publication/i.test(
-                error.message,
-              )
-            ? 400
-            : 502,
-        { error: error.message },
-      );
+      // Refusals say what to correct in the form. Any other message is about our own connections.
+      if (
+        error instanceof SyntaxError ||
+        /input|source|compiler|contract|constructor|license|publication|verification method|optimization|library|EVM version/i.test(
+          error.message,
+        )
+      )
+        return send(res, 400, { error: error.message });
+      // Sourcify's silence has its own name above: what is left is the index, or us.
+      reportFailure(error);
+      return send(res, 502, { error: "Data source unavailable" });
     }
   };
 }

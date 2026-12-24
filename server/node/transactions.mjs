@@ -2,23 +2,24 @@
 //
 // The node states every transaction body at any height, and the receipts of about the last 10,000
 // blocks; older receipts come from the history providers. Internal calls, execution traces and state
-// changes need a tracing node: neither ours nor any provider traces (asked on 2026-12-23), so those
-// paths are not matched here and the page says that only the index knows them.
+// changes need a tracing node. No provider offers traces, so those paths are not matched here and the
+// page says that only the index knows them.
 import { UpstreamHttpError } from "../block-indexing.mjs";
+import { remember } from "../bounded-map.mjs";
 import { checksum } from "../canonical-feed.mjs";
 import { decodeSymbol } from "../chain-facts.mjs";
-import { blockIdentity, integer, quantity, same, settledReceipt } from "../transaction-core.mjs";
+import { ChainUnavailableError } from "../chain-reader.mjs";
+import { integer, isHash, isoTime, quantity, same, toHex } from "../chain-values.mjs";
+import { blockIdentity, settledReceipt } from "../transaction-core.mjs";
 import { blockHeader, lastBlockAt } from "../transaction-walk.mjs";
-import { ChainUnavailableError, createChainScan, currentHead } from "./chain-scan.mjs";
-import { decodeEvent, logTransfers, logUserOperation, transferKind, transferStandard, transferTopics } from "./event-logs.mjs";
+import { createChainScan, currentHead } from "./chain-scan.mjs";
+import { decodeEvent, LOG_WINDOW, logTransfers, logUserOperation, transferKind, transferStandard, transferTopics } from "./event-logs.mjs";
 import { createPartyBook, party } from "./parties.mjs";
+import { onlyKnown, PAGE_SIZE, position } from "./query.mjs";
 
-const PAGE = 50;
 const STANDARDS = ["ERC-20", "ERC-721", "ERC-1155"];
 const TRANSACTION = /^transactions\/(0x[\da-f]{64})(?:\/(logs|token-transfers))?$/i;
 const OPERATIONS = "proxy/account-abstraction/operations";
-const hex = value => `0x${value.toString(16)}`;
-const iso = seconds => new Date(seconds * 1000).toISOString();
 const text = value => { const amount = quantity(value); return amount === null ? null : String(amount); };
 
 // The first transaction of every block: the protocol itself writes the L1 attributes into L1Block.
@@ -37,13 +38,6 @@ function methodOf(tx, tokens) {
   return isL1Attributes(tx) && L1_ATTRIBUTES[selector] || TOKEN_METHODS[tokens.get(tx.to.toLowerCase())?.type]?.[selector] || selector;
 }
 
-/** A page position from the parameters of the index: both parts, or neither. undefined: not understood. */
-function position(params, names) {
-  const values = names.map(name => params.get(name));
-  if (values.every(value => value === null)) return null;
-  return values.every(value => /^\d{1,15}$/.test(value ?? "")) ? values.map(Number) : undefined;
-}
-const only = (params, names) => [...params.keys()].every(key => names.includes(key));
 function standardsOf(params) {
   const wanted = params.get("type") ? params.get("type").split(",").map(value => value.trim()) : STANDARDS;
   return wanted.every(value => STANDARDS.includes(value)) ? wanted : null;
@@ -71,7 +65,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
       let receipt = proven(recent) || pastReceipts.get(key) || null;
       if (!receipt) {
         receipt = proven(await chain.history("eth_getTransactionReceipt", [id], signal).catch(() => null));
-        if (receipt && receipt.logs.length <= 1000) { pastReceipts.set(key, receipt); if (pastReceipts.size > 300) pastReceipts.delete(pastReceipts.keys().next().value); }
+        if (receipt && receipt.logs.length <= 1000) remember(pastReceipts, key, receipt, 300);
       }
       const checked = blockIdentity(await chain.local("eth_getBlockByNumber", [tx.blockNumber, false], signal));
       return checked && checked.hash === identity.hash ? { head, tx, block, receipt } : null;
@@ -100,7 +94,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
       _ink_source: "node",
       hash: tx.hash, type, status: settled ? settled.status === 1n ? "ok" : "error" : block ? null : "pending",
       result: settled ? settled.status === 1n ? "success" : "execution reverted" : block ? "confirmed" : "pending",
-      block_number: identity?.number ?? null, block_hash: identity?.hash ?? null, timestamp: identity ? iso(identity.timestamp) : null, position: at,
+      block_number: identity?.number ?? null, block_hash: identity?.hash ?? null, timestamp: identity ? isoTime(identity.timestamp) : null, position: at,
       confirmations: identity ? Math.max(0, head.number - identity.number) : 0, confirmation_duration: null,
       from: who(tx.from), to, created_contract: settled && receipt.contractAddress ? { ...who(receipt.contractAddress), is_contract: true } : null,
       value, nonce, method: methodOf(tx, known), raw_input: tx.input, decoded_input: null, transaction_types: kinds,
@@ -134,15 +128,15 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
 
   async function logs(id, params, signal) {
     const after = position(params, ["block_number", "index"]);
-    if (after === undefined || !only(params, ["block_number", "index", "items_count"])) return undefined;
+    if (after === undefined || !onlyKnown(params, ["block_number", "index", "items_count"])) return undefined;
     const { tx, block, receipt } = await settledDetail(id, signal);
     if (!block) return { items: [], next_page_params: null };
-    const rest = receipt.logs.filter(log => !after || integer(log.logIndex) > after[1]), page = rest.slice(0, PAGE);
+    const rest = receipt.logs.filter(log => !after || integer(log.logIndex) > after[1]), page = rest.slice(0, PAGE_SIZE);
     const parties = await book.describe([tx.to, ...page.map(log => log.address)], signal), identity = blockIdentity(block);
     const who = hash => hash ? parties.get(hash.toLowerCase()) || party(hash) : null;
     return {
       items: page.map(log => ({
-        _ink_source: "node", address: who(log.address), block_hash: identity.hash, block_number: identity.number, block_timestamp: iso(identity.timestamp),
+        _ink_source: "node", address: who(log.address), block_hash: identity.hash, block_number: identity.number, block_timestamp: isoTime(identity.timestamp),
         data: log.data, decoded: decodeEvent(log), index: integer(log.logIndex), smart_contract: who(tx.to || receipt.contractAddress),
         topics: Array.from({ length: 4 }, (_, index) => log.topics[index] ?? null), transaction_hash: tx.hash,
       })),
@@ -160,7 +154,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     const answers = unknown.length ? await chain.batch(unknown.flatMap(to => ["0x06fdde03", "0x95d89b41", "0x313ce567"].map(data => ["eth_call", [{ to, data }, "latest"]])), signal).catch(() => []) : [];
     unknown.forEach((address, index) => {
       const [name, symbol, decimals] = answers.slice(index * 3, index * 3 + 3), standard = wanted.get(address);
-      const places = typeof decimals === "string" && /^0x[\da-f]{64}$/i.test(decimals) && BigInt(decimals) <= 255n ? String(BigInt(decimals)) : null;
+      const places = isHash(decimals) && BigInt(decimals) <= 255n ? String(BigInt(decimals)) : null;
       found.set(address, { name: decodeSymbol(name), symbol: decodeSymbol(symbol), decimals: standard === "ERC-20" ? places : null, type: standard });
     });
     return new Map([...found].map(([address, token]) => [address, {
@@ -199,29 +193,33 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
 
   async function transactionTransfers(id, params, signal) {
     const standards = standardsOf(params), after = transferPosition(params, Infinity);
-    if (!standards || after === undefined || !only(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
+    if (!standards || after === undefined || !onlyKnown(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
     const { tx, block, receipt } = await settledDetail(id, signal);
     if (!block) return { items: [], next_page_params: null };
     const identity = blockIdentity(block), method = methodOf(tx, await book.knownTokens());
-    const all = receipt.logs.flatMap(log => logTransfers(log).map(item => ({ ...item, log, hash: tx.hash, method, blockHash: identity.hash, blockNumber: identity.number, timestamp: iso(identity.timestamp) })))
+    const all = receipt.logs.flatMap(log => logTransfers(log).map(item => ({ ...item, log, hash: tx.hash, method, blockHash: identity.hash, blockNumber: identity.number, timestamp: isoTime(identity.timestamp) })))
       .filter(item => standards.includes(item.standard) && (!after || integer(item.log.logIndex) > after[1] || integer(item.log.logIndex) === after[1] && (item.batchIndex ?? 0) > after[2]));
-    const page = all.slice(0, PAGE);
-    return { items: await transferRows(page, signal), next_page_params: all.length > PAGE ? transferCursor(page.at(-1)) : null };
+    const page = all.slice(0, PAGE_SIZE);
+    return { items: await transferRows(page, signal), next_page_params: all.length > PAGE_SIZE ? transferCursor(page.at(-1)) : null };
   }
 
-  // Every token movement, newest first, as far back as our node keeps event logs. `_ink_recent_window`
+  // Every token movement, newest first, in the blocks whose event logs our node keeps. `_ink_window`
   // tells the page to say so: the end of this list is not the beginning of the chain.
   async function recentTransfers(params, signal) {
     const standards = standardsOf(params), before = transferPosition(params, -1);
-    if (!standards || before === undefined || !only(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
+    if (!standards || before === undefined || !onlyKnown(params, [...TRANSFER_CURSOR, "type", "items_count"])) return undefined;
+    // Kept as the list of transactions is: the newest page for two seconds, a deep one longer.
+    return cached(`node:token-transfers?${params}`, before ? 30000 : 2000, () => readRecentTransfers(standards, before, signal));
+  }
+  async function readRecentTransfers(standards, before, signal) {
     const head = await currentHead({ chain, chainId, now }, signal);
-    let height = Math.min(head.number, before ? before[0] : Infinity), size = 10, reads = 0, ended = false;
+    let height = Math.min(head.number, before ? before[0] : Infinity), size = 10, reads = 0, ended = false, floor = Math.max(0, head.number - LOG_WINDOW + 1);
     const movements = [];
-    while (height >= 0 && movements.length <= PAGE && reads < 12 && !ended) {
-      const from = Math.max(0, height - size + 1);
+    while (height >= floor && movements.length <= PAGE_SIZE && reads < 12 && !ended) {
+      const from = Math.max(floor, height - size + 1);
       let found;
       reads++;
-      try { found = await chain.local("eth_getLogs", [{ fromBlock: hex(from), toBlock: hex(height), topics: [transferTopics(standards)] }], signal); }
+      try { found = await chain.local("eth_getLogs", [{ fromBlock: toHex(from), toBlock: toHex(height), topics: [transferTopics(standards)] }], signal); }
       catch (error) {
         if (!chain.pruned(error)) throw error;
         // This stretch crosses the edge of what the node keeps: take what is left of it, then stop.
@@ -236,28 +234,31 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
       height = from - 1;
       size = Math.min(500, movements.length ? Math.max(size, 10) * 2 : size * 4);
     }
-    const page = movements.slice(0, PAGE);
+    const page = movements.slice(0, PAGE_SIZE);
     // The block gives the moment and the calldata, and proves that the logs are of the current chain.
     const heights = [...new Set(page.map(item => item.blockNumber))], known = await book.knownTokens();
-    const blocks = new Map((await chain.batch(heights.map(number => ["eth_getBlockByNumber", [hex(number), true]]), signal)).map((block, index) => [heights[index], block]));
+    const blocks = new Map((await chain.batch(heights.map(number => ["eth_getBlockByNumber", [toHex(number), true]]), signal)).map((block, index) => [heights[index], block]));
     for (const item of page) {
       const block = blocks.get(item.blockNumber), identity = blockIdentity(block), tx = block?.transactions?.find(value => same(value?.hash, item.hash));
       if (!identity || !tx || !same(identity.hash, item.blockHash)) throw new ChainUnavailableError();
-      item.timestamp = iso(identity.timestamp); item.method = methodOf(tx, known);
+      item.timestamp = isoTime(identity.timestamp); item.method = methodOf(tx, known);
     }
-    const next = movements.length > PAGE ? transferCursor(page.at(-1)) : ended || height < 0 ? null : { block_number: height + 1, index: 0, index_in_batch: 0 };
-    return { items: await transferRows(page, signal), next_page_params: next, _ink_recent_window: true };
+    if (ended) floor = height + 1;
+    const oldest = blockIdentity(await chain.local("eth_getBlockByNumber", [toHex(Math.min(floor, head.number)), false], signal).catch(() => null));
+    const next = movements.length > PAGE_SIZE ? transferCursor(page.at(-1)) : ended || height < floor ? null : { block_number: height + 1, index: 0, index_in_batch: 0 };
+    return { items: await transferRows(page, signal), next_page_params: next,
+      _ink_window: { from_block: floor, to_block: head.number, blocks: head.number - floor + 1, from_timestamp: oldest ? isoTime(oldest.timestamp) : null } };
   }
 
   async function operations(params, signal) {
     const id = params.get("transaction_hash");
-    if (!/^0x[\da-f]{64}$/i.test(id || "") || !only(params, ["transaction_hash"])) return undefined;
+    if (!isHash(id) || !onlyKnown(params, ["transaction_hash"])) return undefined;
     const { tx, block, receipt } = await settledDetail(id.toLowerCase(), signal);
     const found = block ? receipt.logs.map(logUserOperation).map((item, index) => item && { ...item, entry: receipt.logs[index].address }).filter(item => item !== null) : [];
     if (found.includes(undefined)) return undefined;
     const parties = await book.describe(found.flatMap(item => [item.sender, item.entry]), signal), identity = blockIdentity(block);
     return {
-      items: found.map(item => ({ _ink_source: "node", hash: item.hash, transaction_hash: tx.hash, block_number: String(identity.number), timestamp: iso(identity.timestamp), status: item.success, fee: item.fee,
+      items: found.map(item => ({ _ink_source: "node", hash: item.hash, transaction_hash: tx.hash, block_number: String(identity.number), timestamp: isoTime(identity.timestamp), status: item.success, fee: item.fee,
         address: parties.get(item.sender.toLowerCase()), entry_point: parties.get(item.entry.toLowerCase()), entry_point_version: item.version, exchange_rate: null, historic_exchange_rate: null })),
       next_page_params: null,
     };
@@ -265,7 +266,7 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
 
   /** What each filter of the list means on the chain; null when the node cannot honour one of them exactly. */
   function listFilter(params) {
-    if (!only(params, ["block_number", "index", "items_count", "filter", "type", "method"]) || params.has("filter") && params.get("filter") !== "validated") return null;
+    if (!onlyKnown(params, ["block_number", "index", "items_count", "filter", "type", "method"]) || params.has("filter") && params.get("filter") !== "validated") return null;
     const types = (params.get("type") || "").split(",").filter(Boolean), methods = (params.get("method") || "").toLowerCase().split(",").filter(Boolean);
     if (types.some(type => !["coin_transfer", "contract_creation"].includes(type)) || methods.some(method => !/^0x[\da-f]{8}$/.test(method))) return null;
     if (!types.length && !methods.length) return {};
@@ -277,8 +278,8 @@ export function createTransactionsFamily({ chain, chainId, tokens, communityTags
     if (place === undefined || !filter) return undefined;
     // Many readers open the same page: the newest one is read again after two seconds, a deep one stays longer.
     return cached(`node:transactions?${params}`, place ? 30000 : 2000, async () => {
-      const page = await scan.page({ head: await currentHead({ chain, chainId, now }, signal), before: place && { block_number: place[0], transaction_index: place[1] }, limit: PAGE, ...filter, softDeadline: now() + 8000, signal });
-      return { items: await records(page.items.map(item => ({ ...item, head: page.head })), signal), next_page_params: page.next && (page.items.length === PAGE ? { block_number: integer(page.items.at(-1).block.number), index: integer(page.items.at(-1).tx.transactionIndex) }
+      const page = await scan.page({ head: await currentHead({ chain, chainId, now }, signal), before: place && { block_number: place[0], transaction_index: place[1] }, limit: PAGE_SIZE, ...filter, softDeadline: now() + 8000, signal });
+      return { items: await records(page.items.map(item => ({ ...item, head: page.head })), signal), next_page_params: page.next && (page.items.length === PAGE_SIZE ? { block_number: integer(page.items.at(-1).block.number), index: integer(page.items.at(-1).tx.transactionIndex) }
         : { block_number: page.next.block_number, index: page.next.transaction_index }) };
     });
   }

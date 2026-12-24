@@ -54,3 +54,28 @@
   .ledger-skeleton-records .ledger-skeleton-totals { display:none; }
   .ledger-skeleton-line { max-width:100%; }
 }
+
+/* Lists with their own row design: one line of text and its facts, at the height of the real row. */
+.ledger-skeleton-pools .ledger-skeleton-bottom,.ledger-skeleton-tokens .ledger-skeleton-bottom,.ledger-skeleton-contracts .ledger-skeleton-middle { display:none; }
+.ledger-skeleton-tokens .ledger-skeleton-row { min-height:136px; }
+.ledger-skeleton-pools .ledger-skeleton-row { min-height:119px; }
+.ledger-skeleton-directory .ledger-skeleton-row { min-height:181px; }
+.ledger-skeleton-contracts { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr)); grid-column:1 / -1; gap:14px; background:none; }
+.ledger-skeleton-contracts .ledger-skeleton-row { min-height:208px; border:1px solid var(--line); border-radius:var(--radius-card); background:var(--surface-card); }
+.ledger-skeleton-contracts .ledger-skeleton-row:last-child { border-bottom:1px solid var(--line); }
+.ledger-skeleton-contracts .ledger-skeleton-totals { margin-top:auto; padding-top:14px; border-top:1px solid var(--line); }
+@media (min-width:760px) and (max-width:1199px) {
+  .ledger-skeleton:is(.ledger-skeleton-tokens,.ledger-skeleton-pools,.ledger-skeleton-directory) { display:block; }
+}
+@media (min-width:1200px) {
+  /* The column titles of a table arrive with its rows. */
+  .ledger-skeleton-records::before { content:""; display:block; height:44px; border-bottom:1px solid var(--line); background:var(--surface-header); }
+  .ledger-skeleton-tokens .ledger-skeleton-row { grid-template-columns:2.6fr .8fr .8fr 1fr; min-height:63px!important; }
+  .ledger-skeleton-tokens::before { content:""; display:block; height:57px; border-bottom:1px solid var(--line); background:var(--surface-header); }
+  .ledger-skeleton-pools .ledger-skeleton-row { grid-template-columns:1.6fr 1.4fr 1fr .6fr .6fr; min-height:78px!important; }
+  .ledger-skeleton-directory .ledger-skeleton-row { grid-template-columns:repeat(5,minmax(0,1fr)); min-height:92px!important; }
+  .ledger-skeleton-directory .ledger-skeleton-bottom { display:none; }
+  .ledger-skeleton:is(.ledger-skeleton-tokens,.ledger-skeleton-pools,.ledger-skeleton-directory) .age { display:none; }
+  .ledger-skeleton-contracts .ledger-skeleton-row { display:flex; flex-direction:column; align-items:stretch; min-height:208px!important; padding:22px; }
+  .ledger-skeleton-contracts .ledger-skeleton-totals { display:flex; }
+}

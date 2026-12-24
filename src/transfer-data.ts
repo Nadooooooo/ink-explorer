@@ -14,3 +14,11 @@ export function transferNfts(item: Record<string, any>): TransferNft[] {
     return [{ id, quantity, record }];
   });
 }
+/**
+ * The unique tokens a list shows being destroyed, as "contract:id". Their contract no longer answers for
+ * them, so no picture is asked for in any row about them.
+ */
+export function burnedNfts(items: Record<string, any>[]): Set<string> {
+  return new Set(items.filter(item => item.token?.type === "ERC-721" && /^0x0{40}$/.test(typeof item.to === "string" ? item.to : item.to?.hash ?? ""))
+    .flatMap(item => transferNfts(item).map(({ id }) => `${String(item.token.address_hash).toLowerCase()}:${id}`)));
+}

@@ -54,7 +54,7 @@ export function validateRpc(method, params) {
   throw new Error("RPC method not allowed");
 }
 
-export function createContractRpc({ localUrl, publicUrl, chainId, browserOrigin }) {
+export function createContractRpc({ localUrl, publicUrl, chainId, browserOrigin, reportFailure = () => {} }) {
   const call = async (url, method, params) => {
     const response = await fetch(url, {
       method: "POST",
@@ -133,7 +133,10 @@ export function createContractRpc({ localUrl, publicUrl, chainId, browserOrigin 
         chainId,
       });
     } catch (error) {
-      send(502, { error: error.message || "Contract RPC unavailable" });
+      // Neither our node nor the public one answered. The visitor gets a message key of the site, and our
+      // log the cause.
+      reportFailure(error);
+      send(502, { error: "Contract query failed" });
     }
   };
 }

@@ -114,6 +114,8 @@ html .search-results > :is(button, a) strong > .search-symbol { display:inline; 
 .approval-card-heading small { color:var(--muted); font-size:12px; font-weight:500; }
 .approval-partial { color:var(--muted); font-size:14px; }
 html .copyable > .named-value { font-family:var(--font-ui); letter-spacing:0; }
+/* A three-letter name is still a target a finger can hit. */
+html .copyable > a.text-link.named-value { min-width:24px; }
 /* Record pages start at the same height as the main lists. */
 .explorer-page .page-intro { padding-top:0; }
 .approvals-embedded { margin-top:10px; padding-block:24px; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--surface-panel); }
@@ -214,6 +216,10 @@ html .home-overview .metric .info-button > .info-symbol { width:18px; height:18p
   .stats-filter-bar .stats-chart-select { flex:1 1 0; }
   .stats-filter-bar .stats-chart-select select { flex:1; width:100%; max-width:none; }
   .pool-detail-grid > article:last-child:nth-child(odd) { grid-column:1 / -1; }
+  .pool-detail-grid > article:nth-child(2) { border-inline-end:0; }
+  .pool-detail-grid > article:nth-child(n+3) { border-top:1px solid var(--line); }
+  /* Three filters a row: six leave no room for "All exchanges" beside its chevron. */
+  .pool-filter-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   /* The account above, its three balances below: long amounts stay whole. */
   .state-row { grid-template-columns:minmax(0,1fr); }
   .explorer-field .copyable > .mono { letter-spacing:-.02em; }
@@ -234,6 +240,13 @@ html .home-overview .metric .info-button > .info-symbol { width:18px; height:18p
 :is(.gas-chart-grid,.stats-chart-card) .stat-chart { padding-bottom:10px; }
 :is(.gas-chart-grid,.stats-chart-card) .chart-data { margin-bottom:0; }
 :is(.gas-chart-grid,.stats-chart-card) .chart-data[open] { margin-bottom:12px; }
+/* Two cards side by side end together, with their "Data" line at the same height, until one is opened. */
+:is(.gas-chart-grid,.stats-layout .stat-chart-grid) { align-items:stretch; }
+:is(.gas-chart-grid,.stats-layout .stat-chart-grid):has(.chart-data[open]) { align-items:start; }
+.stats-chart-card { display:flex; flex-direction:column; }
+.stats-chart-card > .stat-chart { flex:1 1 auto; }
+:is(.gas-chart-grid,.stats-chart-card) .stat-chart:has(> .chart-data) { display:flex; flex-direction:column; }
+:is(.gas-chart-grid,.stats-chart-card) .stat-chart > .chart-data { margin-top:auto; }
 /* Gas tracker: the scale sits on its two lines, and the four cards start on the same line. */
 .gas-recent > .gas-chart-scale { top:auto; bottom:13px; height:138px; line-height:18px; }
 @media (max-width:760px) { .gas-recent > .gas-chart-scale { bottom:7px; left:16px; } }
@@ -337,11 +350,12 @@ main > .error-state { min-height:260px; }
 /* Pool: addresses, figures and section names take the style they have on every other page. */
 :is(.pool-hero, .pool-detail-grid) .copyable > .mono { letter-spacing:0; }
 .pool-hero .pool-pair small { font-family:var(--font-ui); letter-spacing:0; }
-.pool-hero .pool-icons i { font-family:var(--font-ui); letter-spacing:0; }
+.pool-icons i { color:var(--purple); font-family:var(--font-ui); font-weight:700; letter-spacing:0; }
 .pool-detail-grid dl div { align-items:baseline; }
 .pool-detail-grid dd { font-family:var(--font-ui); font-variant-numeric:tabular-nums; }
 .pool-detail-grid :is(dt, dd) { font-size:13px; }
-.pool-hero ~ .methodology { margin-block:20px 0; padding:20px 28px; }
+.pool-activity { padding-block:20px 0; }
+.pool-hero ~ .methodology { margin-block:20px 0; padding:20px 0; }
 
 /* Dark theme: same roles as in light, no block behind the network name. */
 :root[data-theme="dark"] .utility-bar .network-picker select { background-color:transparent; }
@@ -370,7 +384,7 @@ html:lang(ar) { --font-mono:"DM Mono", Arial, sans-serif; }
 html[dir="rtl"] body *:not(.mono, code, pre, .mono *, code *, pre *) { letter-spacing:0 !important; }
 
 /* The small line above a title has one style on every page and every screen. */
-html :is(.page-intro > div, .detail-header, .section-title, .section-title > div, .methodology, .health-banner > div > div, .peer-core, .rpc-community > div > div, .storage > div:first-child, .pool-hero > div, .pool-detail-grid article, .developer-grid article) > span:first-child:not(.status) { font:500 12px/1.5 var(--font-mono); letter-spacing:.15em; }
+html :is(.page-intro > div, .detail-header, .section-title, .section-title > div, .methodology, .health-banner > div > div, .peer-core, .rpc-community > div > div, .storage > div:first-child, .pool-hero > div, .pool-detail-grid article) > span:first-child:not(.status) { font:500 12px/1.5 var(--font-mono); letter-spacing:.15em; }
 /* These scripts join their letters under one line: spacing would cut it. */
 html:is(:lang(hi), :lang(bn)) body :not(.mono, code, pre, .mono *, code *, pre *) { letter-spacing:normal !important; }
 @media (max-width:1100px), (pointer:coarse) {
@@ -498,3 +512,30 @@ html .home-overview .metric .info-button { position:relative; z-index:1; }
   /* The card just above already gives the peer count; here it would cover the rings. */
   .peer-visual .peer-count { display:none; }
 }
+
+/* A section only the index can fill, while the index is closed: quieter, with the mark of the message behind it. */
+.tabs button.tab-unavailable { display:inline-flex; align-items:center; gap:6px; }
+.tabs button.tab-unavailable:not(.active) { color:var(--muted); }
+/* A value that is missing never speaks as loud as one that is there. */
+.missing-value { color:var(--muted); font-weight:400; }
+/* A function's name, then the four bytes it stands for. */
+.method-with-selector { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 10px; max-width:100%; }
+.method-with-selector .copyable { width:auto; }
+.method-with-selector .method ~ span .copyable > .mono { color:var(--muted); font-size:12px; }
+.input-data > div { flex-wrap:wrap; align-items:center; }
+@media (max-width:760px) { .detail-feed .tx-row.full-tx-row > .method { max-width:min(200px,52vw); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } }
+.status.idle { color:var(--muted); border-color:var(--line); }
+@media (min-width:761px) { .collection-summary:has(> .metric:only-child) { max-width:420px; } }
+/* What the figures of a token leave out, told once under them. */
+.node-scope.token-index-gap, .node-scope.nft-missing { margin:0 0 16px; padding:0; border:0; background:none; color:var(--muted); }
+.node-scope.nft-missing { margin:16px 0 0; text-align:center; }
+/* A full address needs two lines on a phone: two equal ones, not one and four letters. */
+@media (max-width:480px) { .copyable > .full-address { max-width:21.85ch; overflow-wrap:anywhere; } }
+
+/* What a transaction page says about its own reading: the strip of a list, on its own. */
+.transaction-follow-notice { margin:12px 0; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-card); background:var(--accent-wash); color:var(--ink); font-size:13px; line-height:1.5; }
+/* A value that could not be read, with the reason beside it. */
+.unread-value { display:grid; gap:2px; }
+.unread-value > small { max-width:70ch; color:var(--muted); font-size:12px; line-height:1.5; }
+/* A name has no limit on chain; past three lines it only pushes the item away. The title keeps it whole. */
+.nft-heading h1 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }

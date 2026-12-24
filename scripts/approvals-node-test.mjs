@@ -67,3 +67,15 @@ test("without a node answer the closure is named by its message key", async () =
   assert.equal(sent.headers["retry-after"], undefined);
   assert.equal(id("Approval(address,address,uint256)"), approvalTopics[0]);
 });
+
+test("a node or a provider that fails gives a message key, never its own words", async () => {
+  const sent = {}, get = { method: "GET", headers: {}, socket: { remoteAddress: "127.0.0.1" } };
+  const ask = async (fetcher, query = "") => {
+    const service = createApprovals({ chainId: 57073, localUrl: "http://local", publicUrl: "http://public", logsUrl: "https://index/api", filtersUrl: "https://index/filters", fetcher,
+      send: (_res, status, body) => Object.assign(sent, { status, body }) });
+    await service.handler(get, {}, new URL(`http://x/api/approvals/${owner}/events${query}`));
+    return [sent.status, sent.body];
+  };
+  for (const fetcher of [async () => { throw new TypeError("fetch failed"); }, async () => Response.json({ jsonrpc: "2.0", id: 1, error: { message: "Invalid internal state at 10.0.0.1" } }), async () => new Response("<html>")])
+    assert.deepEqual(await ask(fetcher), [502, { error: "Data source unavailable" }]);
+});

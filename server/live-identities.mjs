@@ -6,15 +6,16 @@ export function createLiveIdentities({get,onChange,maxEntries=2000,enabled=()=>t
   const clearQueue=()=>{for(const hash of queue)pending.delete(hash);queue.length=0;};
   const pick=record=>({hash:record.hash,name:record.name,ens_domain_name:record.ens_domain_name,is_contract:record.is_contract,is_verified:record.is_verified,proxy_type:record.proxy_type,implementations:record.implementations?.map(item=>({address_hash:item.address_hash,name:item.name})),metadata:record.metadata ? {tags:record.metadata.tags?.filter(tag=>tag.tagType==="name").map(tag=>({name:tag.name,tagType:tag.tagType}))} : undefined});
   function remember(record) {
-    if(!record?.hash || record.is_contract==null)return;
-    const key=record.hash.toLowerCase();known.delete(key);known.set(key,{at:Date.now(),value:pick(record)});
+    if(!record?.hash || record.is_contract==null)return false;
+    const key=record.hash.toLowerCase(),before=JSON.stringify(known.get(key)?.value),value=pick(record);known.delete(key);known.set(key,{at:Date.now(),value});
     while(known.size>maxEntries)known.delete(known.keys().next().value);
+    return JSON.stringify(value)!==before;
   }
   const work=async()=>{
     if(!enabled()){clearQueue();return;}
     if(closed || active>=2 || !queue.length)return;
     const hash=queue.shift();active++;
-    try {const record=await get(hash);remember(record);onChange();}
+    try {const record=await get(hash);if(remember(record))onChange();}
     catch {known.delete(hash);known.set(hash,{at:Date.now()-240000,value:{hash}});while(known.size>maxEntries)known.delete(known.keys().next().value);}
     finally {pending.delete(hash);active--;if(queue.length){const timer=setTimeout(work,500);timer.unref?.();}}
   };

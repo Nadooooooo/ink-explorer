@@ -29,6 +29,33 @@ function positiveNumber(value: unknown): number | undefined {
   if (number === 0 && typeof value === "string" && /[1-9]/.test(value.split(/e/i)[0])) return;
   return Number.isFinite(number) && number >= 0 ? number : undefined;
 }
+/** NFT collections and test tokens have no market price anywhere: nothing about a price is offered for them. */
+export const tokensArePriced = (standard: string, testnet: boolean) => !testnet && standard !== "ERC-721" && standard !== "ERC-1155";
+/**
+ * The columns at least one token of a page can fill; the others are not shown. The supply takes the place
+ * of the market values where there are none. `volume` tells that the list was read without the index,
+ * which has holder counts but no volume.
+ */
+export function tokenColumns(items: Record<string, any>[], volume: boolean): ("price" | "volume" | "holders" | "cap" | "supply")[] {
+  const some = (read: (token: Record<string, any>) => unknown) => items.some(token => read(token) != null);
+  const price = some(token => positiveNumber(token.exchange_rate)), cap = some(token => positiveNumber(token.circulating_market_cap) ?? tokenOnchainCap(token));
+  return [
+    ...(price ? ["price" as const] : []),
+    ...(volume && some(token => positiveNumber(token.volume_24h)) ? ["volume" as const] : []),
+    ...(!volume && some(token => token.holders_count) ? ["holders" as const] : []),
+    ...(cap ? ["cap" as const] : []),
+    ...(!price && !cap && some(token => tokenSupply(token)) ? ["supply" as const] : []),
+  ];
+}
+/** A token without any market value, in a list of market values: its supply is all there is to show. */
+export const tokenHasNoMarket = (token: Record<string, any>) =>
+  [token.exchange_rate, token.volume_24h, token.circulating_market_cap, token.holders_count].every(value => value == null) && tokenSupply(token) !== undefined;
+/** The whole units of a supply; undefined when the supply, or the decimals of an ERC-20, are not known. */
+export function tokenSupply(token: Record<string, any>): bigint | undefined {
+  const fungible = token.type === "ERC-20" || token.type === "ERC-404", decimals = token.decimals == null ? fungible ? undefined : 0 : Number(token.decimals);
+  if (decimals === undefined || !Number.isInteger(decimals) || decimals < 0 || decimals > 255 || !/^\d+$/.test(String(token.total_supply ?? ""))) return;
+  return BigInt(token.total_supply) / 10n ** BigInt(decimals);
+}
 export function tokenOnchainCap(token: Record<string, any>): number | undefined {
   return tokenFiatValue(token.total_supply, token.decimals, token.exchange_rate);
 }
@@ -78,13 +105,6 @@ export function normalizeTokenProfile(value: any, address: string, chainId: numb
 
 /** What a list read without the index can do: its orders, the one it applied, its price floor. */
 export type TokenListSource={sorts:string[];sort:string;floor:number};
-/** The recent blocks an answer of our node covers. */
-export type BlockWindow={blocks:number;since:string|null};
-export function readBlockWindow(value:any):BlockWindow|undefined {
-  const blocks=value?._ink_window?.blocks,since=value?._ink_window?.from_time;
-  if(!Number.isSafeInteger(blocks)||blocks<1)return;
-  return {blocks,since:typeof since==="string"&&Number.isFinite(Date.parse(since))?since:null};
-}
 export function normalizeTokenDirectory(value:any,chainId:number):{items:Record<string,any>[];next_page_params:Record<string,unknown>|null;source?:TokenListSource} {
   if(!value||typeof value!=="object"||Array.isArray(value)||!Array.isArray(value.items)||
       value.chain_id!=null&&String(value.chain_id)!==String(chainId))throw new Error("invalidApiResponse");

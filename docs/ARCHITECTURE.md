@@ -19,7 +19,7 @@ Ink Explorer serves a React interface with a Node HTTP and WebSocket API. The sa
 | Recovery after a refused or slow read | [recovery.ts](../src/recovery.ts), [index-progress.ts](../src/index-progress.ts), [ErrorState.tsx](../src/ErrorState.tsx) |
 | Exact facts from our node that complete the index | [chain-facts.mjs](../server/chain-facts.mjs), [state-balances.mjs](../server/state-balances.mjs), [transaction-walk.mjs](../server/transaction-walk.mjs) |
 | Token approvals history | [Approvals.tsx](../src/Approvals.tsx), [approvals.mjs](../server/approvals.mjs) |
-| Public usage counter | [Usage.tsx](../src/Usage.tsx), [usage-data.ts](../src/usage-data.ts), [usage-stats.mjs](../server/usage-stats.mjs) |
+| Public usage counter | [Usage.tsx](../src/Usage.tsx), [usage-data.ts](../src/usage-data.ts), [usage-stats.mjs](../server/usage-stats.mjs), [robots.mjs](../server/robots.mjs) |
 
 Start a small change in the module that owns the behavior. Put a substantial new page family in a focused module and wire it into route dispatch. For tests, find the nearest suite by its command in [package.json](../package.json).
 
@@ -43,6 +43,8 @@ The browser derives its chain from the path. Mainnet uses unprefixed URLs and Se
 ### Node first, index second
 
 A *family* answers a group of `/api/explorer/` paths from the node, in the JSON shape of the index. A `node-first` family is asked before the index, and may leave a request to it. An `index-first` family answers when the index is closed, fails or must be spared. Objects read from the node carry `_ink_source: "node"`, and a value the node cannot know is `null`: it is never estimated. A path without a node answer needs the index. [Families](../server/node/families.mjs) · [Chain reader](../server/chain-reader.mjs)
+
+The families share what they would otherwise each write: the decoding of token transfers and standard events and the span of blocks the node keeps ([event-logs.mjs](../server/node/event-logs.mjs)), proxy detection ([proxies.mjs](../server/node/proxies.mjs)), the checks of a list's query and its page size ([query.mjs](../server/node/query.mjs)), and the address object with its names ([parties.mjs](../server/node/parties.mjs)). Outside the families: the checks of a value read from the chain and the one time format ([chain-values.mjs](../server/chain-values.mjs)), a map that keeps only its newest entries ([bounded-map.mjs](../server/bounded-map.mjs)), a JSON body refused while it is read once it passes its limit ([bounded-json.mjs](../server/bounded-json.mjs)), reads shared between identical requests ([answer-cache.mjs](../server/answer-cache.mjs)), and the public name of a failed read ([public-failure.mjs](../server/public-failure.mjs)).
 
 | Page or section | Read from |
 | --- | --- |
@@ -118,11 +120,13 @@ The index is the source of history, but a few of its answers are late or rounded
 
 ## Usage counter
 
-`/usage` publishes how much the explorer, its data API and its public RPC are used. The site server classifies each request into a catalogue entry (a route name, an API endpoint, an RPC method) or "other" before counting it, so no address, wallet, user agent or full URL is kept, in memory or on disk. Totals are written atomically to one file. [Counter](../server/usage-stats.mjs) · [Page](../src/Usage.tsx)
+`/usage` publishes how much the explorer, its data API and its public RPC are used. The site server classifies each request into a catalogue entry (a route name, an API endpoint, an RPC method) or "other" before counting it, so no address, wallet, user agent or full URL is kept, in memory or on disk. Totals are written atomically to one file.
+
+A crawler can read more pages in an hour than all readers in a month, so pages read by programs are a kind of their own and stay out of the headline, the chart and the list of pages. A program is known by what it says it is, or by not asking for a page the way browsers do (`Sec-Fetch-Mode`). Only a name from the list in `server/robots.mjs` is kept. Pages counted before that distinction are shown apart as `mixed`, and the file they came from is kept as `usage.json.before-robots`. [Counter](../server/usage-stats.mjs) · [Robots](../server/robots.mjs) · [Page](../src/Usage.tsx)
 
 ## Translations and styles
 
-The entry catalogue combines English source labels, locale dictionaries and feature copy. The locale generator resolves them into JSON under `src/locales/`. The browser starts with English and loads the selected locale on demand. Edit the source dictionaries and run the generator when changing translations. [Catalogue](../src/i18n.ts) · [Generator](../scripts/generate-locales.mjs) · [Browser loader](../src/i18n-browser.ts)
+The entry catalogue combines English source labels, locale dictionaries and feature copy. The locale generator resolves them into JSON under `src/locales/`. The browser starts with English and loads the selected locale on demand. Edit the source dictionaries and run the generator when changing translations. Newer texts live by page family under `src/source-messages/`; a test checks that the ten languages have the same keys and placeholders, and that no text stays in English by accident. [Catalogue](../src/i18n.ts) · [Generator](../scripts/generate-locales.mjs) · [Browser loader](../src/i18n-browser.ts) · [Consistency test](../scripts/catalogue-consistency-test.mjs)
 
 The entry file imports shared tokens, component styles and later responsive corrections in cascade order. Keep rules near the relevant component, and check the current imports before reorganizing CSS. [Stylesheet imports](../src/main.tsx) · [Design system](DESIGN_SYSTEM.md)
 

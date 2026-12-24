@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
+import { indexClosed } from './index-closed.mjs';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:4188';
 const output = process.env.SPACE_REVIEW_DIR || 'screenshots/space-review';
@@ -9,6 +10,9 @@ const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome
 const results = [];
 const failures = [];
 const homeBreakpoints = [760, 761, 1050, 1051, 1199, 1200];
+// The list of an address's transactions is the index's. While it is closed, an address opens on
+// what our node knows: its facts, then its latest token transfers. The list itself is then not tested.
+const closed = await indexClosed(base);
 try {
   for (const width of [320, 390, 768, 1920, 2560, ...homeBreakpoints]) {
     const page = await browser.newPage();
@@ -23,7 +27,7 @@ try {
         const children = [...document.querySelector('main').children].map(el => el.getBoundingClientRect()).filter(r => r.height > 0);
         return {
           main, intro: rect('.home-intro'), search: [...document.querySelectorAll('header .global-search,header .mobile-search-trigger')].map(el=>el.getBoundingClientRect()).find(r=>r.width>0)?.toJSON(), counters: rect('.home-overview .metric-grid'), trend: rect('.signal-grid'), live: rect('.live-section'),
-          addressActivity: rect('.address-activity'), firstTransaction: rect('.address-activity .tx-row'),
+          addressActivity: rect('.address-activity'), firstTransaction: rect('.address-activity .tx-row'), nodeActivity: rect('.address-overview-activity .address-activity'),
           chartHeights: [...document.querySelectorAll('.interactive-chart')].map(el => el.getBoundingClientRect().height),
           gap: Math.max(0, ...children.slice(1).map((r, i) => r.top - children[i].bottom)),
           metricClipping: [...document.querySelectorAll('.home-overview .metric > strong')].filter(el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map(el => el.textContent),
@@ -45,7 +49,8 @@ try {
         checks.desktopSummarySideBySide = width < 1200 || (Math.abs(metrics.counters.top - metrics.trend.top) <= 1 && Math.abs(metrics.counters.bottom - metrics.trend.bottom) <= 24);
         checks.liveContentReachable = width < 1200 || metrics.live.top <= 1000;
       }
-      if (name === 'account' || name === 'contract') {
+      if ((name === 'account' || name === 'contract') && closed) checks.nodeActivityShown = !!metrics.nodeActivity;
+      else if (name === 'account' || name === 'contract') {
         checks.activityVisibleByDefault = !!metrics.firstTransaction;
         checks.activityReachable = !!metrics.addressActivity && metrics.addressActivity.top <= (width <= 760 ? 700 : 550);
       }
@@ -61,4 +66,4 @@ try {
   await writeFile(`${output}/results.json`, JSON.stringify({ recordedAt: new Date().toISOString(), results, failures }, null, 2));
 }
 assert.deepEqual(failures, [], failures.join('\n'));
-console.log(`Space usage test passed (${results.length} route/viewport cases, measured density and full-page visual proofs).`);
+console.log(`Space usage test passed (${results.length} route/viewport cases, measured density and full-page visual proofs${closed ? '; index closed: the transaction list of an address is not tested' : ''}).`);

@@ -24,7 +24,8 @@ const routes = [
   ['accounts', '/accounts'], ['name-services', '/name-services'], ['token-transfers', '/token-transfers'], ['gas-tracker', '/gas-tracker'], ['apps', '/apps'], ['app', '/apps/ecosystem-nado'],
   ['app-legacy', '/apps/across-protocol'], ['contract-verification', '/contract-verification'], ['public-tags', '/public-tags/submit'], ['approvals', '/approvals'],
   ['contract-source', '/address/0x4200000000000000000000000000000000000006', 'Contract source'],
-  ['nft-collection', `/address/${nftHolder}`, 'NFTs'],
+  // Without the index no holder is known: the NFTs tab then has only its closed state to show.
+  ['nft-collection', `/address/${nftHolder || nftContract}`, 'NFTs'],
   ['transaction-input', `/tx/${overview.transactions[0].hash}`, 'Input data'],
 ];
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -48,7 +49,7 @@ function collectStyleAudit() {
     const visible = el => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
     const families = [
       ['cards', '.metric,.analytic-card:not(.dark),.stat-chart:not(.statement),.contract-card,.nft-item,.counter-library article', { backgroundColor: '--surface-card', borderTopColor: '--line', borderTopLeftRadius: '--radius-card', boxShadow: '--shadow-card' }],
-      ['panels', '.definitions,.entity-profile,.detail-feed,.table-shell,.live-columns > .panel,.raw-metadata,.nft-json,.code-panel,.nft-detail,.nft-attributes > div,.pool-detail-grid,.rpc-community,.developer-grid,.network-detail,.pool-workbench,.signal-main', { backgroundColor: '--surface-panel', borderTopColor: '--line', borderTopLeftRadius: '--radius-panel' }],
+      ['panels', '.definitions,.entity-profile,.detail-feed,.table-shell,.live-columns > .panel,.raw-metadata,.nft-json,.code-panel,.nft-detail,.nft-attributes > div,.pool-detail-grid,.rpc-community,.network-detail,.pool-workbench,.signal-main', { backgroundColor: '--surface-panel', borderTopColor: '--line', borderTopLeftRadius: '--radius-panel' }],
       ['heroes', '.page-intro,.detail-header,.token-hero,.pool-hero', { borderTopLeftRadius: '--radius-hero', borderTopColor: '--line' }],
       ['headers', '.panel-head,.table-toolbar,.ledger-columns,.token-table-head,.pool-table-head,.source-head,.source-file summary,.raw-metadata summary', { backgroundImage: '--surface-header' }],
       ['primary-actions', '.primary-action,.external-action:not(.entity-profile > .external-action),.not-found a[href],.pool-actions a:not(.explorer-link)', { backgroundColor: '--action-fill', backgroundImage: 'none', borderTopLeftRadius: '--radius-control', fontFamily: '--font-ui' }],
@@ -122,10 +123,10 @@ async function chooseSection(page, label) {
   await page.waitForSelector('.section-picker select');
   const pickerVisible = await page.$eval('.section-picker select', el => el.getClientRects().length > 0);
   if (pickerVisible) {
-    const key = await page.$$eval('.section-picker option', (options, label) => options.find(option => option.textContent.trim().toLowerCase() === label.toLowerCase())?.value, label);
+    const key = await page.$$eval('.section-picker option', (options, label) => options.find(option => { const text = option.textContent.trim().toLowerCase(), wanted = label.toLowerCase(); return text === wanted || text.startsWith(wanted + ' · '); })?.value, label);
     assert.ok(key, `Missing section ${label}`); await page.select('.section-picker select', key);
   } else {
-    const handle = await page.evaluateHandle(label => [...document.querySelectorAll('.tabs button')].find(button => button.textContent.trim().toLowerCase() === label.toLowerCase()), label);
+    const handle = await page.evaluateHandle(label => [...document.querySelectorAll('.tabs button')].find(button => (button.firstChild?.textContent ?? button.textContent).trim().toLowerCase() === label.toLowerCase()), label);
     const button = handle.asElement(); assert.ok(button, `Missing section ${label}`); await button.click(); await handle.dispose();
   }
 }

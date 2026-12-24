@@ -5,6 +5,18 @@ and a reproducible test report. A successful production build alone is not a
 release acceptance test. Never treat an upstream outage, a timed-out test or an
 unavailable browser as a passing check.
 
+## What a test needs
+
+| Kind | Needs | How to recognise it |
+| --- | --- | --- |
+| Data and server tests | Nothing: no network, no node, no browser. Prerender tests need `dist/` | Run with `node --experimental-strip-types --test`, they start their own servers and fixtures |
+| Browser tests | A built explorer at `BASE_URL`, and the three browser engines for most of them | They import `playwright-core` or `puppeteer-core` |
+| Browser tests named `-real` or `-live` | The same, and sources that answer: a node, and an index that accepts this explorer. A few require a public HTTPS address | They read current records instead of fixtures |
+
+While the index refuses programs, the tests that list what only it knows (accounts, internal transactions, bridge lists, holders, history of an address) fail on Ink Mainnet. That is a missing source, not a passing check: record it as not tested. `GET /api/sources` tells which source answers.
+
+WebKit needs `GIO_USE_NETWORK_MONITOR=base` where its network monitor wrongly reports no connection (pages then never load), and the browser tests expect `NODE_ENV` to be unset.
+
 ## Run the complete campaign
 
 Use a separate review directory for the build, worker caches and reports.
@@ -93,11 +105,11 @@ Use `EXPECTED_DIST` only to select the actual candidate build, and `PUBLIC_URL`
 when its canonical origin differs from the test URL. Results explicitly state
 that no physical device was tested. Run outside the operator's VPN as well;
 an on-machine public-URL check alone cannot establish external reachability.
-The [physical mobile checklist](MOBILE_REVIEW.md#physical-device-acceptance--pending-10-october-2026)
+The [physical mobile checklist](history/MOBILE_REVIEW.md#physical-device-acceptance--pending-10-october-2026)
 requires separate iOS/Android observations.
 
 Device-profile simulations have their own acceptance criteria. The
-[local simulation record](MOBILE_REVIEW.md#additional-local-simulations--10-october-2026)
+[local simulation record](history/MOBILE_REVIEW.md#additional-local-simulations--10-october-2026)
 describes the four device profiles, compiled-function preview, controlled failures
 and OS/TLS limitations. A passing simulation is not evidence that a physical
 device or a newly deployed public candidate was tested. Leave QR disabled and
@@ -126,6 +138,7 @@ do not publish without authorization.
 | Upstream snapshot lifetime | `upstream-cache`, `data-freshness`, `activity-server` | Preserve original fetch time through caches/proxies; reject future/expired snapshots and permanent upstream errors; display a dated fallback notice without conflating index and node health; recover by retry without navigation leaks |
 | Exact displayed amounts | `data`, `assets`, `integrity` | Nonzero fees and token balances never round to apparent zero; huge integers stay exact; unknown decimals retain base units without a fiat valuation |
 | Wallet discovery | `wallet-discovery`, `wallet-discovery-browser` | Multiple/late EIP-6963 providers, explicit choice, rejection, switching, keyboard and chain isolation |
+| Wallet connection | `wallet-connection` | 19 scenarios on both networks in the three engines: another or unknown network (including the wrapped error of MetaMask on phones), refusal, open request, locked wallet, late events, change of account, cancellation, repeated connection; no signature is ever asked |
 | Explorer/node reconciliation | `chain-reconciliation`, `node-testnet` | Same-height block hash, parent, timestamp, gas, complete transaction set, receipt status/fees, exact displayed address balance at the indexed update height and canonical block hash, retained index balance and explicit node provenance, finalized public hash and current L1 derivation |
 | SEO and shareability | `security`, `ui`, `content`, Lighthouse reports | Crawlable route metadata, canonicals, multilingual sitemap, proper missing-page status |
 | Native approvals | `approvals` | ERC-20/ERC-721/ERC-1155, exact integers, state reads, saturated history, wallet guards, confirmed EVM revocations and readable mobile cards |
@@ -311,7 +324,7 @@ The eight public suites and deployment identity checks are independently require
 
 ## Current server delivery — 9 November 2026
 
-Use [the current delivery review](DELIVERY_2026-11-09.md) for source identity,
+Use [the current delivery review](history/DELIVERY_2026-11-09.md) for source identity,
 current-interface coverage and server activation gates. Older successful reports
 below describe their own snapshots and do not certify a new candidate.
 
@@ -423,7 +436,7 @@ and physical-device observations remain separate gates.
 
 Record iPhone and Android simulation results separately from physical-device testing. Preserve the
 physical-device flag as false and record which OS behaviors cannot be emulated.
-The current [mobile acceptance record](MOBILE_REVIEW.md#current-simulation-acceptance--9-november-2026)
+The current [mobile acceptance record](history/MOBILE_REVIEW.md#current-simulation-acceptance--9-november-2026)
 uses four named presets, both networks and20 scenarios per combination. It binds
 reports, harnesses and160 accepted captures to the unchanged public version and
 source hashes. Public calls remain read-only and QR remains disabled.
