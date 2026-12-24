@@ -89,6 +89,18 @@ test("a domain is resolved by the names service; its failure is not an empty res
   const { ask, asked } = search(); for (const query of ["a b.eth", "http://a.eth/x", "alice"]) await ask(query); assert.equal(asked.length, 0);
 });
 
+test("a names service or an index that does not answer is not a silent node", async () => {
+  const { fromOwnNode, publicFailure } = await import("../server/public-failure.mjs");
+  const answer = async read => fromOwnNode(read).then(() => assert.fail("answered"), error => publicFailure(error));
+  const late = Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+  for (const cause of [new TypeError("fetch failed"), late]) {
+    assert.deepEqual(await answer(() => search({ names: cause }).ask("someone.eth")), { status: 502, body: { error: "Data source unavailable" }, headers: {} });
+    assert.equal((await answer(() => search({ open: true, indexed: cause }).ask("ink", { items_count: "50" }))).status, 502);
+  }
+  assert.deepEqual((await answer(() => search({ names: "unreadable" }).ask("someone.eth"))).body, { error: "Data source unavailable" });
+  assert.deepEqual((await answer(async () => { throw late; })).body, { error: "nodeUnavailable" }, "the node's own silence keeps its name");
+});
+
 test("an open index completes names without duplicates, and its pages stay its own", async () => {
   const mine = token("WETH", "Wrapped"), indexed = { items: [{ type: "token", address_hash: TOKEN.toUpperCase().replace("0X", "0x"), name: "Wrapped" }, { type: "contract", address_hash: WALLET, name: "WethHelper" }], next_page_params: { "token[name]": "x" } };
   const tagged = { [WALLET]: [{ name: "Weth desk", slug: "s", tagType: "name" }] };

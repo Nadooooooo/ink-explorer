@@ -45,6 +45,18 @@ export const createEtherPrice = ({ testnet, chain, cached, now = Date.now }) => 
     return chain.batch(calls, signal).then(answers => feedPrice(answers, now()), () => null);
   });
 
+/**
+ * Gives an answer of the index the ETH price of the site. The index has a price of its own: when ours is
+ * late or unknown, its answer leaves unchanged and on time. Changes `value`.
+ */
+export async function shareEtherPrice(value, read, wait = 700) {
+  let timer;
+  const late = new Promise(resolve => { timer = setTimeout(resolve, wait, null); });
+  const price = await Promise.race([Promise.resolve().then(read).catch(() => null), late]);
+  clearTimeout(timer);
+  return price === null ? value : applyEtherPrice(value, price);
+}
+
 /** The index has its own price for ETH: its answers take the one the rest of the site shows. Changes `value`. */
 export function applyEtherPrice(value, price) {
   let seen = 0;

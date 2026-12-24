@@ -324,7 +324,7 @@ export function createApprovals({ chainId, localUrl, publicUrl, logsUrl, filters
       if (/^Invalid approval/i.test(error.message)) return send(res, 400, { error: error.message }, { "cache-control": "no-store" });
       // The words of a node or a provider are for our log: only our own message keys leave.
       reportFailure(error);
-      return send(res, 502, { error: error.message === "invalidApiResponse" ? error.message : "Data source unavailable" }, { "cache-control": "no-store" });
+      return send(res, 502, { error: ["invalidApiResponse", "approvalHistoryIncomplete"].includes(error.message) ? error.message : "Data source unavailable" }, { "cache-control": "no-store" });
     }
   };
   return { events, state, handler };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Interface } from "ethers";
-import { applyEtherPrice, createStatsFamily, blockTime, feedPrice, gasPrices } from "../server/node/stats.mjs";
+import { applyEtherPrice, createStatsFamily, shareEtherPrice, blockTime, feedPrice, gasPrices } from "../server/node/stats.mjs";
 import { registerHooks } from "node:module";
 
 registerHooks({ resolve(specifier, context, next) { try { return next(specifier, context); } catch (error) { if (specifier.startsWith(".") && context.parentURL?.includes("/src/") && !/\.[a-z]+$/.test(specifier)) return next(`${specifier}.ts`, context); throw error; } } });
@@ -81,6 +81,16 @@ test("gas prices are the next base fee plus the median tip; blocks where nobody 
 test("the block time needs two dated blocks", () => {
   assert.equal(blockTime([]), null); assert.equal(blockTime(synced.blocks.slice(0, 1)), null);
   assert.equal(blockTime([{ height: 2, timestamp: "x" }, { height: 1, timestamp: "y" }]), null);
+});
+
+test("a late, failed or unknown ETH price leaves the answer of the index unchanged and on time", async () => {
+  const answer = () => ({ coin_balance: "1", exchange_rate: "1526.12" });
+  assert.equal((await shareEtherPrice(answer(), async () => "1500.05")).exchange_rate, "1500.05");
+  for (const read of [async () => null, async () => { throw new Error("down"); }, () => { throw new Error("down"); }, () => new Promise(() => {})]) {
+    const started = Date.now();
+    assert.equal((await shareEtherPrice(answer(), read, 40)).exchange_rate, "1526.12");
+    assert.ok(Date.now() - started < 1000);
+  }
 });
 
 test("answers of the index take the ETH price of the header, for wrapped ETH and for balances only", () => {

@@ -3,6 +3,7 @@ import path from "node:path";
 import { getAddress } from "ethers";
 import { isAddress, isHash, isoTime, toHex } from "./chain-values.mjs";
 import { PAGE_SIZE } from "./node/query.mjs";
+import { fromOtherService, ServiceUnavailableError } from "./public-failure.mjs";
 
 const flatKeys = new Set([
   "q", "next_page_params_type", "address_hash", "block_hash", "holders_count",
@@ -115,8 +116,8 @@ export function createSearch({ chain, chainId, cached, fetchJson, indexSource, e
       ens_info: null, is_smart_contract_address: null, is_smart_contract_verified: null, certified: null, reputation: null, priority: 0, url: `/address/${address}`, _ink_source: "node" }));
 
   async function byDomain(name) {
-    const found = await cached(`search-domain:${name.toLowerCase()}`, 60000, () => fetchJson(`${NAMES}?${new URLSearchParams({ name, only_active: "true", protocols: "ens" })}`));
-    if (!Array.isArray(found?.items)) throw new Error("Data source unavailable");
+    const found = await cached(`search-domain:${name.toLowerCase()}`, 60000, () => fromOtherService(() => fetchJson(`${NAMES}?${new URLSearchParams({ name, only_active: "true", protocols: "ens" })}`)));
+    if (!Array.isArray(found?.items)) throw new ServiceUnavailableError();
     return found.items.filter(item => typeof item?.name === "string" && item.name).slice(0, 10).map(item => {
       const address = isAddress(item.resolved_address?.hash) ? getAddress(item.resolved_address.hash.toLowerCase()) : null;
       return { type: "ens_domain", address_hash: address, name: null, ens_info: { address_hash: address, name: item.name, expiry_date: item.expiry_date ?? null, names_count: null, protocol: item.protocol ? { id: item.protocol.id, short_name: item.protocol.short_name } : null },
@@ -130,13 +131,13 @@ export function createSearch({ chain, chainId, cached, fetchJson, indexSource, e
     const offset = query.get("next_page_params_type") === "known" ? Number(query.get("items_count")) : 0;
     if (!Number.isSafeInteger(offset) || offset < 0) return { items: [], next_page_params: null };
     // The next page of an answer of the index is the index's own.
-    if (!offset && [...query.keys()].some(key => key !== "q")) return fetchJson(url);
+    if (!offset && [...query.keys()].some(key => key !== "q")) return fromOtherService(() => fetchJson(url));
 
     if (isHash(value)) {
       const items = await byHash(value, signal).catch(error => error);
       // Only the index knows user operations. Anything our node found is complete.
       if (Array.isArray(items) && items.length || !indexSource.usable(url)) { if (items instanceof Error) throw items; return { items, next_page_params: null }; }
-      return fetchJson(url).catch(error => { if (Array.isArray(items)) return { items, next_page_params: null }; throw error; });
+      return fromOtherService(() => fetchJson(url)).catch(error => { if (Array.isArray(items)) return { items, next_page_params: null }; throw error; });
     }
 
     const address = isAddress(value);

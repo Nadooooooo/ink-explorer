@@ -44,7 +44,7 @@ import { remember } from "./bounded-map.mjs";
 import { createChainReader } from "./chain-reader.mjs";
 import { createSourcify } from "./sourcify.mjs";
 import { createFamilies } from "./node/families.mjs";
-import { applyEtherPrice, createEtherPrice } from "./node/stats.mjs";
+import { createEtherPrice, shareEtherPrice } from "./node/stats.mjs";
 import { fromOwnNode, NODE_RETRY_SECONDS, NodeUnavailableError, publicFailure } from "./public-failure.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -554,8 +554,11 @@ const liveIdentities=createLiveIdentities({enabled:()=>liveWss.clients.size>0 ||
 function announceIdentities() {
   identitiesTimer=null;
   if(!liveState.network?.synced)return;
-  const snapshot=liveIdentities.apply(canonicalFeed.snapshot());
-  liveState.transactions=snapshot.transactions;liveState.sequence++;broadcastLive("network");
+  // Runs from a timer: names are a comfort, and must never end the process.
+  try{
+    const snapshot=liveIdentities.apply(canonicalFeed.snapshot());
+    liveState.transactions=snapshot.transactions;liveState.sequence++;broadcastLive("network");
+  }catch(error){reportFailure(error);}
 }
 const canonicalFeed = createCanonicalFeed({
   rpc:(method, params) => rpc(rpcUrl, method, params),
@@ -984,7 +987,7 @@ const server = http.createServer((req, res) => responseFreshness.run({ at: Infin
         const loadIndexed = () => cached(detailedStats ? `${upstream}#updated-gas-oracle` : upstream, 5000, async () => {
           const value = await fetchJson(upstream, suffix === "advanced-filters" ? 65000 : 12000, suffix !== "advanced-filters", detailedStats, false, optional);
           withLogos(await chainFacts.tokenSymbols(value));
-          if (!testnet) applyEtherPrice(value, await etherPrice());
+          if (!testnet) await shareEtherPrice(value, etherPrice);
           const changes=/^transactions\/(0x[\da-f]{64})\/state-changes$/i.exec(suffix);
           if(changes)return stateBalances(value,changes[1]);
           if (!profilePath || !value || typeof value !== 'object') return value;

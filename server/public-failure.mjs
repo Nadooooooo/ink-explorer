@@ -11,6 +11,10 @@ import { SourcifyUnavailableError } from "./sourcify.mjs";
 export class NodeUnavailableError extends Error {
   constructor(cause) { super("nodeUnavailable", { cause }); this.name = "NodeUnavailableError"; }
 }
+/** Another service did not answer a read our node takes part in: its silence is not the node's. */
+export class ServiceUnavailableError extends Error {
+  constructor(cause) { super(GENERIC, { cause }); this.name = "ServiceUnavailableError"; }
+}
 /** A node that restarts is back in seconds. The page asks again by itself after five. */
 export const NODE_RETRY_SECONDS = 3;
 
@@ -18,16 +22,23 @@ const GENERIC = "Data source unavailable";
 // The own words of a refusal that names what is missing are kept: the receipts of an old block come
 // from history providers, and our node being well or not changes nothing there.
 const BROKEN_ANSWER = /^(?:Malformed (?:RPC answer|head|logs)|Incomplete block range)$/;
-const nodeFailed = error => error instanceof ChainReadError
+const noAnswer = error => error?.name === "AbortError" || error?.name === "TimeoutError"
+  || error instanceof TypeError && error.message === "fetch failed";
+const nodeFailed = error => !(error instanceof ServiceUnavailableError) && (error instanceof ChainReadError
   || error instanceof ChainUnavailableError && error.message === GENERIC
   || error instanceof Error && (error.message === GENERIC || BROKEN_ANSWER.test(error.message))
-  || error?.name === "AbortError" || error?.name === "TimeoutError"
-  || error instanceof TypeError && error.message === "fetch failed";
+  || noAnswer(error));
 
 /** Runs a read whose source is our node, and says so when it fails. Any other error passes unchanged. */
 export async function fromOwnNode(read) {
   try { return await read(); }
   catch (error) { throw nodeFailed(error) ? new NodeUnavailableError(error) : error; }
+}
+
+/** Runs a read of another service inside an answer of our node, so that a failure is not blamed on the node. */
+export async function fromOtherService(read) {
+  try { return await read(); }
+  catch (error) { throw noAnswer(error) || error instanceof Error && error.message === GENERIC ? new ServiceUnavailableError(error) : error; }
 }
 
 /** `{ status, body, headers }` for an error no route answered itself. */

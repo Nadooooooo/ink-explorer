@@ -60,7 +60,7 @@ A list read from the event logs the node still keeps says how far back it goes i
 
 Times of blocks, transactions, token transfers, logs and `_ink_window` are written as the index writes them, with six decimals (`2026-12-23T22:05:54.000000Z`). The live stream, `/api/overview`, `/api/sources`, `observedAt` and `sampledAt` keep three decimals.
 
-An error never carries the internal message of a failed read. `POST /api/contract-rpc` answers `502 Contract query failed`, the approvals routes `502 Data source unavailable`, and the verification routes `verificationServiceUnavailable`; each is a message key of the site.
+An error never carries the internal message of a failed read. `POST /api/contract-rpc` answers `502 Contract query failed`, the approvals routes `502 Data source unavailable` (or `approvalHistoryIncomplete` when one block holds more approvals than a read can return), and the verification routes `503 verificationServiceUnavailable` for Sourcify and `502 Data source unavailable` for Blockscout; each is a message key of the site.
 
 ## When our node does not answer
 
@@ -123,9 +123,10 @@ produce fabricated fiat balances.
 
 Indexed responses keep the upstream JSON shape. Check the upstream API documentation before depending on a field, and handle missing fields: indexing can lag the current block.
 
-Three additions complete the index with facts read from the local node; a slow or failed read returns the index answer unchanged:
+Four additions complete the index with facts read from the local node; a slow or failed read returns the index answer unchanged:
 
 - token symbols keep the contract's own capitals (`kBTC`, `NVDAx`) where the index writes them all in capitals;
+- `exchange_rate` of ETH balances and wrapped ETH is the price of the page header, on Ink Mainnet;
 - pool `fee` comes from the pool contracts, or the last swaps when a hook decides it, for Uniswap v4 and Slipstream, and for Curve and Velodrome v2 when the index has none; `fee_dynamic: true` marks a fee that the pool changes over time;
 - `transactions/:hash/state-changes` rows hold proven `balance_before` and `balance_after`. The index answers `null`, or counts from zero, the first time a transaction's balances are requested. A row that cannot be proven yet has `null` balances and the answer carries `is_pending_update: true`. The same flag marks blocks younger than 20, whose internal calls are not indexed yet: ask again a few seconds later.
 
@@ -239,6 +240,7 @@ The answer is a ticket:
 | `400` | The request is not valid. `error` says why. |
 | `409` | `verificationDestinationChanged`: the request was for Blockscout, which cannot take it now. Nothing was redirected: read the configuration again and ask for a new consent. |
 | `429` | More than five requests in a minute from one visitor, or too many running verifications. |
+| `502` | `Data source unavailable`: Blockscout did not answer. |
 | `503` | `verificationServiceUnavailable`: Sourcify did not answer. |
 
 `GET /api/verification/status/:ticket` returns the same object, with `status` `pending`, `verified` or `failed`. A ticket expires after 15 minutes, then answers 404. Sourcify is asked when this route is read, at most every two seconds; Blockscout announces its result on a live subscription kept for two minutes. The browser stops asking after one minute and offers a further check. A pending request is never reported as verified.

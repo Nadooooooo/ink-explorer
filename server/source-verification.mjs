@@ -572,13 +572,14 @@ export function createSourceVerification({
       // Refusals say what to correct in the form. Any other message is about our own connections.
       if (
         error instanceof SyntaxError ||
-        /input|source|compiler|contract|constructor|license|publication/i.test(
+        /input|source|compiler|contract|constructor|license|publication|verification method|optimization|library|EVM version/i.test(
           error.message,
         )
       )
         return send(res, 400, { error: error.message });
+      // Sourcify's silence has its own name above: what is left is the index, or us.
       reportFailure(error);
-      return send(res, 502, { error: "verificationServiceUnavailable" });
+      return send(res, 502, { error: "Data source unavailable" });
     }
   };
 }
