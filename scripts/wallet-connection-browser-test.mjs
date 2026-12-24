@@ -60,7 +60,7 @@ for(const name of engines) {
         const page=await context.newPage();page.setDefaultTimeout(15000);
         page.on('pageerror',error=>errors.push(label+': '+error.message));
         await page.goto(`${base}${prefix}/approvals?lang=${locale}`,{waitUntil:'domcontentloaded'});
-        await page.waitForSelector(connectButton);
+        await page.waitForSelector(connectButton+':not(:disabled)'); // Off in the first document, until the code of the page is there.
         const wallet={
           connect:()=>page.click(connectButton),
           connected:async(expected=first)=>{await page.waitForSelector(account);assert.equal((await page.textContent(account)).trim(),expected);},
