@@ -63,9 +63,12 @@ test('a page asked by a program is told from one a browser opens',()=>{
  const people=[chrome,'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0','Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
   // Browsers and phones whose name looks like the one of a robot.
   'Mozilla/5.0 (Linux; Android 13; CUBOT NOTE 50) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36','Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 DuckDuckGo/7 Safari/605.1.15',
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 YaBrowser/25.10.0 Safari/537.36','Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 YandexSearch/25.1 Mobile Safari/537.36'];
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 YaBrowser/25.10.0 Safari/537.36','Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 YandexSearch/25.1 Mobile Safari/537.36',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_36.0 BytedanceWebview/d8a21c6'];
  for(const agent of people) assert.equal(robotName({'user-agent':agent,...browser}),'',agent);
  assert.equal(robotName({'user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Safari/605.1.15'}),'','Safari 15 never sent the Sec-Fetch headers');
+ const chromeOnPhone=version=>robotName({'user-agent':`Mozilla/5.0 (iPhone; CPU iPhone OS ${version} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0 Mobile/15E148 Safari/604.1`});
+ assert.deepEqual(['15_6','16_3_1','16_4','17_0'].map(chromeOnPhone),['','','unnamed','unnamed'],'Every browser of an old iPhone is Safari inside');
  const programs={'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.3; +https://openai.com/gptbot)':'OpenAI','Mozilla/5.0 (Linux; Android 6.0.1) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)':'Google',
   'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)':'Microsoft Bing','meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)':'Meta','Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)':'Yandex','DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)':'DuckDuckGo',
   'Mozilla/5.0 (compatible; SomeNewCrawler/1.0)':'named','python-requests/2.32':'named','curl/8.9.1':'named','secret-program':'unnamed','':'unnamed',[chrome]:'unnamed'};
@@ -98,6 +101,11 @@ test('pages counted before robots were told apart are set aside, once, and the e
   assert.equal(usageReaders(period),11);assert.deepEqual(top.routes,[{name:'home',requests:1}]);assert.equal(robotsSince,new Date(start).toISOString());assert.equal(since,'2026-12-01T00:00:00.000Z');usage.stop();
  }
  assert.equal(await readFile(file+'.before-robots','utf8'),before);
+ // The previous version, put back for a while, drops the counts it does not know. The next start finds them again in the total.
+ const kept=JSON.parse(await readFile(file,'utf8')),forget=({robots,mixed,robotNames,...counts})=>({...counts,requests:counts.requests+1,pages:counts.pages+1});
+ await writeFile(file,JSON.stringify({version:1,since:kept.since,total:forget(kept.total),hours:{[hour]:forget(kept.hours[hour])},days:{[day]:forget(kept.days[day])}}));
+ const again=createUsageStats({file,now:()=>start+5000}),{allTime}=again.report('24h');again.stop();
+ assert.deepEqual([allTime.requests,allTime.pages,allTime.mixed,allTime.api,allTime.rpc],[52,0,42,6,4]);assert.equal(await readFile(file+'.before-robots','utf8'),before,'The first file is never replaced');
 });
 
 test('what has no name closes a list, and a report without robots still reads',()=>{
@@ -121,7 +129,7 @@ test('a damaged file is set aside and an earlier total is kept',async()=>{
 
 test('response times are bounds, shares round down and scales are round',()=>{
  assert.equal(responseTime([0,0,0],.5),null);assert.equal(responseTime([90,5,5],.95),10);
- assert.equal(usageShare(99999,100000),.9999);assert.equal(usageShare(0,0),1);
+ assert.equal(usageShare(99999,100000),.9999);assert.equal(usageShare(0,0),1);assert.equal(usageShare(3,2),1);
  for(const [tallest,top] of [[0,2],[3,4],[7,8],[10,10],[11,20],[41,50],[1999,2000],[52000,60000]]) assert.equal(usageScale(tallest),top,String(tallest));
  for(const copy of Object.values(usageCopy)) for(const [key,text] of Object.entries(copy)) assert.deepEqual(text.match(/\{\w+\}/g)?.sort(),usageCopy.en[key].match(/\{\w+\}/g)?.sort(),key);
 });

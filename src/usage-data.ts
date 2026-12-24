@@ -42,5 +42,5 @@ export function usageScale(tallest: number): number {
 
 /** Rounded down: one failure in a hundred thousand must not read as 100%. */
 export function usageShare(part: number, all: number): number {
-  return all > 0 ? Math.floor(part / all * 10_000) / 10_000 : 1;
+  return all > 0 ? Math.min(1, Math.floor(part / all * 10_000) / 10_000) : 1;
 }

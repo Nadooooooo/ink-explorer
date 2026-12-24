@@ -93,8 +93,10 @@ for(const name of engines) {
           const [{params:[added]}]=await wallet.asked('wallet_addEthereumChain');
           assert.equal(Number(added.chainId),chain);assert.equal(added.nativeCurrency.symbol,'ETH');assert.match(added.rpcUrls[0],/^https:\/\//);assert.match(added.blockExplorerUrls[0],/^https?:\/\//);
         });
+      const refusedText=locale==='fr'?'Demande refusée dans le portefeuille. Aucune transaction n’a été envoyée.':'Request rejected in wallet. Nothing was submitted.';
+      await scenario('refused in words, without the code',{connectError:[undefined,'User rejected.']},async wallet=>{await wallet.connect();await wallet.message(refusedText);});
       await scenario('refused, then accepted',{connectError:[4001,'User rejected the request.']},async wallet=>{
-        await wallet.connect();await wallet.message(locale==='fr'?'Demande refusée dans le portefeuille. Aucune transaction n’a été envoyée.':'Request rejected in wallet. Nothing was submitted.');
+        await wallet.connect();await wallet.message(refusedText);
         await wallet.set({connectError:null});await wallet.connect();await wallet.connected();
       });
       await scenario('change of network refused',{chain:1,switchError:[4001,'User rejected the request.']},async(wallet,page)=>{await wallet.connect();await page.waitForSelector(alert);assert.equal((await wallet.asked('wallet_addEthereumChain')).length,0);assert.equal(await page.locator(account).count(),0);});

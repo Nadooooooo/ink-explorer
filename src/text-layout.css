@@ -79,6 +79,8 @@
   .token-directory-filters select { width:auto; max-width:100%; }
   .token-directory .token-row { display:flex; flex-wrap:wrap; }
   .token-directory .token-row > .token-name { flex:1 1 100%; }
-  .token-directory .token-row > span:not(.token-name) { flex:1 1 calc(33.3333% - 10px); min-width:auto; max-width:100%; }
+  .token-directory .token-row > span:not(.token-name) { flex:1 1 calc(33.3333% - 24px); min-width:auto; max-width:100%; }
   .token-directory .token-row .mobile-label { overflow-wrap:normal; word-break:normal; line-height:normal; }
 }
+/* Japanese labels of the figures break at the dot, not inside a word. */
+.home-overview .info-visible-label:lang(ja) { word-break:keep-all; }

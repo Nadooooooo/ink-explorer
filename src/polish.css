@@ -609,7 +609,9 @@ header.app-header { box-shadow:0 4px 18px #00000005; }
   .token-search-field { grid-column:1 / -1; }
   .token-directory-filters label:first-child { min-width:0; }
   .token-directory-filters label > select { font-size:16px; }
-  .token-directory .token-row { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:14px; text-align:start; }
+  /* A long price takes the width it needs: a number is never cut in two. */
+  .token-directory .token-row { grid-template-columns:repeat(3,minmax(auto,1fr)); gap:10px; padding:14px; text-align:start; }
+  .token-directory .token-row > span:not(.token-name) bdi { white-space:nowrap; }
   .token-directory .token-row .token-name { grid-column:1 / -1; }
   .token-directory .token-type-inline { display:inline; }
   .token-directory .token-row > .token-type-column { display:none; }

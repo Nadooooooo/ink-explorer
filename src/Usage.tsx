@@ -107,7 +107,7 @@ export default function Usage({ t, locale }: { t: Translate; locale: Locale }) {
   const time = (ms: number) => new Intl.NumberFormat(locale, { style: "unit", unit: ms < 1_000 ? "millisecond" : "second", unitDisplay: "short" }).format(ms < 1_000 ? ms : ms / 1_000);
   const waiting = <span className="pending-value" role="img" aria-label={t("loadingRecords")}/>;
   const tiles: [string, string | undefined, string?][] = [
-    ["usageRequests", period && number.format(usageReaders(period)), t("usageNotesRobots")],
+    ["usageRequests", period && number.format(usageReaders(period)), data?.robotsSince && t("usageNotesRobots")],
     ["usageCalls", period && number.format(period.calls), t("usageCallsHelp")],
     ["usageSpeed", period && (speed ? `≤ ${time(speed)}` : answered ? `> ${time(10_000)}` : "—"), t("usageSpeedHelp")],
     ["usageSuccess", period && (period.requests ? percent.format(usageShare(period.requests - period.failures, period.requests)) : "—"), period && fill("usageSuccessHelp", { count: number.format(period.limited) })],
@@ -117,7 +117,7 @@ export default function Usage({ t, locale }: { t: Translate; locale: Locale }) {
     <p className="usage-intro">{t("usageIntro")}</p>
     <div className="usage-toolbar">
       <label className="chart-range"><span className="sr-only">{t("chartTimeframe")}</span><select value={range} onChange={event => setRange(event.target.value as UsageRange)}>{usageRanges.map(value => <option key={value} value={value}>{t(rangeLabels[value])}</option>)}</select><ChevronDown size={14} aria-hidden="true"/></label>
-      <p className="usage-now" aria-hidden={!report || undefined}><span>{fill("usageNow", { count: number.format((report?.live.requestsLastMinute ?? 0) - (report?.live.robotsLastMinute ?? 0)) })}</span><span>{fill("usageRobotsNow", { count: number.format(report?.live.robotsLastMinute ?? 0) })}</span><span>{fill("usageLive", { count: number.format(report?.live.connections ?? 0) })}</span></p>
+      {(report || !error) && <p className="usage-now" aria-hidden={!report || undefined}><span>{fill("usageNow", { count: number.format((report?.live.requestsLastMinute ?? 0) - (report?.live.robotsLastMinute ?? 0)) })}</span>{report?.robotsSince && <span>{fill("usageRobotsNow", { count: number.format(report?.live.robotsLastMinute ?? 0) })}</span>}<span>{fill("usageLive", { count: number.format(report?.live.connections ?? 0) })}</span></p>}
     </div>
     {error && <ErrorState t={t} error={error} onRetry={() => { setError(""); setRetry(value => value + 1); }}/>}
     {(data || !error) && <div className="usage-results" data-updating={Boolean(data && data.range !== range) || undefined} aria-busy={!data && !error}>
@@ -127,13 +127,13 @@ export default function Usage({ t, locale }: { t: Translate; locale: Locale }) {
         <UsageTop title={t("usageMethods")} rows={data.top.methods} code label={name => name === "other" ? t("Other") : name} locale={locale} t={t}/>
         <UsageTop title={t("usageEndpoints")} rows={data.top.endpoints} code label={name => name === "other" ? t("Other") : name} locale={locale} t={t}/>
         <UsageTop title={t("usageRoutes")} rows={data.top.routes} label={name => t(routeLabels[name] || name)} locale={locale} t={t}/>
-        <UsageTop title={t("usageRobotsTitle")} note={fill("usageRobotsApart", { count: number.format(data.period.robots) })} rows={data.top.robots ?? []} label={name => t(robotLabels[name] ?? name)} locale={locale} t={t}/>
+        {data.robotsSince && <UsageTop title={t("usageRobotsTitle")} note={fill("usageRobotsApart", { count: number.format(data.period.robots) })} rows={data.top.robots ?? []} label={name => t(robotLabels[name] ?? name)} locale={locale} t={t}/>}
       </div>}
       {data && <section className="usage-panel usage-notes"><h2>{t("usageNotes")}</h2>
         <p><strong>{fill("usageTotal", { count: number.format(data.allTime.requests), date: date(data.since) })}</strong></p>
         {data.earlier && <p>{fill("usageEarlier", { count: number.format(data.earlier.requests), from: date(data.earlier.from), to: date(data.earlier.to) })}</p>}
         {data.period.service > 0 && <p>{fill("usageService", { share: percent.format(usageShare(data.period.service, usageReaders(data.period))) })}</p>}
-        <p>{t("usageNotesCount")}</p><p>{t("usageNotesRobots")}</p><p>{t("usageNotesPrivacy")}</p>
+        <p>{t("usageNotesCount")}</p>{data.robotsSince && <p>{t("usageNotesRobots")}</p>}<p>{t("usageNotesPrivacy")}</p>
       </section>}
     </div>}
   </div>;

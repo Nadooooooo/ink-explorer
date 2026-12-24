@@ -8,7 +8,7 @@ const families=[
   ['Meta',/meta-external|facebookexternalhit|facebookbot|facebookcatalog/i],
   ['Amazon',/amazonbot|amzn-/i],
   ['Apple',/applebot/i],
-  ['ByteDance',/bytespider|bytedance|tiktokspider/i],
+  ['ByteDance',/bytespider|bytedance(?!webview)|tiktokspider/i],
   ['Perplexity',/perplexitybot|perplexity-user/i],
   ['Mistral',/mistralai/i],
   ['DuckDuckGo',/duckduckbot|duckassistbot|duckduckgo-favicons/i],
@@ -30,13 +30,14 @@ const families=[
   ['WhatsApp',/whatsapp/i],
   ['LinkedIn',/linkedinbot/i],
 ];
-// Cubot is a phone maker, and DuckDuckGo, Yandex and Qwant also have browsers people use.
+// Cubot is a phone maker, and DuckDuckGo, Yandex, Qwant and TikTok also have browsers people use.
 const declared=/(?<!cu)bot\b|crawl|spider|slurp|scrap|fetch|monitor|uptime|preview|headless|phantom|lighthouse|python|curl|wget|httpx|aiohttp|go-http|axios|undici|node\b|okhttp|java\/|libwww|ruby|php|perl\b|https?:\/\//i;
 /** Every name this file can answer, for the page and its tests. */
 export const robotNames=[...families.map(([name])=>name),'named','unnamed'];
 
-// Safari sends the Sec-Fetch headers since 16.4; Chrome, Edge and Firefox did years before.
-const olderSafari=agent=>{const version=/Version\/(\d+)(?:\.(\d+))?[^)]*Safari\//.exec(agent);return !!version&&!/Chrom/.test(agent)&&(Number(version[1])<16||Number(version[1])===16&&Number(version[2]??0)<4);};
+// Safari, and every browser of an iPhone, sends the Sec-Fetch headers since 16.4; the others did years before.
+const before164=match=>!!match&&(Number(match[1])<16||Number(match[1])===16&&Number(match[2]??0)<4);
+const olderSafari=agent=>before164(/ OS (\d+)_(\d+)[\d_]* like Mac OS X/.exec(agent))||!/Chrom/.test(agent)&&before164(/Version\/(\d+)(?:\.(\d+))?[^)]*Safari\//.exec(agent));
 
 /** The family of the program, "named" for another one that says what it is, "unnamed" when it does not, "" for a browser. */
 export function robotName(headers={}) {

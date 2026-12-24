@@ -67,7 +67,10 @@ export function createUsageStats({file,now=Date.now,saveEvery=10000,warn=console
     if(!Number.isFinite(Date.parse(state.robotsSince))) {
       // Pages counted until now cannot be told apart any more: they are set aside, and the file as it was is kept.
       try {copyFileSync(file,file+'.before-robots',constants.COPYFILE_EXCL);} catch(error) {if(error.code!=='EEXIST') {broken=true;warn('Usage totals are not saved: '+error.message);}}
-      for(const value of [state.total,...Object.values(state.hours),...Object.values(state.days)]) {value.mixed+=value.pages;value.pages=0;value.routes={};}
+      for(const value of [state.total,...Object.values(state.hours),...Object.values(state.days)]) {
+        // Taken from the total: a server of the previous version, put back for a while, keeps only that one whole.
+        value.mixed=Math.max(0,value.requests-value.api-value.rpc-value.other-value.robots);value.pages=0;value.routes={};
+      }
       state.robotsSince=new Date(now()).toISOString();dirty=true;
     }
   } catch(error) {
@@ -103,7 +106,7 @@ export function createUsageStats({file,now=Date.now,saveEvery=10000,warn=console
       for(const target of current()) {
         target.requests++;target[kind]++;
         if(sepolia) target.sepolia++;
-        if(service) target.service++;
+        if(service&&kind!=='robots') target.service++;
         if(status===429) target.limited++;
         if(status>=500) target.failures++;
         if(kind!=='other') {const index=bounds.findIndex(bound=>ms<=bound);target.times[index<0?bounds.length:index]++;}

@@ -23,8 +23,9 @@ const ownMessage = /^(?:wallet[A-Z]\w+|invalidApiResponse|requestFailed)$/;
 /** The key of the text to show when a connection fails. The wallet's own words are in one language and rarely help. */
 export function walletErrorKey(error: unknown): string {
   const all = reasons(error);
-  // 5000 to 5002 are the refusals of WalletConnect.
-  if (all.some(({ code }) => code === 4001 || code === "ACTION_REJECTED" || code === 5000 || code === 5001 || code === 5002)) return "walletRejected";
+  // 5000 to 5002 are the refusals of WalletConnect, whose client keeps only the words.
+  if (all.some(({ code }) => code === 4001 || code === "ACTION_REJECTED" || code === 5000 || code === 5001 || code === 5002)
+    || all.some(({ message }) => /^user (?:rejected|disapproved)/i.test(message))) return "walletRejected";
   if (all.some(({ code }) => code === -32002)) return "walletPending";
   const own = all.find(({ message }) => ownMessage.test(message));
   return own ? own.message : "walletFailed";

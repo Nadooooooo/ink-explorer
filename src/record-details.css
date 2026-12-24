@@ -240,6 +240,13 @@ html .home-overview .metric .info-button > .info-symbol { width:18px; height:18p
 :is(.gas-chart-grid,.stats-chart-card) .stat-chart { padding-bottom:10px; }
 :is(.gas-chart-grid,.stats-chart-card) .chart-data { margin-bottom:0; }
 :is(.gas-chart-grid,.stats-chart-card) .chart-data[open] { margin-bottom:12px; }
+/* Two cards side by side end together, with their "Data" line at the same height, until one is opened. */
+:is(.gas-chart-grid,.stats-layout .stat-chart-grid) { align-items:stretch; }
+:is(.gas-chart-grid,.stats-layout .stat-chart-grid):has(.chart-data[open]) { align-items:start; }
+.stats-chart-card { display:flex; flex-direction:column; }
+.stats-chart-card > .stat-chart { flex:1 1 auto; }
+:is(.gas-chart-grid,.stats-chart-card) .stat-chart:has(> .chart-data) { display:flex; flex-direction:column; }
+:is(.gas-chart-grid,.stats-chart-card) .stat-chart > .chart-data { margin-top:auto; }
 /* Gas tracker: the scale sits on its two lines, and the four cards start on the same line. */
 .gas-recent > .gas-chart-scale { top:auto; bottom:13px; height:138px; line-height:18px; }
 @media (max-width:760px) { .gas-recent > .gas-chart-scale { bottom:7px; left:16px; } }
@@ -348,7 +355,7 @@ main > .error-state { min-height:260px; }
 .pool-detail-grid dd { font-family:var(--font-ui); font-variant-numeric:tabular-nums; }
 .pool-detail-grid :is(dt, dd) { font-size:13px; }
 .pool-activity { padding-block:20px 0; }
-.pool-hero ~ .methodology { margin-block:20px 0; padding:20px 28px; }
+.pool-hero ~ .methodology { margin-block:20px 0; padding:20px 0; }
 
 /* Dark theme: same roles as in light, no block behind the network name. */
 :root[data-theme="dark"] .utility-bar .network-picker select { background-color:transparent; }
@@ -520,7 +527,7 @@ html .home-overview .metric .info-button { position:relative; z-index:1; }
 .status.idle { color:var(--muted); border-color:var(--line); }
 @media (min-width:761px) { .collection-summary:has(> .metric:only-child) { max-width:420px; } }
 /* What the figures of a token leave out, told once under them. */
-.node-scope.token-index-gap, .node-scope.nft-missing { margin:0 0 16px; padding:0 4px; border:0; background:none; color:var(--muted); }
+.node-scope.token-index-gap, .node-scope.nft-missing { margin:0 0 16px; padding:0; border:0; background:none; color:var(--muted); }
 .node-scope.nft-missing { margin:16px 0 0; text-align:center; }
 /* A full address needs two lines on a phone: two equal ones, not one and four letters. */
 @media (max-width:480px) { .copyable > .full-address { max-width:21.85ch; overflow-wrap:anywhere; } }
